@@ -1,9 +1,9 @@
 extends Node3D
 # ============================================================
 # 9. ADIM: Tek kule bölümü.
-#   - Dünyanın kuzeyinde 3 katlı bir taş kule durur.
-#   - Her katın yanında bir rampa vardır; rampalarla yukarı çıkılır.
-#   - Katlarda bekleyen düşmanlar var (yaklaşınca saldırır).
+#   - Dünyanın kuzeyinde 9 m yüksek bir taş kule durur.
+#   - Rampa kuleyi dıştan dolanır; yürüyerek zirveye çıkılır.
+#   - Kulede bekleyen düşmanlar var (yaklaşınca saldırır, kenarda durur).
 #   - En üstte altın taç ve hedef alanı vardır.
 #   - Zirveye varınca ekranın ortasında "KULE" yazısı çıkar.
 # Joystick ve kamera kodu bu adımda değişmedi.
@@ -38,14 +38,11 @@ const OYUNCU_YARICAP := 0.4     # Oyuncu kapsülünün yarıçapı (metre)
 const DUSMAN_KONUM := Vector3(3.0, 0.1, -6.0)   # Eğitim alanındaki düşmanın yeri
 
 # --- Kule bölümü (9. adım) ---
-# Kule dünyanın kuzeyinde durur. Rampalarla 3 kat çıkılır.
-const KULE_KAT1 := Vector3(0.0, 1.5, -24.0)     # 1. kat bloğunun merkezi
-const KULE_KAT1_BOY := Vector3(10.0, 3.0, 10.0)
-const KULE_KAT2 := Vector3(0.0, 4.5, -24.5)     # 2. kat bloğunun merkezi
-const KULE_KAT2_BOY := Vector3(6.4, 3.0, 7.0)
-const KULE_KAT3 := Vector3(0.0, 7.5, -24.0)     # 3. kat bloğunun merkezi
-const KULE_KAT3_BOY := Vector3(3.0, 3.0, 6.0)
-const KULE_HEDEF_KONUM := Vector3(0.0, 9.9, -24.0)   # zirvedeki hedef alanı
+# Kule dünyanın kuzeyinde durur. Dört rampa kuleyi dıştan dolanır.
+const KULE_GOVDE := Vector3(0.0, 4.5, -22.0)    # kule gövdesinin merkezi
+const KULE_GOVDE_BOY := Vector3(8.0, 9.0, 8.0)  # 8 x 8 m taban, 9 m yükseklik
+const KULE_RAMPA_BOY := 2.2                     # rampanın genişliği (metre)
+const KULE_HEDEF_KONUM := Vector3(0.0, 9.9, -22.0)   # zirvedeki hedef alanı
 const KULE_HEDEF_YARICAP := 1.8
 const KULE_CAN_BEKLEME := 4.0                   # "KULE" yazısı kaç saniye kalsın
 
@@ -336,8 +333,8 @@ func _dusmanlari_olustur() -> void:
 	dusmanlar.clear()
 	_dusman_olustur(DUSMAN_KONUM)                    # eğitim alanı
 	_dusman_olustur(Vector3(3.5, 0.1, -14.0))        # kulenin eteği
-	_dusman_olustur(Vector3(-4.0, 3.1, -20.4))       # 1. kat
-	_dusman_olustur(Vector3(-2.4, 6.1, -24.0))       # 2. kat
+	_dusman_olustur(Vector3(-2.0, 0.1, -12.5))       # kulenin önü
+	_dusman_olustur(Vector3(2.5, 9.1, -22.0))        # zirve bekçisi
 
 
 # --- Kamera: iki menteşe (sağ-sol + yukarı-aşağı) ---
@@ -403,31 +400,41 @@ func _sus_kutusu(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 
 
 # --- 9. ADIM: Tek kule ---
-# Üç katlı taş kule. Her katın yanında bir rampa vardır.
-# Rampalarla çıkılır. Zirvede altın taç ve hedef alanı durur.
+# Kule 8 x 8 m tabanlı, 9 m yüksek bir taş bloktur. Çatısı düzdür.
+# Dört rampa kuleyi dıştan dolanır; her rampa 2.25 m yükselir.
+# Yürüyerek çıkılır, atlamak gerekmez. Köşe sahanlıkları rampaları bağlar.
+# Zirvede altın taç ve hedef alanı durur.
 func _kule_olustur() -> void:
 	var tas := Color(0.55, 0.55, 0.6)          # açık gri taş
 	var tas_koyu := Color(0.46, 0.46, 0.52)    # koyu gri taş
 
-	# 1) Üç kat. Her kat bir öncekinden dar.
-	_kutu_olustur(KULE_KAT1, KULE_KAT1_BOY, tas)
-	_kutu_olustur(KULE_KAT2, KULE_KAT2_BOY, tas_koyu)
-	_kutu_olustur(KULE_KAT3, KULE_KAT3_BOY, tas)
+	# 1) Kule gövdesi. Üst yüzü y = 9; zirve burasıdır.
+	_kutu_olustur(KULE_GOVDE, KULE_GOVDE_BOY, tas)
 
-	# 2) Rampalarla yukarı çıkış yolu.
-	#    Rampa 1: yerden 1. katın üstüne (y = 0 -> 3)
-	_rampa_olustur(Vector3(0.0, 0.0, -12.5), Vector3(0.0, 3.0, -19.0), 2.4)
-	#    Rampa 2: 1. kattan 2. katın üstüne (y = 3 -> 6)
-	_rampa_olustur(Vector3(4.4, 3.0, -20.0), Vector3(4.4, 6.0, -26.5), 2.0)
-	_kutu_olustur(Vector3(2.5, 5.85, -27.0), Vector3(3.4, 0.3, 2.0), tas_koyu)  # sahanlık
-	#    Rampa 3: 2. kattan zirveye (y = 6 -> 9)
-	_rampa_olustur(Vector3(2.9, 6.0, -22.0), Vector3(2.9, 9.0, -27.0), 1.6)
-	_kutu_olustur(Vector3(1.2, 8.85, -26.5), Vector3(2.6, 0.3, 2.0), tas_koyu)  # sahanlık
+	# 2) Dört rampa. Her rampa iki köşe sahanlığının arasındadır.
+	#    Yükseklikler: güney 0 -> 2.25, batı 2.25 -> 4.5,
+	#    kuzey 4.5 -> 6.75, doğu 6.75 -> 9.
+	_rampa_olustur(Vector3(4.5, 0.0, -16.4), Vector3(-4.5, 2.25, -16.4), KULE_RAMPA_BOY)
+	_rampa_olustur(Vector3(-5.6, 2.25, -17.5), Vector3(-5.6, 4.5, -26.5), KULE_RAMPA_BOY)
+	_rampa_olustur(Vector3(-4.5, 4.5, -27.6), Vector3(4.5, 6.75, -27.6), KULE_RAMPA_BOY)
+	#    Doğu rampası çatının kenarına kadar gelir (x = 4.0).
+	#    Tepesi y = 9 olduğu için oyuncu buradan doğrudan çatıya geçer.
+	_rampa_olustur(Vector3(5.1, 6.75, -26.5), Vector3(5.1, 9.0, -19.0), KULE_RAMPA_BOY)
+	# 2b) Rampanın tepesindeki düz sahanlık. Üst yüzü y = 9.
+	#     Batı kenarı çatıya değer; oyuncu buradan çatıya yürür.
+	_kutu_olustur(Vector3(5.4, 8.85, -18.2), Vector3(2.8, 0.3, 1.6), tas_koyu)
 
-	# 3) Zirvedeki altın taç. Sadece süs; çarpması yok ki yürümeyi engellemesin.
-	_sus_kutusu(Vector3(0.0, 9.35, -24.0), Vector3(1.2, 0.7, 1.2), Color(0.95, 0.8, 0.3))
+	# 3) Köşe sahanlıkları. Rampalar bu düz sahanlıkların kenarında
+	#    biter, böylece geçişte adım yüksekliği (engel) oluşmaz.
+	#    Üst yüz = o köşenin rampa yüksekliği.
+	_kutu_olustur(Vector3(-5.6, 2.10, -16.4), Vector3(2.2, 0.3, 2.2), tas_koyu)   # güneybatı
+	_kutu_olustur(Vector3(-5.6, 4.35, -27.6), Vector3(2.2, 0.3, 2.2), tas_koyu)   # kuzeybatı
+	_kutu_olustur(Vector3(5.6, 6.60, -27.6), Vector3(2.2, 0.3, 2.2), tas_koyu)    # kuzeydoğu
 
-	# 4) Zirvedeki hedef alanı. Oyuncu içine girince bölüm biter.
+	# 5) Zirvedeki altın taç. Sadece süs; çarpması yok ki yürümeyi engellemesin.
+	_sus_kutusu(Vector3(0.0, 9.35, -22.0), Vector3(1.2, 0.7, 1.2), Color(0.95, 0.8, 0.3))
+
+	# 6) Zirvedeki hedef alanı. Oyuncu içine girince bölüm biter.
 	_kule_hedef_olustur()
 
 

@@ -16,6 +16,9 @@ const VURUS_MENZILI := 1.7      # Bu mesafeye girince vurur (metre)
 const VURUS_HASARI := 12.0
 const GORUS_MENZILI := 11.0     # Oyuncu bundan uzaksa düşman yerinde bekler (metre)
 const DUSEY_MENZIL := 2.2       # Kat farkı bundan fazlaysa bekle (kule için)
+const KENAR_BAKIS := 0.95       # Önüne bu kadar ileride zemin arar (metre)
+const KENAR_DERINLIK := 1.5     # Zemini bu kadar aşağıda arar (metre)
+const KENAR_ADIM := 0.45        # Öndeki zemin bundan fazla alçaksa adım atmaz
 const VURUS_BEKLEME := 1.3      # İki vuruş arası süre (saniye)
 const ITME_GUCU := 4.5          # Vuruş alınca geri itilme
 const ITME_SONUM := 8.0         # İtmenin sönme hızı
@@ -146,8 +149,13 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 			velocity.z = 0.0
 		elif mesafe > VURUS_MENZILI:
-			velocity.x = yon.x * HIZ
-			velocity.z = yon.z * HIZ
+			if _zemin_var(yon):
+				velocity.x = yon.x * HIZ
+				velocity.z = yon.z * HIZ
+			else:
+				# Önü boşluk: uçurumun kenarında dur (kattan düşmesin).
+				velocity.x = 0.0
+				velocity.z = 0.0
 		else:
 			velocity.x = 0.0
 			velocity.z = 0.0
@@ -171,6 +179,28 @@ func _physics_process(delta: float) -> void:
 		var bakis := Vector3(kamera.global_position.x, _bari.global_position.y, kamera.global_position.z)
 		if bakis.distance_to(_bari.global_position) > 0.1:
 			_bari.look_at(bakis, Vector3.UP)
+
+
+# --- Önünde yürünecek zemin var mı? ---
+# Ayak hizasından bir adım ileriye, aşağıya doğru ışın gönderir.
+# Işın zemine değerse önü doludur. Boşluğa düşerse önü uçurumdur.
+func _zemin_var(yon: Vector3) -> bool:
+	if yon.length() < 0.01:
+		return false
+	var uzay := get_world_3d().direct_space_state
+	var baslangic := global_position + yon.normalized() * KENAR_BAKIS + Vector3(0.0, 0.5, 0.0)
+	var bitis := baslangic + Vector3(0.0, -KENAR_DERINLIK, 0.0)
+	# Kendini ve oyuncuyu ışından çıkar.
+	var haric: Array[RID] = [get_rid()]
+	if hedef != null:
+		haric.append(hedef.get_rid())
+	var sorgu := PhysicsRayQueryParameters3D.create(baslangic, bitis, 1, haric)
+	var sonuc: Dictionary = uzay.intersect_ray(sorgu)
+	if sonuc.is_empty():
+		return false
+	# Zemin çok aşağıdaysa (uçurum ya da bir kat aşağı) dur.
+	var zemin_y: float = sonuc["position"].y
+	return zemin_y >= global_position.y - KENAR_ADIM
 
 
 # --- Vuruş alınca çağrılır (kılıç bu fonksiyonu bulur) ---
