@@ -1,12 +1,14 @@
 extends Node3D
 # ============================================================
-# 4. ADIM: Zemin, ışık, kamera, oyuncu, kılıç, düşman ve arayüz.
-#   - Sol altta sanal joystick ile yürüme, sona itince koşma
-#   - Joystick'in sağındaki düğme ile eğilme
-#   - Sağ taraftan kaydırarak kamerayı bağımsız döndürme
-#   - Sağ alttaki "VUR" düğmesi ile kılıç savurma
-#   - Mor düşman sana yürür ve vurur
-#   - Sol üstte can barın, düşmanın başında onun can barı
+# 5. ADIM: PS1 görünümü (düşük çözünürlük + CRT shader).
+#   - 3B dünya küçük bir ekrana (320x180) çizilir, sonra büyütülür.
+#   - Büyütme sırasında CRT shader tarama çizgisi ve vinyet ekler.
+#   - Arayüz (joystick, düğmeler, can barı) tam çözünürlükte kalır.
+#     Böylece dokunma alanları net ve rahat kalır.
+# Ayrıca 4. adımın her şeyi duruyor:
+#   - Joystick ile yürüme, sona itince koşma, eğilme
+#   - Sağdan kaydırarak kamera döndürme
+#   - "VUR" düğmesi ile kılıç savurma, mor düşman, can barları
 # Bütün nesneler _ready() içinde kodla üretilir.
 # Editörde elle bir şey kurmana gerek yok.
 # ============================================================
@@ -20,6 +22,7 @@ const KAMERA_ALANI_SCRIPT := preload("res://scripts/ui/kamera_alani.gd")
 const EGIL_DUGMESI_SCRIPT := preload("res://scripts/ui/egil_dugmesi.gd")
 const SALDIRI_DUGMESI_SCRIPT := preload("res://scripts/ui/saldiri_dugmesi.gd")
 const CAN_BARI_SCRIPT := preload("res://scripts/ui/can_bari.gd")
+const CRT_SHADER := preload("res://shaders/crt.gdshader")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
@@ -41,6 +44,12 @@ const SALDIRI_BUTON_BOYU := 150.0   # Vur düğmesinin kenarı (piksel)
 const CAN_BARI_GENISLIK := 260.0
 const CAN_BARI_YUKSEKLIK := 44.0
 
+# --- PS1 görünüm ayarları ---
+# 3B dünya bu kadar piksel genişliğinde çizilir. Sonra ekranı kaplar.
+# Küçültmek daha kaba/pikselli görünüm verir, büyütmek daha net.
+const EKRAN_GENISLIK := 320
+const EKRAN_YUKSEKLIK := 180
+
 # --- Düğüm referansları ---
 var oyuncu: CharacterBody3D
 var carpisma: CollisionShape3D    # Oyuncunun fizik kapsülü (eğilince kısalır)
@@ -56,9 +65,12 @@ var saldiri_dugmesi: Control
 var kamera_alani: Control
 var can_bari: Control
 var kamera_aci := KAMERA_EGIM     # Kameranın şu anki dikey açısı (derece)
+var dunya: SubViewport            # 3B dünyanın çizildiği küçük ekran
+var goruntu_kaplama: TextureRect  # O küçük ekranı büyüterek gösteren katman
 
 
 func _ready() -> void:
+	_ps1_gorunum_olustur()        # Küçük ekran + CRT katmanı (önce kurulmalı)
 	_ortam_olustur()              # Gökyüzü + ortam ışığı
 	_zemin_olustur()              # Yürünebilir zemin
 	_isik_olustur()               # Güneş (yönlü ışık)
@@ -69,7 +81,52 @@ func _ready() -> void:
 	dusman = _dusman_olustur()    # Bir mor düşman
 	_arayuz_olustur()             # Joystick + kamera alanı + düğmeler
 	_baglantilari_kur()           # Parçaları birbirine bağla
-	print("4. Adım hazır")
+	print("5. Adım hazır")
+
+
+# --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
+func _ps1_gorunum_olustur() -> void:
+	# 1) Dünyanın çizileceği küçük ekran.
+	#    Bütün 3B nesneler bu düğümün çocuğu olacak.
+	dunya = SubViewport.new()
+	dunya.name = "Dunya"
+	dunya.size = Vector2i(EKRAN_GENISLIK, EKRAN_YUKSEKLIK)
+	dunya.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # her kare yenile
+	dunya.msaa_3d = Viewport.MSAA_DISABLED                          # PS1 gibi keskin köşeler
+	dunya.handle_input_locally = false                              # dokunmayı kendine almasın
+	add_child(dunya)
+
+	# 2) Bu görüntüyü ekrana büyüten katman.
+	#    layer = 0: arayüzün (layer 1) altında kalır.
+	var katman := CanvasLayer.new()
+	katman.name = "Goruntu"
+	katman.layer = 0
+	add_child(katman)
+
+	# 3) Bütün ekranı kaplayan resim kutusu.
+	goruntu_kaplama = TextureRect.new()
+	goruntu_kaplama.name = "GoruntuKaplama"
+	goruntu_kaplama.texture = dunya.get_texture()
+	goruntu_kaplama.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # pikseller net kalsın
+	goruntu_kaplama.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	goruntu_kaplama.stretch_mode = TextureRect.STRETCH_SCALE            # ekranı tamamen kapla
+	goruntu_kaplama.mouse_filter = Control.MOUSE_FILTER_IGNORE          # dokunmayı engelleme
+	goruntu_kaplama.anchor_left = 0.0
+	goruntu_kaplama.anchor_top = 0.0
+	goruntu_kaplama.anchor_right = 1.0
+	goruntu_kaplama.anchor_bottom = 1.0
+
+	# 4) CRT shader'ı bu resme uygula.
+	var malzeme := ShaderMaterial.new()
+	malzeme.shader = CRT_SHADER
+	goruntu_kaplama.material = malzeme
+
+	katman.add_child(goruntu_kaplama)
+
+
+# --- Yardımcı: 3B dünyaya nesne ekler (küçük ekrana) ---
+func _dunyaya_ekle(dugum: Node) -> void:
+	dunya.add_child(dugum)
 
 
 # --- Yardımcı: tek renkli, basit bir malzeme üretir ---
@@ -89,10 +146,10 @@ func _ortam_olustur() -> void:
 	ortam.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	ortam.ambient_light_energy = 0.6                     # Gölgeler tamamen karanlık olmasın
 
-	var dunya := WorldEnvironment.new()
-	dunya.name = "Ortam"
-	dunya.environment = ortam
-	add_child(dunya)
+	var ortam_dugumu := WorldEnvironment.new()
+	ortam_dugumu.name = "Ortam"
+	ortam_dugumu.environment = ortam
+	_dunyaya_ekle(ortam_dugumu)
 
 
 # --- Zemin: görünen kutu + fizik gövdesi ---
@@ -117,7 +174,7 @@ func _zemin_olustur() -> void:
 	yuzey.material_override = _renkli_malzeme(Color(0.35, 0.5, 0.3))   # yeşil çim
 	zemin.add_child(yuzey)
 
-	add_child(zemin)
+	_dunyaya_ekle(zemin)
 
 
 # --- Güneş ışığı ---
@@ -127,7 +184,7 @@ func _isik_olustur() -> void:
 	gunes.rotation_degrees = Vector3(-50.0, -35.0, 0.0)   # Eğik güneş açısı
 	gunes.light_energy = 1.2
 	gunes.shadow_enabled = true                           # Gölgeler açık
-	add_child(gunes)
+	_dunyaya_ekle(gunes)
 
 
 # --- Oyuncu: CharacterBody3D + kapsül çarpışma + kapsül görsel ---
@@ -170,7 +227,7 @@ func _oyuncu_olustur() -> CharacterBody3D:
 	burun.material_override = _renkli_malzeme(Color(1.0, 0.9, 0.2))         # sarı
 	govde_mesh.add_child(burun)
 
-	add_child(govde)
+	_dunyaya_ekle(govde)
 	return govde
 
 
@@ -193,7 +250,7 @@ func _dusman_olustur() -> CharacterBody3D:
 	yeni.name = "Dusman"
 	yeni.set_script(DUSMAN_SCRIPT)
 	yeni.position = DUSMAN_KONUM
-	add_child(yeni)
+	_dunyaya_ekle(yeni)
 	return yeni
 
 
@@ -245,7 +302,7 @@ func _kutu_olustur(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 	yuzey.material_override = _renkli_malzeme(renk)
 	kutu.add_child(yuzey)
 
-	add_child(kutu)
+	_dunyaya_ekle(kutu)
 
 
 # --- Dokunmatik arayüz: joystick, kamera alanı, düğmeler, can barı ---
