@@ -1,14 +1,13 @@
 extends Node3D
 # ============================================================
-# 5. ADIM: PS1 görünümü (düşük çözünürlük + CRT shader).
-#   - 3B dünya küçük bir ekrana (320x180) çizilir, sonra büyütülür.
-#   - Büyütme sırasında CRT shader tarama çizgisi ve vinyet ekler.
-#   - Arayüz (joystick, düğmeler, can barı) tam çözünürlükte kalır.
-#     Böylece dokunma alanları net ve rahat kalır.
-# Ayrıca 4. adımın her şeyi duruyor:
-#   - Joystick ile yürüme, sona itince koşma, eğilme
-#   - Sağdan kaydırarak kamera döndürme
-#   - "VUR" düğmesi ile kılıç savurma, mor düşman, can barları
+# 6. ADIM: Ana menü ve ayarlar.
+#   - Oyun açılınca "ŞÖVALYE" menüsü gelir, oyun durur.
+#   - BAŞLA: menü kapanır, oyun başlar.
+#   - AYARLAR: kamera hassasiyeti, CRT gücü ve çözünürlük.
+#   - Ayarlar user://ayarlar.cfg dosyasına yazılır, açılışta okunur.
+# Önceki adımlar duruyor:
+#   - PS1 görünümü: 3B dünya küçük ekranda çizilir, CRT shader büyütür.
+#   - Joystick, koşma, eğilme, kamera, kılıç, düşman, can barları.
 # Bütün nesneler _ready() içinde kodla üretilir.
 # Editörde elle bir şey kurmana gerek yok.
 # ============================================================
@@ -23,6 +22,7 @@ const EGIL_DUGMESI_SCRIPT := preload("res://scripts/ui/egil_dugmesi.gd")
 const SALDIRI_DUGMESI_SCRIPT := preload("res://scripts/ui/saldiri_dugmesi.gd")
 const CAN_BARI_SCRIPT := preload("res://scripts/ui/can_bari.gd")
 const CRT_SHADER := preload("res://shaders/crt.gdshader")
+const ANA_MENU_SCRIPT := preload("res://scripts/ui/ana_menu.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
@@ -47,8 +47,12 @@ const CAN_BARI_YUKSEKLIK := 44.0
 # --- PS1 görünüm ayarları ---
 # 3B dünya bu kadar piksel genişliğinde çizilir. Sonra ekranı kaplar.
 # Küçültmek daha kaba/pikselli görünüm verir, büyütmek daha net.
+# Bu iki sayı ayarlardan değiştirilebilir; başlangıç değerleridir.
 const EKRAN_GENISLIK := 320
 const EKRAN_YUKSEKLIK := 180
+
+# --- Ayar dosyası ---
+const AYAR_DOSYASI := "user://ayarlar.cfg"
 
 # --- Düğüm referansları ---
 var oyuncu: CharacterBody3D
@@ -67,9 +71,17 @@ var can_bari: Control
 var kamera_aci := KAMERA_EGIM     # Kameranın şu anki dikey açısı (derece)
 var dunya: SubViewport            # 3B dünyanın çizildiği küçük ekran
 var goruntu_kaplama: TextureRect  # O küçük ekranı büyüterek gösteren katman
+var crt_malzeme: ShaderMaterial   # CRT shader'ın ayarları (gücü değişir)
+var ana_menu: Control             # Açılıştaki menü
+
+# --- Kullanıcının ayarları (menüden değişir, dosyaya yazılır) ---
+var kamera_hassasiyeti := KAMERA_HASSASIYET   # sağdan kaydırma hızı
+var tarama_gucu := 0.22                       # CRT tarama çizgisi koyuluğu
+var ekran_genislik := EKRAN_GENISLIK          # 3B dünyanın piksel genişliği
 
 
 func _ready() -> void:
+	_ayarlari_yukle()             # Kayıtlı ayarları oku (menüden önce)
 	_ps1_gorunum_olustur()        # Küçük ekran + CRT katmanı (önce kurulmalı)
 	_ortam_olustur()              # Gökyüzü + ortam ışığı
 	_zemin_olustur()              # Yürünebilir zemin
@@ -81,7 +93,9 @@ func _ready() -> void:
 	dusman = _dusman_olustur()    # Bir mor düşman
 	_arayuz_olustur()             # Joystick + kamera alanı + düğmeler
 	_baglantilari_kur()           # Parçaları birbirine bağla
-	print("5. Adım hazır")
+	_menu_olustur()               # Ana menü (en üstte)
+	get_tree().paused = true      # Oyun menü kapanana kadar durur
+	print("6. Adım hazır")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -90,7 +104,7 @@ func _ps1_gorunum_olustur() -> void:
 	#    Bütün 3B nesneler bu düğümün çocuğu olacak.
 	dunya = SubViewport.new()
 	dunya.name = "Dunya"
-	dunya.size = Vector2i(EKRAN_GENISLIK, EKRAN_YUKSEKLIK)
+	dunya.size = Vector2i(ekran_genislik, _ekran_yuksekligi(ekran_genislik))
 	dunya.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # her kare yenile
 	dunya.msaa_3d = Viewport.MSAA_DISABLED                          # PS1 gibi keskin köşeler
 	dunya.handle_input_locally = false                              # dokunmayı kendine almasın
@@ -117,9 +131,11 @@ func _ps1_gorunum_olustur() -> void:
 	goruntu_kaplama.anchor_bottom = 1.0
 
 	# 4) CRT shader'ı bu resme uygula.
-	var malzeme := ShaderMaterial.new()
-	malzeme.shader = CRT_SHADER
-	goruntu_kaplama.material = malzeme
+	#    Malzemeyi saklıyoruz ki ayarlarda gücünü değiştirebilelim.
+	crt_malzeme = ShaderMaterial.new()
+	crt_malzeme.shader = CRT_SHADER
+	crt_malzeme.set_shader_parameter("tarama_gucu", tarama_gucu)
+	goruntu_kaplama.material = crt_malzeme
 
 	katman.add_child(goruntu_kaplama)
 
@@ -127,6 +143,11 @@ func _ps1_gorunum_olustur() -> void:
 # --- Yardımcı: 3B dünyaya nesne ekler (küçük ekrana) ---
 func _dunyaya_ekle(dugum: Node) -> void:
 	dunya.add_child(dugum)
+
+
+# --- Yardımcı: genişlikten 16:9 yükseklik hesaplar ---
+func _ekran_yuksekligi(genislik: int) -> int:
+	return int(round(float(genislik) * 9.0 / 16.0))
 
 
 # --- Yardımcı: tek renkli, basit bir malzeme üretir ---
@@ -376,6 +397,67 @@ func _arayuz_olustur() -> void:
 	katman.add_child(can_bari)
 
 
+# --- Ana menü: en üst katman. Oyun durmuşken de çalışır. ---
+func _menu_olustur() -> void:
+	var katman := CanvasLayer.new()
+	katman.name = "MenuKatmani"
+	katman.layer = 2                                     # arayüzün üstünde
+	katman.process_mode = Node.PROCESS_MODE_ALWAYS       # oyun dursa da çalışsın
+	add_child(katman)
+
+	ana_menu = ANA_MENU_SCRIPT.new()
+	ana_menu.name = "AnaMenu"
+	katman.add_child(ana_menu)
+
+	# Menüdeki düğmeler ve ayarlar ana sahneye bağlanır.
+	ana_menu.basla_basildi.connect(_oyunu_baslat)
+	ana_menu.ayar_degisti.connect(_ayar_degisti)
+
+	# Kayıtlı ayarları menüye de yansıt.
+	ana_menu.ayarlari_yukle(kamera_hassasiyeti, tarama_gucu, ekran_genislik)
+
+
+# --- BAŞLA: menüyü kapat, oyunu çalıştır ---
+func _oyunu_baslat() -> void:
+	get_tree().paused = false
+
+
+# --- Menüden bir ayar değişti ---
+func _ayar_degisti(anahtar: String, deger: float) -> void:
+	match anahtar:
+		"kamera_hassasiyeti":
+			kamera_hassasiyeti = deger
+		"tarama_gucu":
+			tarama_gucu = deger
+			if crt_malzeme != null:
+				crt_malzeme.set_shader_parameter("tarama_gucu", deger)
+		"ekran_genislik":
+			ekran_genislik = int(deger)
+			if dunya != null:
+				dunya.size = Vector2i(ekran_genislik, _ekran_yuksekligi(ekran_genislik))
+	# Değişikliği hemen dosyaya yaz.
+	_ayarlari_kaydet()
+
+
+# --- Ayarları dosyaya yaz (user://ayarlar.cfg) ---
+func _ayarlari_kaydet() -> void:
+	var dosya := ConfigFile.new()
+	dosya.set_value("oyun", "kamera_hassasiyeti", kamera_hassasiyeti)
+	dosya.set_value("oyun", "tarama_gucu", tarama_gucu)
+	dosya.set_value("oyun", "ekran_genislik", ekran_genislik)
+	dosya.save(AYAR_DOSYASI)
+
+
+# --- Ayarları dosyadan oku. Dosya yoksa başlangıç değerleri kalır. ---
+func _ayarlari_yukle() -> void:
+	var dosya := ConfigFile.new()
+	if dosya.load(AYAR_DOSYASI) != OK:
+		return
+	kamera_hassasiyeti = float(dosya.get_value("oyun", "kamera_hassasiyeti", KAMERA_HASSASIYET))
+	tarama_gucu = float(dosya.get_value("oyun", "tarama_gucu", 0.22))
+	ekran_genislik = int(dosya.get_value("oyun", "ekran_genislik", EKRAN_GENISLIK))
+
+
 # --- Parçaları birbirine bağla ---
 func _baglantilari_kur() -> void:
 	# Oyuncu scripti bu referansları okur.
@@ -415,9 +497,9 @@ func _can_guncelle(mevcut: float, maksimum: float) -> void:
 # --- Sağdan kaydırma: kamerayı döndür ---
 func _kamera_kaydir(fark: Vector2) -> void:
 	# Yatay kaydırma: yaw. Sağa kaydırınca kamera sağa bakar.
-	kamera_mentesesi.rotation.y -= deg_to_rad(fark.x * KAMERA_HASSASIYET)
+	kamera_mentesesi.rotation.y -= deg_to_rad(fark.x * kamera_hassasiyeti)
 
 	# Dikey kaydırma: pitch. Yukarı kaydırınca kamera yukarı bakar.
-	kamera_aci -= fark.y * KAMERA_HASSASIYET
+	kamera_aci -= fark.y * kamera_hassasiyeti
 	kamera_aci = clampf(kamera_aci, KAMERA_MIN_ACI, KAMERA_MAX_ACI)
 	kamera_egik.rotation.x = deg_to_rad(kamera_aci)

@@ -1,0 +1,232 @@
+extends Control
+# ============================================================
+# 6. ADIM: Ana menü ve ayarlar.
+# Oyun açılınca bu menü gelir. Oyun bu sırada durur.
+#   - BAŞLA  : menüyü kapatır, oyun başlar
+#   - AYARLAR: ayar panelini açar
+#   - GERİ   : ayar panelini kapatır
+# Ayarlar:
+#   - Kamera hassasiyeti (sağdan kaydırma hızı)
+#   - CRT gücü (tarama çizgilerinin koyuluğu)
+#   - Çözünürlük (3B dünyanın kaç pikselde çizileceği)
+# Menü tamamen kodla kurulur. Resim dosyası gerekmez.
+# ============================================================
+
+# Menü, ana sahneye iki bilgi yollar:
+signal basla_basildi                                  # BAŞLA düğmesine basıldı
+signal ayar_degisti(anahtar: String, deger: float)    # Bir ayar değişti
+
+# --- Renkler ---
+const RENK_ALTIN := Color(0.95, 0.8, 0.35)      # başlık ve düğme yazısı
+const RENK_YAZI := Color(0.88, 0.88, 0.92)      # normal yazı
+const RENK_SOLUK := Color(0.6, 0.62, 0.68)      # soluk yazı
+const RENK_ARKA := Color(0.05, 0.06, 0.09, 0.98)  # menü arka planı
+const RENK_DUGME := Color(0.12, 0.14, 0.2, 1.0)   # düğme yüzeyi
+
+# --- Ölçüler ---
+const DUGME_BOYUT := Vector2(440.0, 92.0)
+const BASLIK_BOYUT := 72
+const YAZI_BOYUT := 26
+
+# Çözünürlük seçenekleri: 3B dünyanın genişliği (piksel).
+# Yükseklik her zaman 16:9 olarak hesaplanır.
+const COZUNURLUKLER := [320, 480, 640]
+
+# --- Düğüm referansları ---
+var _ana_kutu: VBoxContainer     # BAŞLA / AYARLAR düğmeleri
+var _ayar_kutusu: VBoxContainer  # ayar kaydırıcıları
+var _kamera_kaydirici: HSlider
+var _crt_kaydirici: HSlider
+var _cozunurluk_secim: OptionButton
+var _kamera_deger: Label
+var _crt_deger: Label
+var _sessiz := false             # true iken kaydırıcı değişimi sinyal yollamaz
+
+
+func _ready() -> void:
+	# Menü ekranın tamamını kaplar. Altındaki düğmelere dokunma geçmez.
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# 1) Koyu arka plan
+	var arka := ColorRect.new()
+	arka.color = RENK_ARKA
+	arka.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(arka)
+	arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# 2) Ekranın ortasına yerleşen kutu
+	var orta := CenterContainer.new()
+	add_child(orta)
+	orta.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var sutun := VBoxContainer.new()
+	sutun.alignment = BoxContainer.ALIGNMENT_CENTER
+	sutun.add_theme_constant_override("separation", 16)
+	orta.add_child(sutun)
+
+	# 3) Ana kutu: başlık + düğmeler
+	_ana_kutu = VBoxContainer.new()
+	_ana_kutu.add_theme_constant_override("separation", 18)
+	sutun.add_child(_ana_kutu)
+
+	var baslik := _yazi("ŞÖVALYE", BASLIK_BOYUT, RENK_ALTIN)
+	baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ana_kutu.add_child(baslik)
+
+	var altyazi := _yazi("PS1 tarzı macera", YAZI_BOYUT, RENK_SOLUK)
+	altyazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ana_kutu.add_child(altyazi)
+
+	_ana_kutu.add_child(_bosluk(24.0))
+
+	var basla_dugmesi := _dugme("BAŞLA")
+	basla_dugmesi.pressed.connect(_basla_bas)
+	_ana_kutu.add_child(basla_dugmesi)
+
+	var ayarlar_dugmesi := _dugme("AYARLAR")
+	ayarlar_dugmesi.pressed.connect(_ayarlari_ac)
+	_ana_kutu.add_child(ayarlar_dugmesi)
+
+	# 4) Ayar kutusu: ilk açılışta gizli
+	_ayar_kutusu = VBoxContainer.new()
+	_ayar_kutusu.add_theme_constant_override("separation", 12)
+	_ayar_kutusu.visible = false
+	sutun.add_child(_ayar_kutusu)
+
+	var ayar_baslik := _yazi("AYARLAR", 44, RENK_ALTIN)
+	ayar_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ayar_kutusu.add_child(ayar_baslik)
+
+	# 4a) Kamera hassasiyeti
+	_kamera_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_kamera_deger)
+	_kamera_kaydirici = HSlider.new()
+	_kamera_kaydirici.min_value = 0.05
+	_kamera_kaydirici.max_value = 0.60
+	_kamera_kaydirici.step = 0.01
+	_kamera_kaydirici.value = 0.22
+	_kamera_kaydirici.custom_minimum_size = Vector2(440.0, 40.0)
+	_kamera_kaydirici.value_changed.connect(_kamera_degisti)
+	_ayar_kutusu.add_child(_kamera_kaydirici)
+
+	# 4b) CRT gücü
+	_crt_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_crt_deger)
+	_crt_kaydirici = HSlider.new()
+	_crt_kaydirici.min_value = 0.0
+	_crt_kaydirici.max_value = 0.8
+	_crt_kaydirici.step = 0.02
+	_crt_kaydirici.value = 0.22
+	_crt_kaydirici.custom_minimum_size = Vector2(440.0, 40.0)
+	_crt_kaydirici.value_changed.connect(_crt_degisti)
+	_ayar_kutusu.add_child(_crt_kaydirici)
+
+	# 4c) Çözünürlük
+	_ayar_kutusu.add_child(_yazi("Görüntü çözünürlüğü", YAZI_BOYUT, RENK_YAZI))
+	_cozunurluk_secim = OptionButton.new()
+	_cozunurluk_secim.custom_minimum_size = Vector2(440.0, 72.0)
+	_cozunurluk_secim.add_theme_font_size_override("font_size", 26)
+	for genislik in COZUNURLUKLER:
+		var yukseklik := int(round(float(genislik) * 9.0 / 16.0))
+		_cozunurluk_secim.add_item("%d × %d" % [genislik, yukseklik])
+	_cozunurluk_secim.selected = 0
+	_cozunurluk_secim.item_selected.connect(_cozunurluk_degisti)
+	_ayar_kutusu.add_child(_cozunurluk_secim)
+
+	_ayar_kutusu.add_child(_bosluk(12.0))
+
+	var geri_dugmesi := _dugme("GERİ")
+	geri_dugmesi.pressed.connect(_ayarlari_kapat)
+	_ayar_kutusu.add_child(geri_dugmesi)
+
+	_deger_yazilari()
+
+
+# --- Kısa yardımcılar: yazı, düğme, boşluk ---
+func _yazi(metin: String, boyut: int, renk: Color) -> Label:
+	var etiket := Label.new()
+	etiket.text = metin
+	etiket.add_theme_font_size_override("font_size", boyut)
+	etiket.add_theme_color_override("font_color", renk)
+	return etiket
+
+
+func _dugme(metin: String) -> Button:
+	var dugme := Button.new()
+	dugme.text = metin
+	dugme.custom_minimum_size = DUGME_BOYUT
+	dugme.add_theme_font_size_override("font_size", 34)
+	dugme.add_theme_color_override("font_color", RENK_ALTIN)
+	dugme.add_theme_color_override("font_hover_color", Color.WHITE)
+	dugme.add_theme_color_override("font_pressed_color", Color.WHITE)
+
+	# Düğmeye koyu, sade bir yüzey ver.
+	var stil := StyleBoxFlat.new()
+	stil.bg_color = RENK_DUGME
+	stil.border_color = RENK_ALTIN
+	stil.set_border_width_all(2)
+	stil.set_corner_radius_all(10)
+	dugme.add_theme_stylebox_override("normal", stil)
+	dugme.add_theme_stylebox_override("hover", stil)
+	dugme.add_theme_stylebox_override("pressed", stil)
+	dugme.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return dugme
+
+
+func _bosluk(yukseklik: float) -> Control:
+	var bos := Control.new()
+	bos.custom_minimum_size = Vector2(0.0, yukseklik)
+	return bos
+
+
+# --- Kenardaki değer yazılarını güncelle ---
+func _deger_yazilari() -> void:
+	_kamera_deger.text = "Kamera hassasiyeti: %.2f" % _kamera_kaydirici.value
+	_crt_deger.text = "CRT gücü: %.2f" % _crt_kaydirici.value
+
+
+# --- Dışarıdan ayar yükleme (kayıtlı değerler) ---
+func ayarlari_yukle(kamera: float, crt: float, genislik: int) -> void:
+	_sessiz = true   # yükleme sırasında sinyal yollama
+	_kamera_kaydirici.value = kamera
+	_crt_kaydirici.value = crt
+	var sira := COZUNURLUKLER.find(genislik)
+	if sira >= 0:
+		_cozunurluk_secim.selected = sira
+	_sessiz = false
+	_deger_yazilari()
+
+
+# --- Kaydırıcı / seçim olayları ---
+func _kamera_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("kamera_hassasiyeti", yeni_deger)
+
+
+func _crt_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("tarama_gucu", yeni_deger)
+
+
+func _cozunurluk_degisti(sira: int) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("ekran_genislik", float(COZUNURLUKLER[sira]))
+
+
+# --- Düğme olayları ---
+func _basla_bas() -> void:
+	visible = false
+	basla_basildi.emit()
+
+
+func _ayarlari_ac() -> void:
+	_ana_kutu.visible = false
+	_ayar_kutusu.visible = true
+
+
+func _ayarlari_kapat() -> void:
+	_ayar_kutusu.visible = false
+	_ana_kutu.visible = true
