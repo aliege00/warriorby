@@ -1,0 +1,18 @@
+; Godot 4 proje ayar dosyası.
+; Bu dosyayı elle değiştirmen gerekmez. Godot editörü kullanır.
+config_version=5
+
+[application]
+
+config/name="Sovalye"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+
+window/handheld/orientation=0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
