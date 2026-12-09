@@ -1,24 +1,31 @@
 extends Node3D
 # ============================================================
-# 3. ADIM: Zemin, ışık, kamera, oyuncu ve dokunmatik arayüz.
+# 4. ADIM: Zemin, ışık, kamera, oyuncu, kılıç, düşman ve arayüz.
 #   - Sol altta sanal joystick ile yürüme, sona itince koşma
 #   - Joystick'in sağındaki düğme ile eğilme
 #   - Sağ taraftan kaydırarak kamerayı bağımsız döndürme
-#   - Sadece GovdeMesh yürüyüş yönüne döner
+#   - Sağ alttaki "VUR" düğmesi ile kılıç savurma
+#   - Mor düşman sana yürür ve vurur
+#   - Sol üstte can barın, düşmanın başında onun can barı
 # Bütün nesneler _ready() içinde kodla üretilir.
 # Editörde elle bir şey kurmana gerek yok.
 # ============================================================
 
 # --- Kullanılan scriptler ---
 const OYUNCU_SCRIPT := preload("res://scripts/player/oyuncu_hareket.gd")
+const KILIC_SCRIPT := preload("res://scripts/player/kilic.gd")
+const DUSMAN_SCRIPT := preload("res://scripts/enemy/dusman.gd")
 const JOYSTICK_SCRIPT := preload("res://scripts/ui/sanal_joystick.gd")
 const KAMERA_ALANI_SCRIPT := preload("res://scripts/ui/kamera_alani.gd")
 const EGIL_DUGMESI_SCRIPT := preload("res://scripts/ui/egil_dugmesi.gd")
+const SALDIRI_DUGMESI_SCRIPT := preload("res://scripts/ui/saldiri_dugmesi.gd")
+const CAN_BARI_SCRIPT := preload("res://scripts/ui/can_bari.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
 const OYUNCU_BOYU := 1.8        # Oyuncu kapsülünün toplam boyu (metre)
 const OYUNCU_YARICAP := 0.4     # Oyuncu kapsülünün yarıçapı (metre)
+const DUSMAN_KONUM := Vector3(3.0, 0.1, -6.0)   # Düşmanın başlangıç yeri
 
 # --- Kamera ayarları ---
 const KAMERA_KONUM := Vector3(0.0, 0.6, 3.5)   # menteşeye göre: arkada ve yukarıda
@@ -30,17 +37,24 @@ const KAMERA_HASSASIYET := 0.22                # parmak 1 piksel = kaç derece
 # --- Arayüz ayarları ---
 const JOYSTICK_BOYU := 220.0    # Joystick kutusunun kenarı (piksel)
 const EGIL_BUTON_BOYU := 110.0  # Eğil düğmesinin kenarı (piksel)
+const SALDIRI_BUTON_BOYU := 150.0   # Vur düğmesinin kenarı (piksel)
+const CAN_BARI_GENISLIK := 260.0
+const CAN_BARI_YUKSEKLIK := 44.0
 
 # --- Düğüm referansları ---
 var oyuncu: CharacterBody3D
 var carpisma: CollisionShape3D    # Oyuncunun fizik kapsülü (eğilince kısalır)
 var govde_mesh: MeshInstance3D
+var kilic: Node3D                 # Oyuncunun elindeki kılıç
+var dusman: CharacterBody3D       # Mor düşman
 var kamera_mentesesi: Node3D      # Sağ-sol dönüş (yaw)
 var kamera_egik: Node3D           # Yukarı-aşağı eğim (pitch)
 var kamera: Camera3D
 var joystick: Control
 var egil_dugmesi: Control
+var saldiri_dugmesi: Control
 var kamera_alani: Control
+var can_bari: Control
 var kamera_aci := KAMERA_EGIM     # Kameranın şu anki dikey açısı (derece)
 
 
@@ -49,11 +63,13 @@ func _ready() -> void:
 	_zemin_olustur()              # Yürünebilir zemin
 	_isik_olustur()               # Güneş (yönlü ışık)
 	oyuncu = _oyuncu_olustur()    # Kapsül oyuncu (hareket scripti takılı)
+	kilic = _kilic_olustur(oyuncu)   # Oyuncunun elindeki kılıç
 	_kamera_olustur(oyuncu)       # Oyuncuya bağlı kamera menteşeleri
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
-	_arayuz_olustur()             # Joystick + kamera alanı
+	dusman = _dusman_olustur()    # Bir mor düşman
+	_arayuz_olustur()             # Joystick + kamera alanı + düğmeler
 	_baglantilari_kur()           # Parçaları birbirine bağla
-	print("3. Adım hazır")
+	print("4. Adım hazır")
 
 
 # --- Yardımcı: tek renkli, basit bir malzeme üretir ---
@@ -87,10 +103,10 @@ func _zemin_olustur() -> void:
 	# Fizik şekli. Merkez y = -0.5 olduğu için üst yüzey tam y = 0 olur.
 	var sekil := BoxShape3D.new()
 	sekil.size = Vector3(ZEMIN_BOYU, 1.0, ZEMIN_BOYU)
-	var carpisma := CollisionShape3D.new()
-	carpisma.shape = sekil
-	carpisma.position = Vector3(0.0, -0.5, 0.0)
-	zemin.add_child(carpisma)
+	var carpisma_zemin := CollisionShape3D.new()
+	carpisma_zemin.shape = sekil
+	carpisma_zemin.position = Vector3(0.0, -0.5, 0.0)
+	zemin.add_child(carpisma_zemin)
 
 	# Görsel kutu (fizik şekliyle aynı boyutta)
 	var kutu_mesh := BoxMesh.new()
@@ -158,6 +174,29 @@ func _oyuncu_olustur() -> CharacterBody3D:
 	return govde
 
 
+# --- Kılıç: oyuncunun çocuğu. Gövdenin dönüşünü kopyalar. ---
+func _kilic_olustur(hedef: CharacterBody3D) -> Node3D:
+	var yeni_kilic := Node3D.new()
+	yeni_kilic.name = "Kilic"
+	yeni_kilic.set_script(KILIC_SCRIPT)
+	# Kılıç scripti hangi oyuncuya ait olduğunu ve hangi gövdeyi
+	# takip edeceğini bu özelliklerden okur.
+	yeni_kilic.set("oyuncu", hedef)
+	yeni_kilic.set("govde_mesh", govde_mesh)
+	hedef.add_child(yeni_kilic)
+	return yeni_kilic
+
+
+# --- Bir mor düşman: scripti tak, yerleştir ---
+func _dusman_olustur() -> CharacterBody3D:
+	var yeni := CharacterBody3D.new()
+	yeni.name = "Dusman"
+	yeni.set_script(DUSMAN_SCRIPT)
+	yeni.position = DUSMAN_KONUM
+	add_child(yeni)
+	return yeni
+
+
 # --- Kamera: iki menteşe (sağ-sol + yukarı-aşağı) ---
 func _kamera_olustur(hedef: Node3D) -> void:
 	# 1) Yaw menteşesi: sağa-sola döner. Sağdan kaydırma bunu çevirir.
@@ -195,9 +234,9 @@ func _kutu_olustur(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 
 	var sekil := BoxShape3D.new()
 	sekil.size = boyut
-	var carpisma := CollisionShape3D.new()
-	carpisma.shape = sekil
-	kutu.add_child(carpisma)
+	var carpisma_kutu := CollisionShape3D.new()
+	carpisma_kutu.shape = sekil
+	kutu.add_child(carpisma_kutu)
 
 	var kutu_mesh := BoxMesh.new()
 	kutu_mesh.size = boyut
@@ -209,7 +248,7 @@ func _kutu_olustur(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 	add_child(kutu)
 
 
-# --- Dokunmatik arayüz: joystick + kamera alanı ---
+# --- Dokunmatik arayüz: joystick, kamera alanı, düğmeler, can barı ---
 func _arayuz_olustur() -> void:
 	var katman := CanvasLayer.new()
 	katman.name = "Arayuz"
@@ -226,7 +265,7 @@ func _arayuz_olustur() -> void:
 	katman.add_child(kamera_alani)
 
 	# 2) Sol alt: sanal joystick.
-	#    Sonra eklendiği için en üstte durur.
+	#    Sonra eklendiği için kamera alanının üstünde durur.
 	joystick = JOYSTICK_SCRIPT.new()
 	joystick.name = "SanalJoystick"
 	joystick.anchor_left = 0.0
@@ -252,18 +291,68 @@ func _arayuz_olustur() -> void:
 	egil_dugmesi.offset_bottom = -20.0
 	katman.add_child(egil_dugmesi)
 
+	# 4) Sağ alt köşe: "VUR" düğmesi.
+	#    Kamera alanından sonra eklendiği için dokunmayı o alır.
+	saldiri_dugmesi = SALDIRI_DUGMESI_SCRIPT.new()
+	saldiri_dugmesi.name = "SaldiriDugmesi"
+	saldiri_dugmesi.anchor_left = 1.0
+	saldiri_dugmesi.anchor_top = 1.0
+	saldiri_dugmesi.anchor_right = 1.0
+	saldiri_dugmesi.anchor_bottom = 1.0
+	saldiri_dugmesi.offset_left = -(SALDIRI_BUTON_BOYU + 20.0)
+	saldiri_dugmesi.offset_top = -(SALDIRI_BUTON_BOYU + 20.0)
+	saldiri_dugmesi.offset_right = -20.0
+	saldiri_dugmesi.offset_bottom = -20.0
+	katman.add_child(saldiri_dugmesi)
+
+	# 5) Sol üst: oyuncunun can barı.
+	can_bari = CAN_BARI_SCRIPT.new()
+	can_bari.name = "CanBari"
+	can_bari.anchor_left = 0.0
+	can_bari.anchor_top = 0.0
+	can_bari.anchor_right = 0.0
+	can_bari.anchor_bottom = 0.0
+	can_bari.offset_left = 20.0
+	can_bari.offset_top = 20.0
+	can_bari.offset_right = 20.0 + CAN_BARI_GENISLIK
+	can_bari.offset_bottom = 20.0 + CAN_BARI_YUKSEKLIK
+	katman.add_child(can_bari)
+
 
 # --- Parçaları birbirine bağla ---
 func _baglantilari_kur() -> void:
-	# Oyuncu scripti bu üç referansı okur.
+	# Oyuncu scripti bu referansları okur.
 	oyuncu.set("joystick", joystick)
 	oyuncu.set("egil_dugmesi", egil_dugmesi)
 	oyuncu.set("kamera_mentesesi", kamera_mentesesi)
 	oyuncu.set("govde_mesh", govde_mesh)
 	oyuncu.set("carpisma", carpisma)
 
+	# Düşman oyuncuyu hedef alır ve can barı için kamerayı bilir.
+	dusman.set("hedef", oyuncu)
+	dusman.set("kamera", kamera)
+
+	# "VUR" düğmesi kılıcı savurur.
+	saldiri_dugmesi.saldirildi.connect(_saldir)
+
+	# Can değişince can barını güncelle.
+	oyuncu.can_degisti.connect(_can_guncelle)
+
 	# Sağdan kaydırma sinyalini kamera döndürme fonksiyonuna bağla.
 	kamera_alani.kaydirildi.connect(_kamera_kaydir)
+
+
+# --- Vur düğmesine basıldı ---
+func _saldir() -> void:
+	if kilic != null:
+		kilic.saldir()
+
+
+# --- Can barını güncelle ---
+func _can_guncelle(mevcut: float, maksimum: float) -> void:
+	if can_bari == null or maksimum <= 0.0:
+		return
+	can_bari.oran_ayarla(mevcut / maksimum)
 
 
 # --- Sağdan kaydırma: kamerayı döndür ---

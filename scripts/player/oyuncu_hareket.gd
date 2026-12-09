@@ -1,12 +1,17 @@
 extends CharacterBody3D
 # ============================================================
-# 3. ADIM: Oyuncu hareketi (yürüme, koşma, eğilme).
+# 4. ADIM: Oyuncu hareketi (yürüme, koşma, eğilme) + can.
 # Bu script "Oyuncu" düğümüne main.gd içinde takılır.
 #   - Joystick yönüne göre yürür
 #   - Joystick'i sonuna kadar itersen koşar
 #   - Eğil düğmesi: yavaşlar, kapsül kısalır, kamera iner
 #   - Sadece GovdeMesh hareket yönüne döner; kamera dönmez
+#   - Vuruş alınca: can azalır, kısa süre beyaz parlar,
+#     geri itilir ve 1 saniye dokunulmaz olur
+#   - Can biterse kısa süre sonra başlangıç yerinde doğar
 # ============================================================
+
+signal can_degisti(mevcut: float, maksimum: float)
 
 # --- Hızlar ---
 const YURUME_HIZI := 3.2           # metre / saniye
@@ -26,6 +31,14 @@ const KAMERA_Y_AYAKTA := 1.5       # kameranın ayakta yüksekliği
 const KAMERA_Y_EGIK := 0.9         # kameranın eğikken yüksekliği
 const EGILME_HIZI := 8.0           # eğilip kalkma hızı (saniyedeki oran)
 
+# --- Can ve hasar ayarları ---
+const MAKS_CAN := 100.0
+const DOKUNULMAZLIK_SURESI := 1.0  # vuruştan sonra dokunulmazlık (saniye)
+const ITME_GUCU := 5.0             # vuruşta geri itilme
+const ITME_SONUM := 6.0            # itmenin sönme hızı
+const PARLAMA_SURESI := 0.12       # beyaz parlamanın süresi (saniye)
+const OLU_BEKLEME := 1.2           # ölünce yeniden doğma süresi (saniye)
+
 # --- main.gd bu referansları doldurur ---
 var joystick = null                # yon özelliği olan düğüm
 var egil_dugmesi = null            # egik özelliği olan düğüm
@@ -33,10 +46,37 @@ var kamera_mentesesi: Node3D = null
 var govde_mesh: Node3D = null
 var carpisma: CollisionShape3D = null
 
+var can := MAKS_CAN
+
 var _egik_oran := 0.0              # 0 = ayakta, 1 = tamamen eğik
+var _dokunulmazlik := 0.0          # > 0 ise hasar almaz
+var _itme := Vector3.ZERO          # vuruştan gelen geri itme
+var _parlama := 0.0                # > 0 ise gövde beyaz
+var _olu := false
+var _olu_sayac := 0.0
+var _baslangic_konum := Vector3.ZERO
+var _govde_rengi := Color(0.75, 0.2, 0.2)
+var _govde_malzemesi: StandardMaterial3D = null
+
+
+func _ready() -> void:
+	_baslangic_konum = global_position
+	# Gövdenin normal rengini sakla (parlamadan sonra geri dönmek için)
+	if govde_mesh != null and govde_mesh is MeshInstance3D:
+		var mesh := govde_mesh as MeshInstance3D
+		if mesh.material_override is StandardMaterial3D:
+			_govde_malzemesi = mesh.material_override as StandardMaterial3D
+			_govde_rengi = _govde_malzemesi.albedo_color
 
 
 func _physics_process(delta: float) -> void:
+	# 0) Ölmüşse hareket etme, sayaç bitince yeniden doğ
+	if _olu:
+		_olu_sayac -= delta
+		if _olu_sayac <= 0.0:
+			_yeniden_dog()
+		return
+
 	# 1) Eğilme durumunu yumuşak bir değere çevir
 	var egilmek := false
 	if egil_dugmesi != null:
@@ -44,13 +84,18 @@ func _physics_process(delta: float) -> void:
 	_egik_oran = move_toward(_egik_oran, 1.0 if egilmek else 0.0, EGILME_HIZI * delta)
 	_boyu_guncelle()
 
-	# 2) Yerçekimi: havadaysa aşağı düş
+	# 2) Dokunulmazlık ve parlama sayaçları
+	if _dokunulmazlik > 0.0:
+		_dokunulmazlik = maxf(_dokunulmazlik - delta, 0.0)
+	_parlama_guncelle(delta)
+
+	# 3) Yerçekimi: havadaysa aşağı düş
 	if is_on_floor():
 		velocity.y = 0.0
 	else:
 		velocity.y -= YERCEKIMI * delta
 
-	# 3) Joystick girişini oku
+	# 4) Joystick girişini oku
 	var giris := Vector2.ZERO
 	if joystick != null:
 		giris = joystick.yon
@@ -59,14 +104,14 @@ func _physics_process(delta: float) -> void:
 	else:
 		giris = giris.limit_length(1.0)
 
-	# 4) Hız seç: eğik > koşma > yürüme
+	# 5) Hız seç: eğik > koşma > yürüme
 	var hiz := YURUME_HIZI
 	if egilmek:
 		hiz = EGIK_HIZ                   # eğikken koşma yok
 	elif giris.length() >= KOSMA_ESIGI:
 		hiz = KOSMA_HIZI
 
-	# 5) Kameranın baktığı yöne göre dünya yönünü bul
+	# 6) Kameranın baktığı yöne göre dünya yönünü bul
 	var yaw := 0.0
 	if kamera_mentesesi != null:
 		yaw = kamera_mentesesi.rotation.y
@@ -74,12 +119,13 @@ func _physics_process(delta: float) -> void:
 	var sag := Vector3(cos(yaw), 0.0, -sin(yaw))      # kameranın sağı
 	var yon3 := (ileri * giris.y + sag * giris.x).normalized()
 
-	# 6) Hızı yaz ve hareket ettir
-	velocity.x = yon3.x * hiz * giris.length()
-	velocity.z = yon3.z * hiz * giris.length()
+	# 7) Hızı yaz ve hareket ettir (geri itme de eklenir)
+	velocity.x = yon3.x * hiz * giris.length() + _itme.x
+	velocity.z = yon3.z * hiz * giris.length() + _itme.z
+	_itme = _itme.move_toward(Vector3.ZERO, ITME_SONUM * delta)
 	move_and_slide()
 
-	# 7) SADECE görsel gövde yürüyüş yönüne dönsün.
+	# 8) SADECE görsel gövde yürüyüş yönüne dönsün.
 	#    Kamera KameraMentesesi'nin altında olduğu için ondan etkilenmez.
 	if yon3.length() > 0.01 and govde_mesh != null:
 		var hedef_aci := atan2(-yon3.x, -yon3.z)   # -Z ön kabulüne göre açı
@@ -88,6 +134,60 @@ func _physics_process(delta: float) -> void:
 			hedef_aci,
 			clampf(DONUS_HIZI * delta, 0.0, 1.0)
 		)
+
+
+# --- Vuruş alınca çağrılır (düşman bu fonksiyonu çağırır) ---
+func hasar_al(miktar: float, kaynak_konum: Vector3) -> void:
+	if _olu or _dokunulmazlik > 0.0:
+		return
+
+	can = maxf(can - miktar, 0.0)
+	_dokunulmazlik = DOKUNULMAZLIK_SURESI
+	_parlama = PARLAMA_SURESI
+	can_degisti.emit(can, MAKS_CAN)
+
+	# Kaynaktan uzağa it
+	var yon := global_position - kaynak_konum
+	yon.y = 0.0
+	if yon.length() < 0.01:
+		yon = Vector3.BACK
+	_itme = yon.normalized() * ITME_GUCU
+
+	if can <= 0.0:
+		_ol()
+
+
+# --- Kısa süre beyaz parla ---
+func _parlama_guncelle(delta: float) -> void:
+	if _parlama <= 0.0 or _govde_malzemesi == null:
+		return
+	_parlama = maxf(_parlama - delta, 0.0)
+	if _parlama > 0.0:
+		_govde_malzemesi.albedo_color = Color(1.0, 1.0, 1.0)
+	else:
+		_govde_malzemesi.albedo_color = _govde_rengi
+
+
+# --- Ölüm: kısa süre bekle, sonra başlangıçta doğ ---
+func _ol() -> void:
+	_olu = true
+	_olu_sayac = OLU_BEKLEME
+	_itme = Vector3.ZERO
+	velocity = Vector3.ZERO
+	if govde_mesh != null:
+		govde_mesh.visible = false
+
+
+func _yeniden_dog() -> void:
+	_olu = false
+	can = MAKS_CAN
+	_dokunulmazlik = 1.5
+	global_position = _baslangic_konum
+	_itme = Vector3.ZERO
+	velocity = Vector3.ZERO
+	if govde_mesh != null:
+		govde_mesh.visible = true
+	can_degisti.emit(can, MAKS_CAN)
 
 
 # --- Eğilme: kapsülü, görseli ve kamerayı birlikte kısalt ---
