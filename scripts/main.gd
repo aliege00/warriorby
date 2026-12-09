@@ -1,13 +1,12 @@
 extends Node3D
 # ============================================================
-# 7. ADIM: Kayıt slotları.
-#   - Menüde "KAYITLAR" paneli: 3 slot.
-#   - KAYDET: oyuncunun yeri ve canı user://kayit_1.cfg ... kayit_3.cfg
-#     dosyalarına yazılır.
-#   - YÜKLE: kayıtlı yer ve can geri gelir, oyun devam eder.
-#   - Oyun başlamadan KAYDET kapalıdır; boş slotta YÜKLE kapalıdır.
+# 8. ADIM: Eğitim bölümü.
+#   - Oyun ilk kez başlayınca üst ortada eğitim kutusu çıkar.
+#   - Sırayla 5 görev: yürü, kamerayı çevir, koş, eğil, vur.
+#   - Her görev yapılınca bir sonrakine geçer.
+#   - "GEÇ" düğmesi eğitimi atlar. Eğitim bir kez gösterilir.
 # Önceki adımlar duruyor:
-#   - Ana menü, ayarlar, duraklat düğmesi
+#   - Kayıt slotları, ana menü, ayarlar, duraklat düğmesi
 #   - PS1 görünümü: 3B dünya küçük ekranda çizilir, CRT shader büyütür.
 #   - Joystick, koşma, eğilme, kamera, kılıç, düşman, can barları.
 # Bütün nesneler _ready() içinde kodla üretilir.
@@ -26,6 +25,7 @@ const CAN_BARI_SCRIPT := preload("res://scripts/ui/can_bari.gd")
 const CRT_SHADER := preload("res://shaders/crt.gdshader")
 const ANA_MENU_SCRIPT := preload("res://scripts/ui/ana_menu.gd")
 const DURAKLAT_DUGMESI_SCRIPT := preload("res://scripts/ui/duraklat_dugmesi.gd")
+const EGITIM_SCRIPT := preload("res://scripts/ui/egitim.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
@@ -45,6 +45,17 @@ const JOYSTICK_BOYU := 220.0    # Joystick kutusunun kenarı (piksel)
 const EGIL_BUTON_BOYU := 110.0  # Eğil düğmesinin kenarı (piksel)
 const SALDIRI_BUTON_BOYU := 150.0   # Vur düğmesinin kenarı (piksel)
 const DURAKLAT_BUTON_BOYU := 96.0   # Duraklat düğmesinin kenarı (piksel)
+const EGITIM_GENISLIK := 600.0      # Eğitim kutusunun genişliği (piksel)
+const EGITIM_YUKSEKLIK := 160.0     # Eğitim kutusunun yüksekliği (piksel)
+
+# --- Eğitim görevleri (sırayla gösterilir) ---
+const EGITIM_GOREVLERI := [
+	"Sol alttaki joystick'e bas ve oyuncuyu yürüt.",
+	"Sağ yarıyı sürükleyerek kamerayı çevir.",
+	"Joystick'i sonuna kadar it ve koş.",
+	"EĞİL düğmesine bas ve çömel.",
+	"VUR düğmesine bas ve kılıcını savur.",
+]
 const CAN_BARI_GENISLIK := 260.0
 const CAN_BARI_YUKSEKLIK := 44.0
 
@@ -88,6 +99,18 @@ var tarama_gucu := 0.22                       # CRT tarama çizgisi koyuluğu
 var ekran_genislik := EKRAN_GENISLIK          # 3B dünyanın piksel genişliği
 var oyun_basladi := false                      # BAŞLA'ya basıldı mı?
 
+# --- Eğitim durumu ---
+var egitim                         # Üst ortadaki eğitim kutusu
+var egitim_aktif := false          # Eğitim şu an sürüyor mu?
+var egitim_goruldu := false        # Eğitim bitti veya atlandı mı?
+var egitim_adimi := 0              # Şu anki görev numarası (0'dan başlar)
+var egitim_kapanma := 0.0          # Bitiş yazısının ekranda kalma süresi
+var egitim_bekleme := 0.0          # Her görev en az bu kadar görünür
+var egitim_baslangic_konum := Vector3.ZERO
+var egitim_baslangic_yaw := 0.0
+var egitim_baslangic_saldiri := 0
+var saldiri_sayisi := 0            # Kaç kez vuruldu (eğitim için)
+
 
 func _ready() -> void:
 	_ayarlari_yukle()             # Kayıtlı ayarları oku (menüden önce)
@@ -104,7 +127,7 @@ func _ready() -> void:
 	_baglantilari_kur()           # Parçaları birbirine bağla
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("7. Adım hazır")
+	print("8. Adım hazır")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -420,6 +443,20 @@ func _arayuz_olustur() -> void:
 	duraklat_dugmesi.offset_bottom = 20.0 + DURAKLAT_BUTON_BOYU
 	katman.add_child(duraklat_dugmesi)
 
+	# 7) Üst orta: eğitim kutusu. Sağ alttaki düğmeleri kapatmaz.
+	egitim = EGITIM_SCRIPT.new()
+	egitim.name = "Egitim"
+	egitim.anchor_left = 0.5
+	egitim.anchor_top = 0.0
+	egitim.anchor_right = 0.5
+	egitim.anchor_bottom = 0.0
+	egitim.offset_left = -EGITIM_GENISLIK * 0.5
+	egitim.offset_top = 88.0                                # can barının altı
+	egitim.offset_right = EGITIM_GENISLIK * 0.5
+	egitim.offset_bottom = 88.0 + EGITIM_YUKSEKLIK
+	egitim.visible = false
+	katman.add_child(egitim)
+
 
 # --- Ana menü: en üst katman. Oyun durmuşken de çalışır. ---
 func _menu_olustur() -> void:
@@ -452,6 +489,89 @@ func _oyunu_baslat() -> void:
 	if arayuz_katmani != null:
 		arayuz_katmani.visible = true     # joystick ve düğmeler geri gelsin
 	get_tree().paused = false
+	# Eğitim yalnızca ilk başta ve sürerken başlamasın.
+	if not egitim_goruldu and not egitim_aktif:
+		_egitim_baslat()
+
+
+# --- Eğitim: ilk görevi başlat ---
+func _egitim_baslat() -> void:
+	if egitim == null:
+		return
+	egitim_aktif = true
+	egitim_adimi = 0
+	egitim_kapanma = 0.0
+	_egitim_adimini_goster()
+
+
+# --- Şu anki görevi yaz, ölçüleri kaydet ---
+func _egitim_adimini_goster() -> void:
+	egitim.call("metin_ayarla",
+		"EĞİTİM %d / %d" % [egitim_adimi + 1, EGITIM_GOREVLERI.size()],
+		str(EGITIM_GOREVLERI[egitim_adimi]))
+	egitim_baslangic_konum = oyuncu.global_position
+	egitim_baslangic_yaw = kamera_mentesesi.rotation.y
+	egitim_baslangic_saldiri = saldiri_sayisi
+	egitim_bekleme = 1.0          # yazı en az 1 saniye kalsın
+	egitim.visible = true
+
+
+# --- Eğitim bitti veya atlandı ---
+func _egitim_bitir() -> void:
+	if not egitim_aktif:
+		return
+	egitim_aktif = false
+	egitim_goruldu = true
+	egitim_kapanma = 2.5          # bitiş yazısı 2.5 saniye görünsün
+	egitim.call("metin_ayarla", "EĞİTİM", "Eğitim bitti. İyi oyunlar!")
+
+
+# --- Her karede: görev tamamlandı mı? ---
+func _process(delta: float) -> void:
+	if egitim == null:
+		return
+
+	# Bitiş yazısını kısa süre göster, sonra kapat.
+	if egitim_kapanma > 0.0:
+		egitim_kapanma -= delta
+		if egitim_kapanma <= 0.0:
+			egitim.visible = false
+		return
+
+	if not egitim_aktif:
+		return
+
+	# Her görev en az 1 saniye görünsün (yazı okunabilsin).
+	if egitim_bekleme > 0.0:
+		egitim_bekleme -= delta
+		return
+
+	# Görev tamamlandıysa bir sonrakine geç.
+	if _egitim_gorevi_tamam():
+		egitim_adimi += 1
+		if egitim_adimi >= EGITIM_GOREVLERI.size():
+			_egitim_bitir()
+		else:
+			_egitim_adimini_goster()
+
+
+# --- Şu anki görev tamamlandı mı? ---
+func _egitim_gorevi_tamam() -> bool:
+	match egitim_adimi:
+		0:  # Yürü: 1.5 metre yer değiştir
+			var fark := oyuncu.global_position - egitim_baslangic_konum
+			fark.y = 0.0
+			return fark.length() >= 1.5
+		1:  # Kamera: 20 derece çevir
+			var degisim := angle_difference(egitim_baslangic_yaw, kamera_mentesesi.rotation.y)
+			return absf(degisim) >= deg_to_rad(20.0)
+		2:  # Koş: hız 4.5 m/s üstü
+			return oyuncu.velocity.length() >= 4.5
+		3:  # Eğil
+			return egil_dugmesi.egik
+		4:  # Vur
+			return saldiri_sayisi > egitim_baslangic_saldiri
+	return true
 
 
 # --- Duraklat düğmesi: oyunu durdur, menüyü aç ---
@@ -593,6 +713,9 @@ func _baglantilari_kur() -> void:
 	# Duraklat düğmesi oyunu durdurup menüyü açar.
 	duraklat_dugmesi.duraklatildi.connect(_oyunu_duraklat)
 
+	# Eğitimde "GEÇ" düğmesi eğitimi bitirir.
+	egitim.gecildi.connect(_egitim_bitir)
+
 	# Can değişince can barını güncelle.
 	oyuncu.can_degisti.connect(_can_guncelle)
 
@@ -602,6 +725,7 @@ func _baglantilari_kur() -> void:
 
 # --- Vur düğmesine basıldı ---
 func _saldir() -> void:
+	saldiri_sayisi += 1          # eğitim "vur" görevi bunu sayar
 	if kilic != null:
 		kilic.saldir()
 
