@@ -1,7 +1,8 @@
 extends Node3D
 # ============================================================
-# 2. ADIM: Zemin, ışık, kamera, oyuncu ve dokunmatik arayüz.
-#   - Sol altta sanal joystick ile yürüme
+# 3. ADIM: Zemin, ışık, kamera, oyuncu ve dokunmatik arayüz.
+#   - Sol altta sanal joystick ile yürüme, sona itince koşma
+#   - Joystick'in sağındaki düğme ile eğilme
 #   - Sağ taraftan kaydırarak kamerayı bağımsız döndürme
 #   - Sadece GovdeMesh yürüyüş yönüne döner
 # Bütün nesneler _ready() içinde kodla üretilir.
@@ -12,6 +13,7 @@ extends Node3D
 const OYUNCU_SCRIPT := preload("res://scripts/player/oyuncu_hareket.gd")
 const JOYSTICK_SCRIPT := preload("res://scripts/ui/sanal_joystick.gd")
 const KAMERA_ALANI_SCRIPT := preload("res://scripts/ui/kamera_alani.gd")
+const EGIL_DUGMESI_SCRIPT := preload("res://scripts/ui/egil_dugmesi.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
@@ -27,14 +29,17 @@ const KAMERA_HASSASIYET := 0.22                # parmak 1 piksel = kaç derece
 
 # --- Arayüz ayarları ---
 const JOYSTICK_BOYU := 220.0    # Joystick kutusunun kenarı (piksel)
+const EGIL_BUTON_BOYU := 110.0  # Eğil düğmesinin kenarı (piksel)
 
 # --- Düğüm referansları ---
 var oyuncu: CharacterBody3D
+var carpisma: CollisionShape3D    # Oyuncunun fizik kapsülü (eğilince kısalır)
 var govde_mesh: MeshInstance3D
 var kamera_mentesesi: Node3D      # Sağ-sol dönüş (yaw)
 var kamera_egik: Node3D           # Yukarı-aşağı eğim (pitch)
 var kamera: Camera3D
 var joystick: Control
+var egil_dugmesi: Control
 var kamera_alani: Control
 var kamera_aci := KAMERA_EGIM     # Kameranın şu anki dikey açısı (derece)
 
@@ -48,7 +53,7 @@ func _ready() -> void:
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
 	_arayuz_olustur()             # Joystick + kamera alanı
 	_baglantilari_kur()           # Parçaları birbirine bağla
-	print("2. Adım hazır")
+	print("3. Adım hazır")
 
 
 # --- Yardımcı: tek renkli, basit bir malzeme üretir ---
@@ -121,7 +126,7 @@ func _oyuncu_olustur() -> CharacterBody3D:
 	var sekil := CapsuleShape3D.new()
 	sekil.radius = OYUNCU_YARICAP
 	sekil.height = OYUNCU_BOYU
-	var carpisma := CollisionShape3D.new()
+	carpisma = CollisionShape3D.new()
 	carpisma.name = "Carpisma"
 	carpisma.shape = sekil
 	carpisma.position = Vector3(0.0, OYUNCU_BOYU * 0.5, 0.0)
@@ -234,13 +239,28 @@ func _arayuz_olustur() -> void:
 	joystick.offset_bottom = -20.0
 	katman.add_child(joystick)
 
+	# 3) Joystick'in sağında: eğil düğmesi.
+	egil_dugmesi = EGIL_DUGMESI_SCRIPT.new()
+	egil_dugmesi.name = "EgilDugmesi"
+	egil_dugmesi.anchor_left = 0.0
+	egil_dugmesi.anchor_top = 1.0
+	egil_dugmesi.anchor_right = 0.0
+	egil_dugmesi.anchor_bottom = 1.0
+	egil_dugmesi.offset_left = 20.0 + JOYSTICK_BOYU + 20.0
+	egil_dugmesi.offset_top = -(EGIL_BUTON_BOYU + 20.0)
+	egil_dugmesi.offset_right = 20.0 + JOYSTICK_BOYU + 20.0 + EGIL_BUTON_BOYU
+	egil_dugmesi.offset_bottom = -20.0
+	katman.add_child(egil_dugmesi)
+
 
 # --- Parçaları birbirine bağla ---
 func _baglantilari_kur() -> void:
 	# Oyuncu scripti bu üç referansı okur.
 	oyuncu.set("joystick", joystick)
+	oyuncu.set("egil_dugmesi", egil_dugmesi)
 	oyuncu.set("kamera_mentesesi", kamera_mentesesi)
 	oyuncu.set("govde_mesh", govde_mesh)
+	oyuncu.set("carpisma", carpisma)
 
 	# Sağdan kaydırma sinyalini kamera döndürme fonksiyonuna bağla.
 	kamera_alani.kaydirildi.connect(_kamera_kaydir)
