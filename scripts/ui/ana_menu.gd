@@ -38,6 +38,7 @@ var _ayar_kutusu: VBoxContainer  # ayar kaydırıcıları
 var _kamera_kaydirici: HSlider
 var _crt_kaydirici: HSlider
 var _cozunurluk_secim: OptionButton
+var _basla_dugmesi: Button
 var _kamera_deger: Label
 var _crt_deger: Label
 var _sessiz := false             # true iken kaydırıcı değişimi sinyal yollamaz
@@ -80,9 +81,9 @@ func _ready() -> void:
 
 	_ana_kutu.add_child(_bosluk(24.0))
 
-	var basla_dugmesi := _dugme("BAŞLA")
-	basla_dugmesi.pressed.connect(_basla_bas)
-	_ana_kutu.add_child(basla_dugmesi)
+	_basla_dugmesi = _dugme("BAŞLA")
+	_basla_dugmesi.pressed.connect(_basla_bas)
+	_ana_kutu.add_child(_basla_dugmesi)
 
 	var ayarlar_dugmesi := _dugme("AYARLAR")
 	ayarlar_dugmesi.pressed.connect(_ayarlari_ac)
@@ -214,6 +215,15 @@ func _crt_degisti(yeni_deger: float) -> void:
 func _cozunurluk_degisti(sira: int) -> void:
 	if not _sessiz:
 		ayar_degisti.emit("ekran_genislik", float(COZUNURLUKLER[sira]))
+
+
+# --- Menüyü tekrar aç (duraklat düğmesinden) ---
+# devam = true ise oyun zaten başlamıştır, düğme "DEVAM" yazar.
+func menuyu_ac(devam: bool) -> void:
+	visible = true
+	_ayar_kutusu.visible = false
+	_ana_kutu.visible = true
+	_basla_dugmesi.text = "DEVAM" if devam else "BAŞLA"
 
 
 # --- Düğme olayları ---

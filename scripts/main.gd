@@ -23,6 +23,7 @@ const SALDIRI_DUGMESI_SCRIPT := preload("res://scripts/ui/saldiri_dugmesi.gd")
 const CAN_BARI_SCRIPT := preload("res://scripts/ui/can_bari.gd")
 const CRT_SHADER := preload("res://shaders/crt.gdshader")
 const ANA_MENU_SCRIPT := preload("res://scripts/ui/ana_menu.gd")
+const DURAKLAT_DUGMESI_SCRIPT := preload("res://scripts/ui/duraklat_dugmesi.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
@@ -41,6 +42,7 @@ const KAMERA_HASSASIYET := 0.22                # parmak 1 piksel = kaç derece
 const JOYSTICK_BOYU := 220.0    # Joystick kutusunun kenarı (piksel)
 const EGIL_BUTON_BOYU := 110.0  # Eğil düğmesinin kenarı (piksel)
 const SALDIRI_BUTON_BOYU := 150.0   # Vur düğmesinin kenarı (piksel)
+const DURAKLAT_BUTON_BOYU := 96.0   # Duraklat düğmesinin kenarı (piksel)
 const CAN_BARI_GENISLIK := 260.0
 const CAN_BARI_YUKSEKLIK := 44.0
 
@@ -66,6 +68,8 @@ var kamera: Camera3D
 var joystick: Control
 var egil_dugmesi: Control
 var saldiri_dugmesi: Control
+var duraklat_dugmesi: Control
+var arayuz_katmani: CanvasLayer   # Menü açıkken arayüzü gizlemek için
 var kamera_alani: Control
 var can_bari: Control
 var kamera_aci := KAMERA_EGIM     # Kameranın şu anki dikey açısı (derece)
@@ -78,6 +82,7 @@ var ana_menu: Control             # Açılıştaki menü
 var kamera_hassasiyeti := KAMERA_HASSASIYET   # sağdan kaydırma hızı
 var tarama_gucu := 0.22                       # CRT tarama çizgisi koyuluğu
 var ekran_genislik := EKRAN_GENISLIK          # 3B dünyanın piksel genişliği
+var oyun_basladi := false                      # BAŞLA'ya basıldı mı?
 
 
 func _ready() -> void:
@@ -330,6 +335,7 @@ func _kutu_olustur(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 func _arayuz_olustur() -> void:
 	var katman := CanvasLayer.new()
 	katman.name = "Arayuz"
+	arayuz_katmani = katman
 	add_child(katman)
 
 	# 1) Sağ yarı: görünmez kamera alanı.
@@ -396,6 +402,20 @@ func _arayuz_olustur() -> void:
 	can_bari.offset_bottom = 20.0 + CAN_BARI_YUKSEKLIK
 	katman.add_child(can_bari)
 
+	# 6) Sağ üst köşe: duraklat düğmesi.
+	#    Kamera alanından sonra eklendiği için dokunmayı bu alır.
+	duraklat_dugmesi = DURAKLAT_DUGMESI_SCRIPT.new()
+	duraklat_dugmesi.name = "DuraklatDugmesi"
+	duraklat_dugmesi.anchor_left = 1.0
+	duraklat_dugmesi.anchor_top = 0.0
+	duraklat_dugmesi.anchor_right = 1.0
+	duraklat_dugmesi.anchor_bottom = 0.0
+	duraklat_dugmesi.offset_left = -(DURAKLAT_BUTON_BOYU + 20.0)
+	duraklat_dugmesi.offset_top = 20.0
+	duraklat_dugmesi.offset_right = -20.0
+	duraklat_dugmesi.offset_bottom = 20.0 + DURAKLAT_BUTON_BOYU
+	katman.add_child(duraklat_dugmesi)
+
 
 # --- Ana menü: en üst katman. Oyun durmuşken de çalışır. ---
 func _menu_olustur() -> void:
@@ -417,9 +437,25 @@ func _menu_olustur() -> void:
 	ana_menu.ayarlari_yukle(kamera_hassasiyeti, tarama_gucu, ekran_genislik)
 
 
-# --- BAŞLA: menüyü kapat, oyunu çalıştır ---
+# --- BAŞLA / DEVAM: menüyü kapat, oyunu çalıştır ---
 func _oyunu_baslat() -> void:
+	oyun_basladi = true
+	if arayuz_katmani != null:
+		arayuz_katmani.visible = true     # joystick ve düğmeler geri gelsin
 	get_tree().paused = false
+
+
+# --- Duraklat düğmesi: oyunu durdur, menüyü aç ---
+func _oyunu_duraklat() -> void:
+	if ana_menu == null:
+		return
+	if arayuz_katmani != null:
+		arayuz_katmani.visible = false    # menünün altında arayüz kalmasın
+	# Parmak joystick'te kalmış olabilir; sıfırla ki devam edince yürümesin.
+	if joystick != null:
+		joystick._sifirla()
+	ana_menu.menuyu_ac(oyun_basladi)      # devam eden oyunda "DEVAM" yazar
+	get_tree().paused = true
 
 
 # --- Menüden bir ayar değişti ---
@@ -473,6 +509,9 @@ func _baglantilari_kur() -> void:
 
 	# "VUR" düğmesi kılıcı savurur.
 	saldiri_dugmesi.saldirildi.connect(_saldir)
+
+	# Duraklat düğmesi oyunu durdurup menüyü açar.
+	duraklat_dugmesi.duraklatildi.connect(_oyunu_duraklat)
 
 	# Can değişince can barını güncelle.
 	oyuncu.can_degisti.connect(_can_guncelle)
