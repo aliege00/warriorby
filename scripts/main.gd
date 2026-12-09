@@ -1,30 +1,54 @@
 extends Node3D
 # ============================================================
-# 1. ADIM: Zemin, ışık, kamera ve oyuncu kodla oluşturulur.
+# 2. ADIM: Zemin, ışık, kamera, oyuncu ve dokunmatik arayüz.
+#   - Sol altta sanal joystick ile yürüme
+#   - Sağ taraftan kaydırarak kamerayı bağımsız döndürme
+#   - Sadece GovdeMesh yürüyüş yönüne döner
 # Bütün nesneler _ready() içinde kodla üretilir.
 # Editörde elle bir şey kurmana gerek yok.
 # ============================================================
 
-# --- Ayarlar: bu sayıları istediğin zaman değiştirebilirsin ---
+# --- Kullanılan scriptler ---
+const OYUNCU_SCRIPT := preload("res://scripts/player/oyuncu_hareket.gd")
+const JOYSTICK_SCRIPT := preload("res://scripts/ui/sanal_joystick.gd")
+const KAMERA_ALANI_SCRIPT := preload("res://scripts/ui/kamera_alani.gd")
+
+# --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
 const OYUNCU_BOYU := 1.8        # Oyuncu kapsülünün toplam boyu (metre)
 const OYUNCU_YARICAP := 0.4     # Oyuncu kapsülünün yarıçapı (metre)
 
-# Kameranın oyuncuya göre konumu (oyuncunun içindeki yerel koordinat)
-const KAMERA_KONUM := Vector3(0.0, 0.6, 3.5)   # arkada ve yukarıda
-const KAMERA_EGIM := -12.0                     # kaç derece aşağı baksın
+# --- Kamera ayarları ---
+const KAMERA_KONUM := Vector3(0.0, 0.6, 3.5)   # menteşeye göre: arkada ve yukarıda
+const KAMERA_EGIM := -12.0                     # başlangıçta kaç derece aşağı
+const KAMERA_MIN_ACI := -70.0                  # en fazla bu kadar aşağı bakabilir
+const KAMERA_MAX_ACI := 35.0                   # en fazla bu kadar yukarı bakabilir
+const KAMERA_HASSASIYET := 0.22                # parmak 1 piksel = kaç derece
 
-var oyuncu: CharacterBody3D     # Oyuncu gövdesi (2. adımda burada hareket edeceğiz)
+# --- Arayüz ayarları ---
+const JOYSTICK_BOYU := 220.0    # Joystick kutusunun kenarı (piksel)
+
+# --- Düğüm referansları ---
+var oyuncu: CharacterBody3D
+var govde_mesh: MeshInstance3D
+var kamera_mentesesi: Node3D      # Sağ-sol dönüş (yaw)
+var kamera_egik: Node3D           # Yukarı-aşağı eğim (pitch)
+var kamera: Camera3D
+var joystick: Control
+var kamera_alani: Control
+var kamera_aci := KAMERA_EGIM     # Kameranın şu anki dikey açısı (derece)
 
 
 func _ready() -> void:
 	_ortam_olustur()              # Gökyüzü + ortam ışığı
 	_zemin_olustur()              # Yürünebilir zemin
 	_isik_olustur()               # Güneş (yönlü ışık)
-	oyuncu = _oyuncu_olustur()    # Kapsül oyuncu
-	_kamera_olustur(oyuncu)       # Oyuncuya bağlı kamera menteşesi
+	oyuncu = _oyuncu_olustur()    # Kapsül oyuncu (hareket scripti takılı)
+	_kamera_olustur(oyuncu)       # Oyuncuya bağlı kamera menteşeleri
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
-	print("1. Adım hazır")
+	_arayuz_olustur()             # Joystick + kamera alanı
+	_baglantilari_kur()           # Parçaları birbirine bağla
+	print("2. Adım hazır")
 
 
 # --- Yardımcı: tek renkli, basit bir malzeme üretir ---
@@ -89,6 +113,7 @@ func _isik_olustur() -> void:
 func _oyuncu_olustur() -> CharacterBody3D:
 	var govde := CharacterBody3D.new()
 	govde.name = "Oyuncu"
+	govde.set_script(OYUNCU_SCRIPT)   # Hareket scriptini bu düğüme tak
 	# Orijin ayak hizasında. Ayaklar yerde olsun diye y = 0.1.
 	govde.position = Vector3(0.0, 0.1, 0.0)
 
@@ -102,11 +127,11 @@ func _oyuncu_olustur() -> CharacterBody3D:
 	carpisma.position = Vector3(0.0, OYUNCU_BOYU * 0.5, 0.0)
 	govde.add_child(carpisma)
 
-	# 2) Görsel kapsül. 2. adımda yürüyüş yönüne SADECE bu düğüm dönecek.
+	# 2) Görsel kapsül. Yürüyüş yönüne SADECE bu düğüm döner.
 	var kapsul_mesh := CapsuleMesh.new()
 	kapsul_mesh.radius = OYUNCU_YARICAP
 	kapsul_mesh.height = OYUNCU_BOYU
-	var govde_mesh := MeshInstance3D.new()
+	govde_mesh = MeshInstance3D.new()
 	govde_mesh.name = "GovdeMesh"
 	govde_mesh.mesh = kapsul_mesh
 	govde_mesh.position = Vector3(0.0, OYUNCU_BOYU * 0.5, 0.0)
@@ -128,21 +153,27 @@ func _oyuncu_olustur() -> CharacterBody3D:
 	return govde
 
 
-# --- Kamera: oyuncunun içindeki "menteşe" düğümüne bağlı ---
+# --- Kamera: iki menteşe (sağ-sol + yukarı-aşağı) ---
 func _kamera_olustur(hedef: Node3D) -> void:
-	# 2. adımda bu menteşeyi sağdan kaydırma ile döndüreceğiz.
-	var mentese := Node3D.new()
-	mentese.name = "KameraMentesesi"
-	mentese.position = Vector3(0.0, 1.5, 0.0)      # omuz hizası
-	hedef.add_child(mentese)
+	# 1) Yaw menteşesi: sağa-sola döner. Sağdan kaydırma bunu çevirir.
+	kamera_mentesesi = Node3D.new()
+	kamera_mentesesi.name = "KameraMentesesi"
+	kamera_mentesesi.position = Vector3(0.0, 1.5, 0.0)      # omuz hizası
+	hedef.add_child(kamera_mentesesi)
 
-	var kamera := Camera3D.new()
+	# 2) Pitch menteşesi: yukarı-aşağı eğilir.
+	kamera_egik = Node3D.new()
+	kamera_egik.name = "KameraEgik"
+	kamera_egik.rotation_degrees = Vector3(KAMERA_EGIM, 0.0, 0.0)
+	kamera_mentesesi.add_child(kamera_egik)
+
+	# 3) Kamera: eğik menteşenin çocuğu. Böylece iki eksende de döner.
+	kamera = Camera3D.new()
 	kamera.name = "Kamera"
-	kamera.position = KAMERA_KONUM                  # oyuncunun arkasında ve yukarısında
-	kamera.rotation_degrees = Vector3(KAMERA_EGIM, 0.0, 0.0)   # hafif aşağı bak
+	kamera.position = KAMERA_KONUM                  # arkada ve yukarıda
 	kamera.fov = 70.0
 	kamera.current = true                           # Etkin kamera bu
-	mentese.add_child(kamera)
+	kamera_egik.add_child(kamera)
 
 
 # --- Yönü ve hareketi görebilmen için 3 renkli kutu ---
@@ -171,3 +202,56 @@ func _kutu_olustur(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 	kutu.add_child(yuzey)
 
 	add_child(kutu)
+
+
+# --- Dokunmatik arayüz: joystick + kamera alanı ---
+func _arayuz_olustur() -> void:
+	var katman := CanvasLayer.new()
+	katman.name = "Arayuz"
+	add_child(katman)
+
+	# 1) Sağ yarı: görünmez kamera alanı.
+	#    Ekranın sağ yarısını kaplar, yukarıdan aşağı tam boy.
+	kamera_alani = KAMERA_ALANI_SCRIPT.new()
+	kamera_alani.name = "KameraAlani"
+	kamera_alani.anchor_left = 0.5
+	kamera_alani.anchor_right = 1.0
+	kamera_alani.anchor_top = 0.0
+	kamera_alani.anchor_bottom = 1.0
+	katman.add_child(kamera_alani)
+
+	# 2) Sol alt: sanal joystick.
+	#    Sonra eklendiği için en üstte durur.
+	joystick = JOYSTICK_SCRIPT.new()
+	joystick.name = "SanalJoystick"
+	joystick.anchor_left = 0.0
+	joystick.anchor_top = 1.0
+	joystick.anchor_right = 0.0
+	joystick.anchor_bottom = 1.0
+	joystick.offset_left = 20.0
+	joystick.offset_top = -(JOYSTICK_BOYU + 20.0)
+	joystick.offset_right = 20.0 + JOYSTICK_BOYU
+	joystick.offset_bottom = -20.0
+	katman.add_child(joystick)
+
+
+# --- Parçaları birbirine bağla ---
+func _baglantilari_kur() -> void:
+	# Oyuncu scripti bu üç referansı okur.
+	oyuncu.set("joystick", joystick)
+	oyuncu.set("kamera_mentesesi", kamera_mentesesi)
+	oyuncu.set("govde_mesh", govde_mesh)
+
+	# Sağdan kaydırma sinyalini kamera döndürme fonksiyonuna bağla.
+	kamera_alani.kaydirildi.connect(_kamera_kaydir)
+
+
+# --- Sağdan kaydırma: kamerayı döndür ---
+func _kamera_kaydir(fark: Vector2) -> void:
+	# Yatay kaydırma: yaw. Sağa kaydırınca kamera sağa bakar.
+	kamera_mentesesi.rotation.y -= deg_to_rad(fark.x * KAMERA_HASSASIYET)
+
+	# Dikey kaydırma: pitch. Yukarı kaydırınca kamera yukarı bakar.
+	kamera_aci -= fark.y * KAMERA_HASSASIYET
+	kamera_aci = clampf(kamera_aci, KAMERA_MIN_ACI, KAMERA_MAX_ACI)
+	kamera_egik.rotation.x = deg_to_rad(kamera_aci)
