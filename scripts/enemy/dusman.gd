@@ -14,6 +14,8 @@ const HIZ := 2.2                # Yürüme hızı (metre/saniye)
 const YERCEKIMI := 9.8
 const VURUS_MENZILI := 1.7      # Bu mesafeye girince vurur (metre)
 const VURUS_HASARI := 12.0
+const GORUS_MENZILI := 11.0     # Oyuncu bundan uzaksa düşman yerinde bekler (metre)
+const DUSEY_MENZIL := 2.2       # Kat farkı bundan fazlaysa bekle (kule için)
 const VURUS_BEKLEME := 1.3      # İki vuruş arası süre (saniye)
 const ITME_GUCU := 4.5          # Vuruş alınca geri itilme
 const ITME_SONUM := 8.0         # İtmenin sönme hızı
@@ -133,11 +135,17 @@ func _physics_process(delta: float) -> void:
 	# 4) Oyuncuya doğru yürü ya da vur
 	if hedef != null:
 		var fark := hedef.global_position - global_position
+		# Kat farkı (kule): oyuncu başka kattaysa bekle.
+		var dusey := absf(fark.y)
 		fark.y = 0.0
 		var mesafe := fark.length()
 		var yon := fark.normalized() if mesafe > 0.01 else Vector3.ZERO
 
-		if mesafe > VURUS_MENZILI:
+		if mesafe > GORUS_MENZILI or dusey > DUSEY_MENZIL:
+			# Uzakta: yerinde bekle (kule bekçisi kattan düşmesin).
+			velocity.x = 0.0
+			velocity.z = 0.0
+		elif mesafe > VURUS_MENZILI:
 			velocity.x = yon.x * HIZ
 			velocity.z = yon.z * HIZ
 		else:

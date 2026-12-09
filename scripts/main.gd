@@ -1,11 +1,14 @@
 extends Node3D
 # ============================================================
-# 8. ADIM: Eğitim bölümü.
-#   - Oyun ilk kez başlayınca üst ortada eğitim kutusu çıkar.
-#   - Sırayla 5 görev: yürü, kamerayı çevir, koş, eğil, vur.
-#   - Her görev yapılınca bir sonrakine geçer.
-#   - "GEÇ" düğmesi eğitimi atlar. Eğitim bir kez gösterilir.
+# 9. ADIM: Tek kule bölümü.
+#   - Dünyanın kuzeyinde 3 katlı bir taş kule durur.
+#   - Her katın yanında bir rampa vardır; rampalarla yukarı çıkılır.
+#   - Katlarda bekleyen düşmanlar var (yaklaşınca saldırır).
+#   - En üstte altın taç ve hedef alanı vardır.
+#   - Zirveye varınca ekranın ortasında "KULE" yazısı çıkar.
+# Joystick ve kamera kodu bu adımda değişmedi.
 # Önceki adımlar duruyor:
+#   - Eğitim bölümü (5 görev, GEÇ düğmesi)
 #   - Kayıt slotları, ana menü, ayarlar, duraklat düğmesi
 #   - PS1 görünümü: 3B dünya küçük ekranda çizilir, CRT shader büyütür.
 #   - Joystick, koşma, eğilme, kamera, kılıç, düşman, can barları.
@@ -26,12 +29,25 @@ const CRT_SHADER := preload("res://shaders/crt.gdshader")
 const ANA_MENU_SCRIPT := preload("res://scripts/ui/ana_menu.gd")
 const DURAKLAT_DUGMESI_SCRIPT := preload("res://scripts/ui/duraklat_dugmesi.gd")
 const EGITIM_SCRIPT := preload("res://scripts/ui/egitim.gd")
+const BILGI_KUTUSU_SCRIPT := preload("res://scripts/ui/bilgi_kutusu.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
 const OYUNCU_BOYU := 1.8        # Oyuncu kapsülünün toplam boyu (metre)
 const OYUNCU_YARICAP := 0.4     # Oyuncu kapsülünün yarıçapı (metre)
-const DUSMAN_KONUM := Vector3(3.0, 0.1, -6.0)   # Düşmanın başlangıç yeri
+const DUSMAN_KONUM := Vector3(3.0, 0.1, -6.0)   # Eğitim alanındaki düşmanın yeri
+
+# --- Kule bölümü (9. adım) ---
+# Kule dünyanın kuzeyinde durur. Rampalarla 3 kat çıkılır.
+const KULE_KAT1 := Vector3(0.0, 1.5, -24.0)     # 1. kat bloğunun merkezi
+const KULE_KAT1_BOY := Vector3(10.0, 3.0, 10.0)
+const KULE_KAT2 := Vector3(0.0, 4.5, -24.5)     # 2. kat bloğunun merkezi
+const KULE_KAT2_BOY := Vector3(6.4, 3.0, 7.0)
+const KULE_KAT3 := Vector3(0.0, 7.5, -24.0)     # 3. kat bloğunun merkezi
+const KULE_KAT3_BOY := Vector3(3.0, 3.0, 6.0)
+const KULE_HEDEF_KONUM := Vector3(0.0, 9.9, -24.0)   # zirvedeki hedef alanı
+const KULE_HEDEF_YARICAP := 1.8
+const KULE_CAN_BEKLEME := 4.0                   # "KULE" yazısı kaç saniye kalsın
 
 # --- Kamera ayarları ---
 const KAMERA_KONUM := Vector3(0.0, 0.6, 3.5)   # menteşeye göre: arkada ve yukarıda
@@ -76,7 +92,7 @@ var oyuncu: CharacterBody3D
 var carpisma: CollisionShape3D    # Oyuncunun fizik kapsülü (eğilince kısalır)
 var govde_mesh: MeshInstance3D
 var kilic: Node3D                 # Oyuncunun elindeki kılıç
-var dusman: CharacterBody3D       # Mor düşman
+var dusmanlar: Array = []          # Bütün mor düşmanlar (eğitim alanı + kule)
 var kamera_mentesesi: Node3D      # Sağ-sol dönüş (yaw)
 var kamera_egik: Node3D           # Yukarı-aşağı eğim (pitch)
 var kamera: Camera3D
@@ -111,6 +127,11 @@ var egitim_baslangic_yaw := 0.0
 var egitim_baslangic_saldiri := 0
 var saldiri_sayisi := 0            # Kaç kez vuruldu (eğitim için)
 
+# --- Kule durumu ---
+var kule_mesaji: Control           # Ekranın ortasındaki kısa haber kutusu
+var kule_hedef_alani: Area3D       # Zirvedeki hedef alanı
+var kule_bitti := false            # Zirveye ulaşıldı mı?
+
 
 func _ready() -> void:
 	_ayarlari_yukle()             # Kayıtlı ayarları oku (menüden önce)
@@ -122,12 +143,13 @@ func _ready() -> void:
 	kilic = _kilic_olustur(oyuncu)   # Oyuncunun elindeki kılıç
 	_kamera_olustur(oyuncu)       # Oyuncuya bağlı kamera menteşeleri
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
-	dusman = _dusman_olustur()    # Bir mor düşman
+	_kule_olustur()               # 9. adım: 3 katlı kule + rampalar + hedef
+	_dusmanlari_olustur()         # Eğitim alanı + kule katlarındaki düşmanlar
 	_arayuz_olustur()             # Joystick + kamera alanı + düğmeler
 	_baglantilari_kur()           # Parçaları birbirine bağla
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("8. Adım hazır")
+	print("9. Adım hazır")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -298,13 +320,24 @@ func _kilic_olustur(hedef: CharacterBody3D) -> Node3D:
 
 
 # --- Bir mor düşman: scripti tak, yerleştir ---
-func _dusman_olustur() -> CharacterBody3D:
+func _dusman_olustur(konum: Vector3) -> CharacterBody3D:
 	var yeni := CharacterBody3D.new()
 	yeni.name = "Dusman"
 	yeni.set_script(DUSMAN_SCRIPT)
-	yeni.position = DUSMAN_KONUM
+	yeni.position = konum
 	_dunyaya_ekle(yeni)
+	dusmanlar.append(yeni)
 	return yeni
+
+
+# --- Bütün düşmanları yerleştir ---
+# Düşmanlar oyuncu yaklaşana kadar yerinde bekler (dusman.gd).
+func _dusmanlari_olustur() -> void:
+	dusmanlar.clear()
+	_dusman_olustur(DUSMAN_KONUM)                    # eğitim alanı
+	_dusman_olustur(Vector3(3.5, 0.1, -14.0))        # kulenin eteği
+	_dusman_olustur(Vector3(-4.0, 3.1, -20.4))       # 1. kat
+	_dusman_olustur(Vector3(-2.4, 6.1, -24.0))       # 2. kat
 
 
 # --- Kamera: iki menteşe (sağ-sol + yukarı-aşağı) ---
@@ -334,7 +367,7 @@ func _kamera_olustur(hedef: Node3D) -> void:
 func _isaret_kutulari_olustur() -> void:
 	_kutu_olustur(Vector3(4.0, 0.5, -6.0), Vector3(1.0, 1.0, 1.0), Color(0.3, 0.45, 0.9))    # küçük mavi
 	_kutu_olustur(Vector3(-5.0, 1.0, -3.0), Vector3(2.0, 2.0, 2.0), Color(0.9, 0.6, 0.2))    # büyük turuncu
-	_kutu_olustur(Vector3(0.0, 1.5, -12.0), Vector3(1.0, 3.0, 1.0), Color(0.6, 0.3, 0.8))    # uzun mor
+	_kutu_olustur(Vector3(-8.0, 1.5, -12.0), Vector3(1.0, 3.0, 1.0), Color(0.6, 0.3, 0.8))    # uzun mor (kule rampasını kapatmasın)
 
 
 # --- Tek bir kutu: fizik + görsel ---
@@ -356,6 +389,110 @@ func _kutu_olustur(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 	kutu.add_child(yuzey)
 
 	_dunyaya_ekle(kutu)
+
+
+# --- Sadece görünen kutu: çarpışması yok (süs) ---
+func _sus_kutusu(konum: Vector3, boyut: Vector3, renk: Color) -> void:
+	var kutu_mesh := BoxMesh.new()
+	kutu_mesh.size = boyut
+	var yuzey := MeshInstance3D.new()
+	yuzey.mesh = kutu_mesh
+	yuzey.position = konum
+	yuzey.material_override = _renkli_malzeme(renk)
+	_dunyaya_ekle(yuzey)
+
+
+# --- 9. ADIM: Tek kule ---
+# Üç katlı taş kule. Her katın yanında bir rampa vardır.
+# Rampalarla çıkılır. Zirvede altın taç ve hedef alanı durur.
+func _kule_olustur() -> void:
+	var tas := Color(0.55, 0.55, 0.6)          # açık gri taş
+	var tas_koyu := Color(0.46, 0.46, 0.52)    # koyu gri taş
+
+	# 1) Üç kat. Her kat bir öncekinden dar.
+	_kutu_olustur(KULE_KAT1, KULE_KAT1_BOY, tas)
+	_kutu_olustur(KULE_KAT2, KULE_KAT2_BOY, tas_koyu)
+	_kutu_olustur(KULE_KAT3, KULE_KAT3_BOY, tas)
+
+	# 2) Rampalarla yukarı çıkış yolu.
+	#    Rampa 1: yerden 1. katın üstüne (y = 0 -> 3)
+	_rampa_olustur(Vector3(0.0, 0.0, -12.5), Vector3(0.0, 3.0, -19.0), 2.4)
+	#    Rampa 2: 1. kattan 2. katın üstüne (y = 3 -> 6)
+	_rampa_olustur(Vector3(4.4, 3.0, -20.0), Vector3(4.4, 6.0, -26.5), 2.0)
+	_kutu_olustur(Vector3(2.5, 5.85, -27.0), Vector3(3.4, 0.3, 2.0), tas_koyu)  # sahanlık
+	#    Rampa 3: 2. kattan zirveye (y = 6 -> 9)
+	_rampa_olustur(Vector3(2.9, 6.0, -22.0), Vector3(2.9, 9.0, -27.0), 1.6)
+	_kutu_olustur(Vector3(1.2, 8.85, -26.5), Vector3(2.6, 0.3, 2.0), tas_koyu)  # sahanlık
+
+	# 3) Zirvedeki altın taç. Sadece süs; çarpması yok ki yürümeyi engellemesin.
+	_sus_kutusu(Vector3(0.0, 9.35, -24.0), Vector3(1.2, 0.7, 1.2), Color(0.95, 0.8, 0.3))
+
+	# 4) Zirvedeki hedef alanı. Oyuncu içine girince bölüm biter.
+	_kule_hedef_olustur()
+
+
+# --- Bir rampa: başlangıçtan bitişe eğik taş kutu ---
+# Rampanın üst yüzeyi tam başlangıç ve bitiş yüksekliğinden geçer.
+func _rampa_olustur(baslangic: Vector3, bitis: Vector3, genislik: float) -> void:
+	var fark := bitis - baslangic
+	var uzunluk := fark.length()
+	if uzunluk < 0.01:
+		return
+
+	# Rampanın yönü: +Z ekseni yukarıya bakar.
+	var ileri := fark / uzunluk
+	var yan := Vector3.UP.cross(ileri).normalized()      # sağ yön
+	var yukari := ileri.cross(yan)                       # üst yön
+	var kalinlik := 0.3
+	# Kutu, çizginin yarım kalınlık kadar altında durur.
+	var merkez := (baslangic + bitis) * 0.5 - yukari * (kalinlik * 0.5)
+
+	var rampa := StaticBody3D.new()
+	rampa.name = "Rampa"
+	rampa.add_to_group("rampalar")     # testte saymak için
+	rampa.transform = Transform3D(Basis(yan, yukari, ileri), merkez)
+
+	# Fizik kutusu
+	var sekil := BoxShape3D.new()
+	sekil.size = Vector3(genislik, kalinlik, uzunluk)
+	var carpisma_rampa := CollisionShape3D.new()
+	carpisma_rampa.shape = sekil
+	rampa.add_child(carpisma_rampa)
+
+	# Görsel kutu
+	var rampa_mesh := BoxMesh.new()
+	rampa_mesh.size = sekil.size
+	var yuzey := MeshInstance3D.new()
+	yuzey.mesh = rampa_mesh
+	yuzey.material_override = _renkli_malzeme(Color(0.6, 0.52, 0.4))   # tahta rengi
+	rampa.add_child(yuzey)
+
+	_dunyaya_ekle(rampa)
+
+
+# --- Zirvedeki hedef alanı (görünmez küre) ---
+func _kule_hedef_olustur() -> void:
+	kule_hedef_alani = Area3D.new()
+	kule_hedef_alani.name = "KuleHedef"
+	kule_hedef_alani.position = KULE_HEDEF_KONUM
+
+	var sekil := SphereShape3D.new()
+	sekil.radius = KULE_HEDEF_YARICAP
+	var carpisma_hedef := CollisionShape3D.new()
+	carpisma_hedef.shape = sekil
+	kule_hedef_alani.add_child(carpisma_hedef)
+
+	kule_hedef_alani.body_entered.connect(_kule_zirve)
+	_dunyaya_ekle(kule_hedef_alani)
+
+
+# --- Oyuncu zirveye vardı ---
+func _kule_zirve(govde: Node3D) -> void:
+	if kule_bitti or govde != oyuncu:
+		return
+	kule_bitti = true
+	if kule_mesaji != null:
+		kule_mesaji.call("goster", "KULE", "Zirveye ulaştın! Bölüm bitti.", KULE_CAN_BEKLEME)
 
 
 # --- Dokunmatik arayüz: joystick, kamera alanı, düğmeler, can barı ---
@@ -456,6 +593,19 @@ func _arayuz_olustur() -> void:
 	egitim.offset_bottom = 88.0 + EGITIM_YUKSEKLIK
 	egitim.visible = false
 	katman.add_child(egitim)
+
+	# 8) Ekranın ortası: kule haberi (9. adım).
+	kule_mesaji = BILGI_KUTUSU_SCRIPT.new()
+	kule_mesaji.name = "KuleMesaji"
+	kule_mesaji.anchor_left = 0.5
+	kule_mesaji.anchor_top = 0.5
+	kule_mesaji.anchor_right = 0.5
+	kule_mesaji.anchor_bottom = 0.5
+	kule_mesaji.offset_left = -340.0
+	kule_mesaji.offset_top = -80.0
+	kule_mesaji.offset_right = 340.0
+	kule_mesaji.offset_bottom = 80.0
+	katman.add_child(kule_mesaji)
 
 
 # --- Ana menü: en üst katman. Oyun durmuşken de çalışır. ---
@@ -703,9 +853,12 @@ func _baglantilari_kur() -> void:
 	oyuncu.set("govde_mesh", govde_mesh)
 	oyuncu.set("carpisma", carpisma)
 
-	# Düşman oyuncuyu hedef alır ve can barı için kamerayı bilir.
-	dusman.set("hedef", oyuncu)
-	dusman.set("kamera", kamera)
+	# Düşmanlar oyuncuyu hedef alır ve can barı için kamerayı bilir.
+	for d in dusmanlar:
+		if d == null:
+			continue
+		d.set("hedef", oyuncu)
+		d.set("kamera", kamera)
 
 	# "VUR" düğmesi kılıcı savurur.
 	saldiri_dugmesi.saldirildi.connect(_saldir)
