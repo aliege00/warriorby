@@ -2,9 +2,10 @@ extends Control
 # ============================================================
 # 6. ADIM: Ana menü ve ayarlar.
 # Oyun açılınca bu menü gelir. Oyun bu sırada durur.
-#   - BAŞLA  : menüyü kapatır, oyun başlar
+#   - BAŞLA  : menüyü kapatır, oyun başlar (oyun başladıysa DEVAM)
+#   - KAYITLAR: 3 kayıt slotu; KAYDET ve YÜKLE düğmeleri
 #   - AYARLAR: ayar panelini açar
-#   - GERİ   : ayar panelini kapatır
+#   - GERİ   : açık paneli kapatır
 # Ayarlar:
 #   - Kamera hassasiyeti (sağdan kaydırma hızı)
 #   - CRT gücü (tarama çizgilerinin koyuluğu)
@@ -15,6 +16,10 @@ extends Control
 # Menü, ana sahneye iki bilgi yollar:
 signal basla_basildi                                  # BAŞLA düğmesine basıldı
 signal ayar_degisti(anahtar: String, deger: float)    # Bir ayar değişti
+signal kaydet_istendi(slot: int)                      # KAYDET düğmesi (0,1,2)
+signal yukle_istendi(slot: int)                       # YÜKLE düğmesi (0,1,2)
+
+const SLOT_SAYISI := 3                                 # Kayıt slotu sayısı
 
 # --- Renkler ---
 const RENK_ALTIN := Color(0.95, 0.8, 0.35)      # başlık ve düğme yazısı
@@ -39,6 +44,10 @@ var _kamera_kaydirici: HSlider
 var _crt_kaydirici: HSlider
 var _cozunurluk_secim: OptionButton
 var _basla_dugmesi: Button
+var _kayit_kutusu: VBoxContainer
+var _slot_yazilari: Array[Label] = []              # Her slotun durum yazısı
+var _slot_kaydet_dugmeleri: Array[Button] = []     # Her slotun KAYDET düğmesi
+var _slot_yukle_dugmeleri: Array[Button] = []      # Her slotun YÜKLE düğmesi
 var _kamera_deger: Label
 var _crt_deger: Label
 var _sessiz := false             # true iken kaydırıcı değişimi sinyal yollamaz
@@ -84,6 +93,10 @@ func _ready() -> void:
 	_basla_dugmesi = _dugme("BAŞLA")
 	_basla_dugmesi.pressed.connect(_basla_bas)
 	_ana_kutu.add_child(_basla_dugmesi)
+
+	var kayit_dugmesi := _dugme("KAYITLAR")
+	kayit_dugmesi.pressed.connect(_kayitlari_ac)
+	_ana_kutu.add_child(kayit_dugmesi)
 
 	var ayarlar_dugmesi := _dugme("AYARLAR")
 	ayarlar_dugmesi.pressed.connect(_ayarlari_ac)
@@ -141,6 +154,41 @@ func _ready() -> void:
 	geri_dugmesi.pressed.connect(_ayarlari_kapat)
 	_ayar_kutusu.add_child(geri_dugmesi)
 
+	# 5) Kayıt kutusu: 3 slot. Her slotta bir durum yazısı ve iki düğme.
+	_kayit_kutusu = VBoxContainer.new()
+	_kayit_kutusu.add_theme_constant_override("separation", 8)
+	_kayit_kutusu.visible = false
+	sutun.add_child(_kayit_kutusu)
+
+	var kayit_baslik := _yazi("KAYITLAR", 44, RENK_ALTIN)
+	kayit_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_kayit_kutusu.add_child(kayit_baslik)
+
+	for i in SLOT_SAYISI:
+		var etiket := _yazi("Slot %d: boş" % (i + 1), YAZI_BOYUT, RENK_YAZI)
+		_kayit_kutusu.add_child(etiket)
+		_slot_yazilari.append(etiket)
+
+		var dugme_satiri := HBoxContainer.new()
+		dugme_satiri.add_theme_constant_override("separation", 12)
+		_kayit_kutusu.add_child(dugme_satiri)
+
+		var kaydet_dugmesi := _kucuk_dugme("KAYDET")
+		kaydet_dugmesi.pressed.connect(_kaydet_bas.bind(i))
+		dugme_satiri.add_child(kaydet_dugmesi)
+		_slot_kaydet_dugmeleri.append(kaydet_dugmesi)
+
+		var yukle_dugmesi := _kucuk_dugme("YÜKLE")
+		yukle_dugmesi.pressed.connect(_yukle_bas.bind(i))
+		dugme_satiri.add_child(yukle_dugmesi)
+		_slot_yukle_dugmeleri.append(yukle_dugmesi)
+
+	_kayit_kutusu.add_child(_bosluk(10.0))
+
+	var kayit_geri := _dugme("GERİ")
+	kayit_geri.pressed.connect(_kayitlari_kapat)
+	_kayit_kutusu.add_child(kayit_geri)
+
 	_deger_yazilari()
 
 
@@ -172,6 +220,13 @@ func _dugme(metin: String) -> Button:
 	dugme.add_theme_stylebox_override("hover", stil)
 	dugme.add_theme_stylebox_override("pressed", stil)
 	dugme.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return dugme
+
+
+func _kucuk_dugme(metin: String) -> Button:
+	var dugme := _dugme(metin)
+	dugme.custom_minimum_size = Vector2(210.0, 66.0)
+	dugme.add_theme_font_size_override("font_size", 26)
 	return dugme
 
 
@@ -222,8 +277,22 @@ func _cozunurluk_degisti(sira: int) -> void:
 func menuyu_ac(devam: bool) -> void:
 	visible = true
 	_ayar_kutusu.visible = false
+	_kayit_kutusu.visible = false
 	_ana_kutu.visible = true
 	_basla_dugmesi.text = "DEVAM" if devam else "BAŞLA"
+
+
+# --- Kayıt slotlarını güncelle ---
+# metinler: her slot için gösterilecek yazı (3 tane)
+# dolu    : her slotta kayıt var mı (3 tane)
+# kaydedilebilir: oyun başladı mı? Başlamadıysa KAYDET kapalı.
+func kayitlari_goster(metinler: Array, dolu: Array, kaydedilebilir: bool) -> void:
+	for i in _slot_yazilari.size():
+		if i < metinler.size():
+			_slot_yazilari[i].text = str(metinler[i])
+		if i < dolu.size():
+			_slot_yukle_dugmeleri[i].disabled = not bool(dolu[i])
+		_slot_kaydet_dugmeleri[i].disabled = not kaydedilebilir
 
 
 # --- Düğme olayları ---
@@ -240,3 +309,21 @@ func _ayarlari_ac() -> void:
 func _ayarlari_kapat() -> void:
 	_ayar_kutusu.visible = false
 	_ana_kutu.visible = true
+
+
+func _kayitlari_ac() -> void:
+	_ana_kutu.visible = false
+	_kayit_kutusu.visible = true
+
+
+func _kayitlari_kapat() -> void:
+	_kayit_kutusu.visible = false
+	_ana_kutu.visible = true
+
+
+func _kaydet_bas(slot: int) -> void:
+	kaydet_istendi.emit(slot)
+
+
+func _yukle_bas(slot: int) -> void:
+	yukle_istendi.emit(slot)

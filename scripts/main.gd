@@ -1,11 +1,13 @@
 extends Node3D
 # ============================================================
-# 6. ADIM: Ana menü ve ayarlar.
-#   - Oyun açılınca "ŞÖVALYE" menüsü gelir, oyun durur.
-#   - BAŞLA: menü kapanır, oyun başlar.
-#   - AYARLAR: kamera hassasiyeti, CRT gücü ve çözünürlük.
-#   - Ayarlar user://ayarlar.cfg dosyasına yazılır, açılışta okunur.
+# 7. ADIM: Kayıt slotları.
+#   - Menüde "KAYITLAR" paneli: 3 slot.
+#   - KAYDET: oyuncunun yeri ve canı user://kayit_1.cfg ... kayit_3.cfg
+#     dosyalarına yazılır.
+#   - YÜKLE: kayıtlı yer ve can geri gelir, oyun devam eder.
+#   - Oyun başlamadan KAYDET kapalıdır; boş slotta YÜKLE kapalıdır.
 # Önceki adımlar duruyor:
+#   - Ana menü, ayarlar, duraklat düğmesi
 #   - PS1 görünümü: 3B dünya küçük ekranda çizilir, CRT shader büyütür.
 #   - Joystick, koşma, eğilme, kamera, kılıç, düşman, can barları.
 # Bütün nesneler _ready() içinde kodla üretilir.
@@ -53,8 +55,10 @@ const CAN_BARI_YUKSEKLIK := 44.0
 const EKRAN_GENISLIK := 320
 const EKRAN_YUKSEKLIK := 180
 
-# --- Ayar dosyası ---
+# --- Ayar ve kayıt dosyaları ---
 const AYAR_DOSYASI := "user://ayarlar.cfg"
+const KAYIT_SLOT_SAYISI := 3                         # Kaç kayıt slotu var
+const KAYIT_YOLU := "user://kayit_%d.cfg"           # %d = slot numarası (1..3)
 
 # --- Düğüm referansları ---
 var oyuncu: CharacterBody3D
@@ -100,7 +104,7 @@ func _ready() -> void:
 	_baglantilari_kur()           # Parçaları birbirine bağla
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("6. Adım hazır")
+	print("7. Adım hazır")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -432,9 +436,14 @@ func _menu_olustur() -> void:
 	# Menüdeki düğmeler ve ayarlar ana sahneye bağlanır.
 	ana_menu.basla_basildi.connect(_oyunu_baslat)
 	ana_menu.ayar_degisti.connect(_ayar_degisti)
+	ana_menu.kaydet_istendi.connect(_oyunu_kaydet)
+	ana_menu.yukle_istendi.connect(_oyunu_yukle)
 
 	# Kayıtlı ayarları menüye de yansıt.
 	ana_menu.ayarlari_yukle(kamera_hassasiyeti, tarama_gucu, ekran_genislik)
+
+	# Slot yazılarını oku.
+	_kayitlari_yenile()
 
 
 # --- BAŞLA / DEVAM: menüyü kapat, oyunu çalıştır ---
@@ -454,6 +463,8 @@ func _oyunu_duraklat() -> void:
 	# Parmak joystick'te kalmış olabilir; sıfırla ki devam edince yürümesin.
 	if joystick != null:
 		joystick._sifirla()
+	# Duraklatınca kayıt slotlarının son hâlini göster.
+	_kayitlari_yenile()
 	ana_menu.menuyu_ac(oyun_basladi)      # devam eden oyunda "DEVAM" yazar
 	get_tree().paused = true
 
@@ -473,6 +484,75 @@ func _ayar_degisti(anahtar: String, deger: float) -> void:
 				dunya.size = Vector2i(ekran_genislik, _ekran_yuksekligi(ekran_genislik))
 	# Değişikliği hemen dosyaya yaz.
 	_ayarlari_kaydet()
+
+
+# --- Slot numarasından dosya yolu (%d: 1, 2, 3) ---
+func _kayit_yolu(slot: int) -> String:
+	return KAYIT_YOLU % (slot + 1)
+
+
+# --- Bir slotu dosyadan oku. Boşsa bos = true döner. ---
+func _slot_oku(slot: int) -> Dictionary:
+	var dosya := ConfigFile.new()
+	if dosya.load(_kayit_yolu(slot)) != OK:
+		return {"dolu": false}
+	return {
+		"dolu": true,
+		"konum": Vector3(
+			float(dosya.get_value("oyun", "x", 0.0)),
+			float(dosya.get_value("oyun", "y", 0.1)),
+			float(dosya.get_value("oyun", "z", 0.0))
+		),
+		"can": float(dosya.get_value("oyun", "can", 100.0)),
+	}
+
+
+# --- Menüdeki slot yazılarını ve düğmelerini güncelle ---
+func _kayitlari_yenile() -> void:
+	if ana_menu == null:
+		return
+	var metinler: Array = []
+	var dolu_listesi: Array = []
+	for slot in KAYIT_SLOT_SAYISI:
+		var veri := _slot_oku(slot)
+		if bool(veri["dolu"]):
+			var konum: Vector3 = veri["konum"]
+			metinler.append("Slot %d: can %d — yer (%.1f, %.1f)" % [
+				slot + 1, int(round(float(veri["can"]))), konum.x, konum.z
+			])
+			dolu_listesi.append(true)
+		else:
+			metinler.append("Slot %d: boş" % (slot + 1))
+			dolu_listesi.append(false)
+	ana_menu.kayitlari_goster(metinler, dolu_listesi, oyun_basladi)
+
+
+# --- KAYDET: oyuncunun yeri ve canı dosyaya yazılır ---
+func _oyunu_kaydet(slot: int) -> void:
+	if oyuncu == null:
+		return
+	var konum := oyuncu.global_position
+	var dosya := ConfigFile.new()
+	dosya.set_value("oyun", "x", konum.x)
+	dosya.set_value("oyun", "y", konum.y)
+	dosya.set_value("oyun", "z", konum.z)
+	dosya.set_value("oyun", "can", float(oyuncu.get("can")))
+	dosya.save(_kayit_yolu(slot))
+	_kayitlari_yenile()
+
+
+# --- YÜKLE: kayıtlı yeri ve canı geri getir, oyunu başlat ---
+func _oyunu_yukle(slot: int) -> void:
+	var veri := _slot_oku(slot)
+	if not bool(veri["dolu"]):
+		return
+	if oyuncu == null:
+		return
+	oyuncu.call("durumu_yukle", veri["konum"], float(veri["can"]))
+	if joystick != null:
+		joystick._sifirla()
+	ana_menu.visible = false
+	_oyunu_baslat()
 
 
 # --- Ayarları dosyaya yaz (user://ayarlar.cfg) ---

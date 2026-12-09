@@ -190,6 +190,20 @@ func _yeniden_dog() -> void:
 	can_degisti.emit(can, MAKS_CAN)
 
 
+# --- Kayıttan yükleme: yeri ve canı geri getir (7. Adım) ---
+func durumu_yukle(konum: Vector3, yeni_can: float) -> void:
+	_olu = false
+	_olu_sayac = 0.0
+	_dokunulmazlik = 1.0              # yükler yüklemez vurulma
+	_itme = Vector3.ZERO
+	velocity = Vector3.ZERO
+	global_position = konum
+	can = clampf(yeni_can, 1.0, MAKS_CAN)   # can 0 kalmasın
+	if govde_mesh != null:
+		govde_mesh.visible = true
+	can_degisti.emit(can, MAKS_CAN)
+
+
 # --- Eğilme: kapsülü, görseli ve kamerayı birlikte kısalt ---
 func _boyu_guncelle() -> void:
 	var boy := lerpf(BOY_AYAKTA, BOY_EGIK, _egik_oran)
