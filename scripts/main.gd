@@ -1,6 +1,18 @@
 extends Node3D
 # ============================================================
-# FAZ 1 + 9. ADIM: Birinci şahıs kılıç ve tek kule bölümü.
+# FAZ 1-3: Birinci şahıs serbest kılıç, düşman yapay zekası,
+# gerçek insansı karakterler ve PBR dokular.
+# FAZ 1 (yeni):
+#   - İki joystick: solda yürüme, sağda SERBEST KILIÇ.
+#   - Kılıç joystick'i kılıcın ucunu kameranın önündeki düzlemde
+#     gezdirir; yay-sönümleyici ağırlık hissi verir.
+#   - Bakma: ekranın boş alanından kaydırarak (joystickler hariç).
+#   - Koşma yalnızca KOŞ düğmesiyle.
+# FAZ 2: düşman aynı kılıç kontrolcüsünü kullanır, blok/parry,
+#   kılıç-kılıç çarpışması, dayanıklılık, kıvılcım, hit-stop.
+# FAZ 3: kodla üretilen insansı düşmanlar (kapalı kask, zırh,
+#   kalkan), ambientCG PBR dokular ve prosedürel animasyon.
+#
 #   - FAZ 3: insansı düşman modeli, prosedürel animasyon, durum makinesi
 #     (farketme, kovalama, yana dolanma, hazırlık, vuruş, kombo, blok,
 #     geri çekilme, sendeleme, ölme), aynı anda en fazla 2 saldıran,
@@ -71,7 +83,8 @@ const KAMERA_MAX_ACI := 35.0                   # en fazla bu kadar yukarı bakab
 const KAMERA_HASSASIYET := 0.22                # parmak 1 piksel = kaç derece
 
 # --- Arayüz ayarları ---
-const JOYSTICK_BOYU := 220.0    # Joystick kutusunun kenarı (piksel)
+const JOYSTICK_BOYU := 220.0    # Sol (yürüme) joystick'inin kenarı
+const KILIC_JOYSTICK_BOYU := 240.0  # Sağ (kılıç) joystick'inin kenarı
 const EGIL_BUTON_BOYU := 110.0  # Eğil düğmesinin kenarı (piksel)
 const SALDIRI_BUTON_BOYU := 150.0   # KILIÇ düğmesinin kenarı (piksel)
 const SIPER_BUTON_BOYU := 122.0     # SİPER düğmesinin kenarı (piksel)
@@ -83,12 +96,11 @@ const EGITIM_YUKSEKLIK := 160.0     # Eğitim kutusunun yüksekliği (piksel)
 # --- Eğitim görevleri (sırayla gösterilir) ---
 const EGITIM_GOREVLERI := [
 	"Sol alttaki joystick'e bas ve oyuncuyu yürüt.",
-	"Sağ yarıyı sürükleyerek kamerayı çevir.",
-	"Joystick'i sonuna kadar it ve koş.",
+	"Ekranın boş alanını sürükleyerek kamerayı çevir.",
+	"KOŞ düğmesine bas ve koş.",
 	"EĞİL düğmesine bas ve çömel.",
-	"KILIÇ düğmesine bas ve kılıcını savur.",
-	"SİPER düğmesine basılı tut; kılıç kalkıp blok yapsın.",
-	"Koş ya da blok tut; dayanıklılık barı azalsın.",
+	"Sağdaki KILIÇ joystick'ini hızla savur.",
+	"Koş ya da savur; dayanıklılık barı azalsın.",
 ]
 const CAN_BARI_GENISLIK := 260.0
 const CAN_BARI_YUKSEKLIK := 44.0
@@ -116,8 +128,7 @@ var kamera_egik: Node3D           # Yukarı-aşağı eğim (pitch)
 var kamera: Camera3D
 var joystick: Control
 var egil_dugmesi: Control
-var saldiri_dugmesi: Control
-var siper_dugmesi: Control
+var kilic_joystick: Control      # FAZ 1: sağdaki serbest kılıç joystick'i
 var kosma_dugmesi: Control
 var dayaniklilik_bari: Control
 var ekran_flasi: Control          # kısa beyaz parlama (FAZ 2)
@@ -169,6 +180,7 @@ func _ready() -> void:
 	oyuncu = _oyuncu_olustur()    # Kapsül oyuncu (hareket scripti takılı)
 	_kamera_olustur(oyuncu)       # Oyuncuya bağlı kamera menteşeleri
 	# FAZ 1: kılıç ve eller KAMERAYA bağlıdır (birinci şahıs görünüm).
+	# Kılıç artık serbest: joystick ile hareket eder, yay ile ağırlık hissi.
 	kilic = _kilic_olustur(kamera_egik)
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
 	_kule_olustur()               # 9. adım: 3 katlı kule + rampalar + hedef
@@ -177,7 +189,7 @@ func _ready() -> void:
 	_baglantilari_kur()           # Parçaları birbirine bağla
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("FAZ 3 hazır")
+	print("FAZ 1-3 hazır: serbest kılıç, düşman yapay zekası, dokular")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -259,6 +271,8 @@ func _ortam_olustur() -> void:
 func _zemin_olustur() -> void:
 	var zemin := StaticBody3D.new()    # Hareket etmeyen fizik gövdesi
 	zemin.name = "Zemin"
+	# FAZ 3: gerçek çim PBR dokusu (triplanar)
+	var cim_malzeme := Dokular.cim()
 
 	# Fizik şekli. Merkez y = -0.5 olduğu için üst yüzey tam y = 0 olur.
 	var sekil := BoxShape3D.new()
@@ -274,7 +288,7 @@ func _zemin_olustur() -> void:
 	var yuzey := MeshInstance3D.new()
 	yuzey.mesh = kutu_mesh
 	yuzey.position = Vector3(0.0, -0.5, 0.0)
-	yuzey.material_override = _renkli_malzeme(Color(0.35, 0.5, 0.3))   # yeşil çim
+	yuzey.material_override = cim_malzeme
 	zemin.add_child(yuzey)
 
 	_dunyaya_ekle(zemin)
@@ -345,13 +359,12 @@ func _oyuncu_olustur() -> CharacterBody3D:
 
 # --- Kılıç: kameranın çocuğu (birinci şahıs görünüm) ---
 func _kilic_olustur(hedef: Node3D) -> Node3D:
-	var yeni_kilic := Node3D.new()
+	var yeni_kilic := KILIC_SCRIPT.new()
 	yeni_kilic.name = "Kilic"
-	yeni_kilic.set_script(KILIC_SCRIPT)
-	# Kılıç scripti hasar ve dayanıklılık için oyuncuyu,
-	# yön için kamerayı okur.
-	yeni_kilic.set("oyuncu", oyuncu)
+	# Ayarlar _ready'den önce yazılmalı (katman ve istisna buna göre).
+	yeni_kilic.set("sahip", oyuncu)
 	yeni_kilic.set("kamera", kamera_egik)
+	yeni_kilic.set("kol_ik", true)      # oyuncunun kolları görünür
 	hedef.add_child(yeni_kilic)
 	return yeni_kilic
 
@@ -383,7 +396,7 @@ func _dusmanlari_olustur() -> void:
 
 # --- Kamera: iki menteşe (sağ-sol + yukarı-aşağı) ---
 func _kamera_olustur(hedef: Node3D) -> void:
-	# 1) Yaw menteşesi: sağa-sola döner. Sağdan kaydırma bunu çevirir.
+	# 1) Yaw menteşesi: sağa-sola döner. Boş alandan kaydırma çevirir.
 	kamera_mentesesi = Node3D.new()
 	kamera_mentesesi.name = "KameraMentesesi"
 	# Birinci şahıs: menteşe tam göz hizasında (ayakta 1.6 m).
@@ -451,8 +464,9 @@ func _sus_kutusu(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 # Yürüyerek çıkılır, atlamak gerekmez. Köşe sahanlıkları rampaları bağlar.
 # Zirvede altın taç ve hedef alanı durur.
 func _kule_olustur() -> void:
-	var tas := Color(0.55, 0.55, 0.6)          # açık gri taş
-	var tas_koyu := Color(0.46, 0.46, 0.52)    # koyu gri taş
+	# FAZ 3: gerçek taş PBR dokusu
+	var tas := Color(1, 1, 1)                  # doku kullanıldığı için beyaz
+	var tas_koyu := Color(0.85, 0.85, 0.9)     # biraz koyu ton
 
 	# 1) Kule gövdesi. Üst yüzü y = 9; zirve burasıdır.
 	_kutu_olustur(KULE_GOVDE, KULE_GOVDE_BOY, tas)
@@ -469,6 +483,7 @@ func _kule_olustur() -> void:
 	# 2b) Rampanın tepesindeki düz sahanlık. Üst yüzü y = 9.
 	#     Batı kenarı çatıya değer; oyuncu buradan çatıya yürür.
 	_kutu_olustur(Vector3(5.4, 8.85, -18.2), Vector3(2.8, 0.3, 1.6), tas_koyu)
+	# Rampa ve sahanlıklar ahşap dokulu
 
 	# 3) Köşe sahanlıkları. Rampalar bu düz sahanlıkların kenarında
 	#    biter, böylece geçişte adım yüksekliği (engel) oluşmaz.
@@ -517,7 +532,7 @@ func _rampa_olustur(baslangic: Vector3, bitis: Vector3, genislik: float) -> void
 	rampa_mesh.size = sekil.size
 	var yuzey := MeshInstance3D.new()
 	yuzey.mesh = rampa_mesh
-	yuzey.material_override = _renkli_malzeme(Color(0.6, 0.52, 0.4))   # tahta rengi
+	yuzey.material_override = Dokular.ahsap()   # FAZ 3: ahşap PBR doku
 	rampa.add_child(yuzey)
 
 	_dunyaya_ekle(rampa)
@@ -555,18 +570,18 @@ func _arayuz_olustur() -> void:
 	arayuz_katmani = katman
 	add_child(katman)
 
-	# 1) Sağ yarı: görünmez kamera alanı.
-	#    Ekranın sağ yarısını kaplar, yukarıdan aşağı tam boy.
+	# 1) FAZ 1: BAKMA ALANI. Butun ekrani kaplar ve EN ALTTA durur.
+	#    Joystick'ler ve düğmeler üstte olduğu için onların
+	#    dokunuşlarını almaz; yalnızca boş alanı sürükleyince çalışır.
 	kamera_alani = KAMERA_ALANI_SCRIPT.new()
 	kamera_alani.name = "KameraAlani"
-	kamera_alani.anchor_left = 0.5
+	kamera_alani.anchor_left = 0.0
 	kamera_alani.anchor_right = 1.0
 	kamera_alani.anchor_top = 0.0
 	kamera_alani.anchor_bottom = 1.0
 	katman.add_child(kamera_alani)
 
-	# 2) Sol alt: sanal joystick.
-	#    Sonra eklendiği için kamera alanının üstünde durur.
+	# 2) Sol alt: YÜRÜME joystick'i.
 	joystick = JOYSTICK_SCRIPT.new()
 	joystick.name = "SanalJoystick"
 	joystick.anchor_left = 0.0
@@ -578,59 +593,50 @@ func _arayuz_olustur() -> void:
 	joystick.offset_right = 20.0 + JOYSTICK_BOYU
 	joystick.offset_bottom = -20.0
 	katman.add_child(joystick)
+	_etiket_ekle(katman, "YÜRÜ", 0.0, 1.0, 20.0,
+		-(JOYSTICK_BOYU + 42.0), JOYSTICK_BOYU)
 
-	# 3) Joystick'in sağında: eğil düğmesi.
+	# 3) Sol joystick'in ÜSTÜ: EĞİL ve KOŞ düğmeleri.
 	egil_dugmesi = EGIL_DUGMESI_SCRIPT.new()
 	egil_dugmesi.name = "EgilDugmesi"
 	egil_dugmesi.anchor_left = 0.0
 	egil_dugmesi.anchor_top = 1.0
 	egil_dugmesi.anchor_right = 0.0
 	egil_dugmesi.anchor_bottom = 1.0
-	egil_dugmesi.offset_left = 20.0 + JOYSTICK_BOYU + 20.0
-	egil_dugmesi.offset_top = -(EGIL_BUTON_BOYU + 20.0)
-	egil_dugmesi.offset_right = 20.0 + JOYSTICK_BOYU + 20.0 + EGIL_BUTON_BOYU
-	egil_dugmesi.offset_bottom = -20.0
+	egil_dugmesi.offset_left = 20.0
+	egil_dugmesi.offset_top = -(JOYSTICK_BOYU + 20.0 + 8.0 + EGIL_BUTON_BOYU)
+	egil_dugmesi.offset_right = 20.0 + EGIL_BUTON_BOYU
+	egil_dugmesi.offset_bottom = -(JOYSTICK_BOYU + 28.0)
 	katman.add_child(egil_dugmesi)
 
-	# 4) Sağ alt köşe: "KILIÇ" düğmesi.
-	#    Kamera alanından sonra eklendiği için dokunmayı o alır.
-	saldiri_dugmesi = SALDIRI_DUGMESI_SCRIPT.new()
-	saldiri_dugmesi.name = "SaldiriDugmesi"
-	saldiri_dugmesi.anchor_left = 1.0
-	saldiri_dugmesi.anchor_top = 1.0
-	saldiri_dugmesi.anchor_right = 1.0
-	saldiri_dugmesi.anchor_bottom = 1.0
-	saldiri_dugmesi.offset_left = -(SALDIRI_BUTON_BOYU + 20.0)
-	saldiri_dugmesi.offset_top = -(SALDIRI_BUTON_BOYU + 20.0)
-	saldiri_dugmesi.offset_right = -20.0
-	saldiri_dugmesi.offset_bottom = -20.0
-	katman.add_child(saldiri_dugmesi)
-
-	# 3b) Sol alt: KOŞ düğmesi (eğil düğmesinin sağında). Aç/kapa.
 	kosma_dugmesi = KOSMA_DUGMESI_SCRIPT.new()
 	kosma_dugmesi.name = "KosmaDugmesi"
 	kosma_dugmesi.anchor_left = 0.0
 	kosma_dugmesi.anchor_top = 1.0
 	kosma_dugmesi.anchor_right = 0.0
 	kosma_dugmesi.anchor_bottom = 1.0
-	kosma_dugmesi.offset_left = 20.0 + JOYSTICK_BOYU + 16.0 + EGIL_BUTON_BOYU + 12.0
-	kosma_dugmesi.offset_top = -(KOSMA_BUTON_BOYU + 20.0)
+	kosma_dugmesi.offset_left = 20.0 + EGIL_BUTON_BOYU + 12.0
+	kosma_dugmesi.offset_top = -(JOYSTICK_BOYU + 20.0 + 8.0 + KOSMA_BUTON_BOYU)
 	kosma_dugmesi.offset_right = kosma_dugmesi.offset_left + KOSMA_BUTON_BOYU
-	kosma_dugmesi.offset_bottom = -20.0
+	kosma_dugmesi.offset_bottom = -(JOYSTICK_BOYU + 28.0)
 	katman.add_child(kosma_dugmesi)
 
-	# 4b) SİPER düğmesi: KILIÇ düğmesinin solunda, aynı hizada.
-	siper_dugmesi = SIPER_DUGMESI_SCRIPT.new()
-	siper_dugmesi.name = "SiperDugmesi"
-	siper_dugmesi.anchor_left = 1.0
-	siper_dugmesi.anchor_top = 1.0
-	siper_dugmesi.anchor_right = 1.0
-	siper_dugmesi.anchor_bottom = 1.0
-	siper_dugmesi.offset_left = -(SALDIRI_BUTON_BOYU + SIPER_BUTON_BOYU + 34.0)
-	siper_dugmesi.offset_top = -(SIPER_BUTON_BOYU + 34.0)
-	siper_dugmesi.offset_right = -(SALDIRI_BUTON_BOYU + 34.0)
-	siper_dugmesi.offset_bottom = -34.0
-	katman.add_child(siper_dugmesi)
+	# 4) Sağ alt: KILIÇ joystick'i (ikinci, serbest kılıç).
+	#    Kılıç düğmesi ve savurma kaydırması KALDIRILDI.
+	kilic_joystick = JOYSTICK_SCRIPT.new()
+	kilic_joystick.name = "KilicJoystick"
+	kilic_joystick.anchor_left = 1.0
+	kilic_joystick.anchor_top = 1.0
+	kilic_joystick.anchor_right = 1.0
+	kilic_joystick.anchor_bottom = 1.0
+	kilic_joystick.offset_left = -(KILIC_JOYSTICK_BOYU + 20.0)
+	kilic_joystick.offset_top = -(KILIC_JOYSTICK_BOYU + 20.0)
+	kilic_joystick.offset_right = -20.0
+	kilic_joystick.offset_bottom = -20.0
+	katman.add_child(kilic_joystick)
+	_etiket_ekle(katman, "KILIÇ", 1.0, 1.0,
+		-(KILIC_JOYSTICK_BOYU + 20.0), -(KILIC_JOYSTICK_BOYU + 44.0),
+		KILIC_JOYSTICK_BOYU)
 
 	# 5) Sol üst: oyuncunun can barı.
 	can_bari = CAN_BARI_SCRIPT.new()
@@ -783,8 +789,32 @@ func _egitim_bitir() -> void:
 	egitim.call("metin_ayarla", "EĞİTİM", "Eğitim bitti. İyi oyunlar!")
 
 
+# --- Arayüz yazısı ekle (joystick adları) ---
+func _etiket_ekle(katman: CanvasLayer, metin: String, ax: float, ay: float,
+		sol: float, ust: float, genislik: float) -> void:
+	var etiket := Label.new()
+	etiket.text = metin
+	etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	etiket.add_theme_font_size_override("font_size", 20)
+	etiket.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.7))
+	etiket.anchor_left = ax
+	etiket.anchor_right = ax
+	etiket.anchor_top = ay
+	etiket.anchor_bottom = ay
+	etiket.offset_left = sol
+	etiket.offset_top = ust
+	etiket.offset_right = sol + genislik
+	etiket.offset_bottom = ust + 24.0
+	etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE   # dokunmayı engelleme
+	katman.add_child(etiket)
+
+
 # --- Her karede: görev tamamlandı mı? ---
 func _process(delta: float) -> void:
+	# FAZ 1: sağ joystick kılıcı sürükler.
+	if kilic != null and kilic_joystick != null:
+		kilic.set("yon", kilic_joystick.yon)
+
 	# FAZ 2: kamera sarsıntısı. Kamera pozisyonu değişmez, sadece
 	# görüntü hafifçe kayar (h_offset / v_offset).
 	if _sarsinti > 0.0:
@@ -814,10 +844,6 @@ func _process(delta: float) -> void:
 		egitim_bekleme -= delta
 		return
 
-	# SİPER görevi: blok bu kadar süre basılı kalsın.
-	if egitim_adimi == 5 and siper_dugmesi != null and siper_dugmesi.siper:
-		egitim_siper_sure += delta
-
 	# Görev tamamlandıysa bir sonrakine geç.
 	if _egitim_gorevi_tamam():
 		egitim_adimi += 1
@@ -841,11 +867,9 @@ func _egitim_gorevi_tamam() -> bool:
 			return oyuncu.velocity.length() >= 4.5
 		3:  # Eğil
 			return egil_dugmesi.egik
-		4:  # Vur
-			return saldiri_sayisi > egitim_baslangic_saldiri
-		5:  # SİPER: 0.4 saniye blok tut
-			return egitim_siper_sure >= 0.4
-		6:  # Dayanıklılık: bar en az 15 puan azalsın
+		4:  # Kılıcı savur: bıçak hızı eşiği geçsin
+			return kilic != null and float(kilic.call("savurma_hizi")) >= 3.0
+		5:  # Dayanıklılık: bar en az 15 puan azalsın
 			return float(oyuncu.get("dayaniklilik")) <= egitim_baslangic_dayaniklilik - 15.0
 	return true
 
@@ -859,6 +883,10 @@ func _oyunu_duraklat() -> void:
 	# Parmak joystick'te kalmış olabilir; sıfırla ki devam edince yürümesin.
 	if joystick != null:
 		joystick._sifirla()
+	if kilic_joystick != null:
+		kilic_joystick._sifirla()
+	if kamera_alani != null:
+		kamera_alani.call("sifirla")
 	# Duraklatınca kayıt slotlarının son hâlini göster.
 	_kayitlari_yenile()
 	ana_menu.menuyu_ac(oyun_basladi)      # devam eden oyunda "DEVAM" yazar
@@ -947,6 +975,8 @@ func _oyunu_yukle(slot: int) -> void:
 	oyuncu.call("durumu_yukle", veri["konum"], float(veri["can"]))
 	if joystick != null:
 		joystick._sifirla()
+	if kilic_joystick != null:
+		kilic_joystick._sifirla()
 	ana_menu.visible = false
 	_oyunu_baslat()
 
@@ -975,7 +1005,6 @@ func _baglantilari_kur() -> void:
 	# Oyuncu scripti bu referansları okur.
 	oyuncu.set("joystick", joystick)
 	oyuncu.set("egil_dugmesi", egil_dugmesi)
-	oyuncu.set("siper_dugmesi", siper_dugmesi)
 	oyuncu.set("kosma_dugmesi", kosma_dugmesi)
 	oyuncu.set("kilic", kilic)
 	oyuncu.set("kamera_mentesesi", kamera_mentesesi)
@@ -991,13 +1020,7 @@ func _baglantilari_kur() -> void:
 		d.set("kamera", kamera)
 		d.set("efektler", efektler)
 
-	# KILIÇ düğmesi: yön ve ağırlık bilgisiyle kılıcı savurur.
-	saldiri_dugmesi.vurus.connect(_vurus)
-	# Eğitim görevi için vuruş sayacı.
-	saldiri_dugmesi.saldirildi.connect(_saldir)
-	# SİPER düğmesi kılıcı kaldırır/indirir.
-	siper_dugmesi.degisti.connect(_siper_degisti)
-
+	# FAZ 1: kılıç joystick'i ana döngüde kilice aktarılır.
 	# FAZ 2: kılıç teması, gövde vuruşu ve savunma efektleri.
 	kilic.temas.connect(_kilic_temasi)
 	kilic.isabet.connect(_govde_isabet)
@@ -1014,25 +1037,8 @@ func _baglantilari_kur() -> void:
 	# Dayanıklılık değişince alt barı güncelle.
 	oyuncu.dayaniklilik_degisti.connect(_dayaniklilik_guncelle)
 
-	# Sağdan kaydırma sinyalini kamera döndürme fonksiyonuna bağla.
+	# Boş alandan kaydırma sinyalini kamera döndürme fonksiyonuna bağla.
 	kamera_alani.kaydirildi.connect(_kamera_kaydir)
-
-
-# --- Eğitim sayacı: her vuruşta bir artar ---
-func _saldir() -> void:
-	saldiri_sayisi += 1
-
-
-# --- KILIÇ düğmesi: yön ve ağırlıkla savur ---
-func _vurus(yon: String, agir: bool) -> void:
-	if kilic != null:
-		kilic.call("saldir", yon, agir)
-
-
-# --- SİPER düğmesi: kılıcı kaldır veya indir ---
-func _siper_degisti(aktif: bool) -> void:
-	if kilic != null:
-		kilic.call("siper_ayarla", aktif)
 
 
 # ============================================================
@@ -1106,7 +1112,7 @@ func _can_guncelle(mevcut: float, maksimum: float) -> void:
 	can_bari.oran_ayarla(mevcut / maksimum)
 
 
-# --- Sağdan kaydırma: kamerayı döndür ---
+# --- Boş alandan kaydırma: kamerayı döndür ---
 func _kamera_kaydir(fark: Vector2) -> void:
 	# Yatay kaydırma: yaw. Sağa kaydırınca kamera sağa bakar.
 	kamera_mentesesi.rotation.y -= deg_to_rad(fark.x * kamera_hassasiyeti)

@@ -1,18 +1,27 @@
 extends Control
 # ============================================================
-# 2. ADIM: Sağ taraftaki görünmez kamera alanı.
-# Bu alanda parmağını sürükleyince "kaydirildi" sinyali çıkar.
-# main.gd bu sinyali alır ve kamerayı döndürür.
+# BAKMA ALANI: ekranin ortasindan ve bos alanlarindan kaydirarak
+# kamerayi cevirir. (Eskiden yalnizca sag yariydi.)
+#
+# Bu alan butun ekrani kaplar ve ARAYUZUN EN ALTINDA durur.
+# Joystick'ler ve dugmeler ustte oldugu icin onlarin uzerindeki
+# dokunuslari almaz; yalnizca bos alana basinca calisir.
+#
+# Coklu dokunma: her parmak kendi kontrolunu tutar. Bu alan tek
+# parmak izler; o parmak kalkinca birakir. Baska parmaklar
+# joystick'leri kullanmaya devam eder.
 # ============================================================
 
-signal kaydirildi(fark: Vector2)   # parmağın son kareden bu yana hareketi (piksel)
+signal kaydirildi(fark: Vector2)   # parmagin son kareden bu yana hareketi
 
-var _aktif_dokunma := -1           # Bu alanı kontrol eden parmak
+const ESIK := 1.0                  # bu kadar kucuk titremeyi yok say (piksel)
+
+var _aktif_dokunma := -1           # bu alani kontrol eden parmak
 var _onceki := Vector2.ZERO
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP   # Dokunmaları bu düğüm alır
+	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _gui_input(olay: InputEvent) -> void:
@@ -29,8 +38,13 @@ func _gui_input(olay: InputEvent) -> void:
 
 	var surukleme := olay as InputEventScreenDrag
 	if surukleme != null and surukleme.index == _aktif_dokunma:
-		# Parmağın yer değişimini hesapla ve yukarı bildir
 		var fark := surukleme.position - _onceki
 		_onceki = surukleme.position
-		kaydirildi.emit(fark)
+		if fark.length() >= ESIK:
+			kaydirildi.emit(fark)
 		accept_event()
+
+
+# --- Menude ya da duraklatmada parmak takili kalmasin ---
+func sifirla() -> void:
+	_aktif_dokunma = -1

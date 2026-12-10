@@ -33,6 +33,9 @@ extends CharacterBody3D
 #    mizrakci: uzun menzil, saplama, üçlü kombo
 # ============================================================
 
+# --- FAZ 1/2: ayni serbest kilic kontrolcusu ---
+const KILIC_SCRIPT := preload("res://scripts/player/kilic.gd")
+
 # --- Tipler ve ayarları. Buradaki sayıları değiştirebilirsin. ---
 const TIP_ASKER := "asker"
 const TIP_AGIR := "agir"
@@ -80,8 +83,8 @@ const TIPLER := {
 		"hiz": 2.3,
 		"ivme": 13.0,
 		"hasar": 14.0,
-		"menzil": 2.9,       # mızrak uzun: erken vurur
-		"ideal": 2.5,
+		"menzil": 2.0,       # ayni kilici kullanir; biraz daha uzun durur
+		"ideal": 1.8,
 		"bekleme": 1.3,
 		"hazirlik": 0.38,
 		"vurus": 0.14,
@@ -121,6 +124,7 @@ const BLOK_HASAR_ORANI := 0.25    # blokta hasarın geçen kısmı
 const UYUM_ARTIS := 0.18          # her vuruşta uyum artışı
 const UYUM_SONUM := 0.045         # uyumun saniyede azalması
 const UYUM_BLOK := 0.45           # uyumun bloğa katkısı
+const BLEF_SANS := 0.28           # hazırlıkta yönü son anda değiştirme (feint)
 
 # --- Saldırı sırası ---
 const SALDIRAN_SAYISI := 2        # aynı anda en fazla kaç düşman saldırır
@@ -148,8 +152,8 @@ var _kalca_sag: Node3D
 var _kalca_sol: Node3D
 var _diz_sag: Node3D
 var _diz_sol: Node3D
-var _silahl: Node3D                   # kılıç ya da mızrak
-var _kilic_alani: Area3D              # kılıç-kılıç teması
+var _silahl = null                    # serbest kilic kontrolcusu (FAZ 1)
+var _kalkan: MeshInstance3D = null    # sol koldaki kalkan
 var _bari: Node3D
 var _bar_dolgu: MeshInstance3D
 var _goz_malzeme: StandardMaterial3D
@@ -182,6 +186,15 @@ var _ev := Vector3.ZERO              # doğduğu yer (devriye merkezi)
 var _devriye_hedef := Vector3.ZERO
 var _devriye_bekle := 0.0
 
+# --- FAZ 2: ayni kilic kontrolcusu + yorgunluk ---
+var _durum_toplam := 0.0             # baslayan durumun toplam suresi
+var _vurus_tipi := "sag"             # sag / sol / asagi / duz
+var _blef_yapildi := false           # bu saldırıda blef denendi mi?
+var dayaniklilik := 100.0
+const MAKS_DAYANIKLILIK := 100.0
+const DAYANIKLILIK_DOLMA := 13.0     # saniyede dolan
+const DAYANIKLILIK_DUSME := 9.0      # vurus yiyince
+
 
 func _ready() -> void:
 	# Tip ayarlarını oku (main.gd tipi _ready'den önce yazar).
@@ -204,8 +217,9 @@ func _ready() -> void:
 	carpisma.position = Vector3(0.0, 0.85, 0.0)
 	add_child(carpisma)
 
-	# 2) İnsansı model
+	# 2) İnsansı model (FAZ 3) + serbest kılıç
 	_model_olustur()
+	dayaniklilik = MAKS_DAYANIKLILIK
 
 	# 3) Baş üstü can barı
 	_bari_olustur()
@@ -216,10 +230,11 @@ func _ready() -> void:
 # Boy 1.7 m. Orijin ayak hizasında.
 # ============================================================
 func _model_olustur() -> void:
-	var tunik := _malzeme(Color(0.34, 0.28, 0.52), 0.0, 0.85)
-	var zirh := _malzeme(Color(0.55, 0.57, 0.63), 0.6, 0.45)
-	var deri := _malzeme(Color(0.24, 0.14, 0.09), 0.0, 0.8)
-	var ten := _malzeme(Color(0.72, 0.56, 0.44), 0.0, 0.7)
+	# FAZ 3: gercek PBR dokular (ambientCG) + triplanar
+	var tunik := Dokular.kumas(Color(0.34, 0.28, 0.52))
+	var zirh := Dokular.zirh(Color(0.55, 0.57, 0.63))
+	var deri := Dokular.deri()
+	var ten := Dokular.kumas(Color(0.22, 0.18, 0.14))   # kapüşonlu başlık
 	if _ayar.has("renk"):
 		tunik.albedo_color = _ayar["renk"]
 	if _ayar.has("zirh"):
@@ -314,74 +329,218 @@ func _model_olustur() -> void:
 	_kutu(_diz_sol, Vector3(0.15, 0.40, 0.17), Vector3(0.0, -0.20, 0.0), zirh)
 	_kutu(_diz_sol, Vector3(0.17, 0.10, 0.30), Vector3(0.0, -0.42, -0.06), deri)
 
-	# --- Silah ---
-	_silah_olustur(_el_sag)
+	# --- FAZ 3: eklemler, kemer, pelerin, botlar ---
+	# Boyun
+	_silindir(_bas, 0.06, 0.07, 0.10, Vector3(0.0, -0.02, 0.0), deri)
+	# Karın ve leğen kemiği
+	_kutu(_govde, Vector3(0.40, 0.20, 0.28), Vector3(0.0, 0.10, 0.0), zirh)
+	_kutu(_govde, Vector3(0.42, 0.16, 0.30), Vector3(0.0, -0.12, 0.0), tunik)
+	# Kemer + toka
+	_kutu(_govde, Vector3(0.44, 0.07, 0.31), Vector3(0.0, -0.02, 0.0), deri)
+	_kutu(_govde, Vector3(0.08, 0.09, 0.03), Vector3(0.0, -0.02, -0.17), zirh)
+	# Pelerin (arkada, kumaş)
+	var pelerin := _kutu(_govde, Vector3(0.44, 0.62, 0.03),
+		Vector3(0.0, 0.10, 0.19), tunik)
+	pelerin.rotation_degrees.x = -6.0
+
+	# Kapalı kask: yüz plakası, burun siperi ve ince göz yarığı
+	_kutu(_bas, Vector3(0.28, 0.13, 0.04), Vector3(0.0, 0.045, -0.145), zirh)
+	_kutu(_bas, Vector3(0.045, 0.14, 0.05), Vector3(0.0, 0.075, -0.165), zirh)
+
+	# --- Eller: parmaklar ---
+	for i in 3:
+		_kutu(_el_sag, Vector3(0.025, 0.055, 0.03),
+			Vector3(-0.03 + float(i) * 0.03, -0.10, -0.02), deri)
+
+	# --- Botlar ---
+	_kutu(_diz_sag, Vector3(0.17, 0.12, 0.26), Vector3(0.0, -0.38, -0.04), deri)
+	_kutu(_diz_sol, Vector3(0.17, 0.12, 0.26), Vector3(0.0, -0.38, -0.04), deri)
+
+	# --- Kalkan (asker ve agir zırhlı) ---
+	if tip != TIP_MIZRAKCI:
+		_kalkan_olustur(deri, zirh)
+
+	# --- Serbest kılıç kontrolcusu (oyuncuyla AYNI kod) ---
+	_silah_olustur()
 
 
-# --- Kılıç ya da mızrak (elde durur) ---
-# Bıçak/uç -Z yönüne bakar (modelin önü).
-func _silah_olustur(ebeveyn: Node3D) -> void:
-	_silahl = Node3D.new()
-	_silahl.name = "Silah"
-	_silahl.position = Vector3(0.0, -0.04, 0.0)
-	_silahl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	ebeveyn.add_child(_silahl)
-
-	var metal := _malzeme(Color(0.62, 0.65, 0.72), 0.9, 0.25)
-	var deri := _malzeme(Color(0.22, 0.14, 0.10), 0.0, 0.85)
-	var tahta := _malzeme(Color(0.35, 0.24, 0.15), 0.0, 0.8)
-
-	if bool(_ayar["savurma"]):
-		# --- Kılıç: kabza, çapraz siper, bıçak, uç ---
-		_silindir(_silahl, 0.028, 0.028, 0.18, Vector3(0.0, -0.06, 0.0), deri)
-		_kutu(_silahl, Vector3(0.24, 0.04, 0.06), Vector3(0.0, 0.04, 0.0), metal)
-		_kutu(_silahl, Vector3(0.07, 0.68, 0.022), Vector3(0.0, 0.42, 0.0), metal)
-		var uc := CylinderMesh.new()
-		uc.top_radius = 0.0
-		uc.bottom_radius = 0.042
-		uc.height = 0.18
-		uc.radial_segments = 4
-		var uc_mesh := MeshInstance3D.new()
-		uc_mesh.mesh = uc
-		uc_mesh.position = Vector3(0.0, 0.85, 0.0)
-		uc_mesh.rotation_degrees.y = 45.0
-		uc_mesh.material_override = metal
-		_silahl.add_child(uc_mesh)
-		_temas_alani(-0.09, 0.55, 0.05, 0.85)
-	else:
-		# --- Mızrak: uzun ahşap sap + demir uç ---
-		_silindir(_silahl, 0.028, 0.032, 2.10, Vector3(0.0, 0.55, 0.0), tahta)
-		_silindir(_silahl, 0.034, 0.034, 0.10, Vector3(0.0, -0.45, 0.0), metal)
-		var mizrak_ucu := CylinderMesh.new()
-		mizrak_ucu.top_radius = 0.0
-		mizrak_ucu.bottom_radius = 0.055
-		mizrak_ucu.height = 0.30
-		mizrak_ucu.radial_segments = 4
-		var ucu_mesh := MeshInstance3D.new()
-		ucu_mesh.mesh = mizrak_ucu
-		ucu_mesh.position = Vector3(0.0, 1.72, 0.0)
-		ucu_mesh.material_override = metal
-		_silahl.add_child(ucu_mesh)
-		_temas_alani(-0.09, 1.15, 0.06, 1.9)
+# --- Sol koldaki kalkan: tahta + demir kenar + göbek ---
+func _kalkan_olustur(deri: StandardMaterial3D, zirh: StandardMaterial3D) -> void:
+	_kalkan = _kutu(_dirsek_sol, Vector3(0.52, 0.62, 0.06),
+		Vector3(-0.12, -0.42, -0.10), Dokular.ahsap())
+	_kalkan.rotation_degrees = Vector3(0.0, 0.0, 8.0)
+	_kutu(_dirsek_sol, Vector3(0.54, 0.05, 0.07), Vector3(-0.12, -0.13, -0.10), zirh)
+	_kutu(_dirsek_sol, Vector3(0.54, 0.05, 0.07), Vector3(-0.12, -0.71, -0.10), zirh)
+	_kutu(_dirsek_sol, Vector3(0.05, 0.62, 0.07), Vector3(-0.38, -0.42, -0.10), zirh)
+	_kutu(_dirsek_sol, Vector3(0.05, 0.62, 0.07), Vector3(0.14, -0.42, -0.10), zirh)
+	var gobek := _kure(_dirsek_sol, 0.09, Vector3(-0.12, -0.42, -0.15), zirh)
+	gobek.scale = Vector3(1.0, 1.0, 0.5)
+	_kutu(_dirsek_sol, Vector3(0.06, 0.30, 0.04), Vector3(-0.02, -0.42, -0.12), deri)
 
 
-# --- Kılıç-kılıç teması alanı ---
-# Katman 4 (değer 8) = düşman silahı, maskesi 3 (değer 4) = oyuncu kılıcı.
-func _temas_alani(y: float, boy: float, yaricap: float, _uzunluk: float) -> void:
-	_kilic_alani = Area3D.new()
-	_kilic_alani.name = "KilicAlani"
-	_kilic_alani.collision_layer = 8
-	_kilic_alani.collision_mask = 4
-	_kilic_alani.monitoring = true
-	var sekil := CapsuleShape3D.new()
-	sekil.radius = yaricap
-	sekil.height = boy
-	var parca := CollisionShape3D.new()
-	parca.shape = sekil
-	parca.position = Vector3(0.0, y + boy * 0.5, 0.0)
-	_kilic_alani.add_child(parca)
-	_kilic_alani.set_meta("sahip", self)
-	_silahl.add_child(_kilic_alani)
+# ============================================================
+# FAZ 1/2: SERBEST KILIC (oyuncuyla ayni kontrolcu)
+# Yapay zeka sanal joystick degerleri uretir.
+# ============================================================
+func _silah_olustur() -> void:
+	_silahl = KILIC_SCRIPT.new()
+	_silahl.name = "KilicKontrol"
+	# Ayarlar _ready'den ONCE yazilmali (katmanlar buna gore secilir).
+	_silahl.set("sahip", self)
+	_silahl.set("dusman_tarafi", true)
+	_silahl.set("kol_ik", false)
+	_silahl.set("kamera", kamera)
+	_silahl.set("omuz_noktasi", Vector3(0.30, 0.50, -0.05))
+	_silahl.set("uc_temel", Vector3(0.30, 0.42, -1.60))
+	_silahl.set("yatay", 0.60)
+	_silahl.set("dusey", 0.46)
+	_silahl.set("kilic_uzunluk", 0.95)
+	_govde.add_child(_silahl)
+	_silahl.temas.connect(_kilic_temasi)
+
+
+func _kilic_temasi(nokta: Vector3, _tur: String) -> void:
+	_efekt_kivilcim(nokta)
+
+
+# ============================================================
+# YAPAY ZEKA -> SANAL JOYSTICK
+# Kilic, duruma gore hedef noktasina (yon) suruklenir.
+# ============================================================
+func _silah_guncelle(delta: float) -> void:
+	if _silahl == null:
+		return
+
+	var hedef := Vector2.ZERO
+	match _durum:
+		"hazirlik":
+			hedef = _hazirlik_yonu()
+		"vurus":
+			hedef = _vurus_hedefi()
+		"blok":
+			hedef = _blok_hedefi()
+		"sendele", "yerde", "geri":
+			hedef = Vector2(-0.15, -0.35)
+		_:
+			hedef = Vector2.ZERO
+
+	# FAZ 2: blef (feint). Hazirlik yarisinda bazen yon degisir;
+	# oyuncu erken blok yaparsa bosluga dusler.
+	if _durum == "hazirlik" and not _blef_yapildi and _durum_toplam > 0.1:
+		var gecen := _durum_toplam - _durum_sayac
+		if gecen > _durum_toplam * 0.55:
+			_blef_yapildi = true
+			if randf() < BLEF_SANS:
+				var tipler := ["sag", "sol", "asagi", "duz"]
+				_vurus_tipi = str(tipler[randi() % tipler.size()])
+				hedef = _hazirlik_yonu()
+
+	var yumusaklik := 1.0 if _durum == "vurus" else minf(1.0, 14.0 * delta)
+	var simdiki: Vector2 = _silahl.get("yon")
+	_silahl.set("yon", simdiki.lerp(hedef, yumusaklik))
+
+	# Yorgunken kilic agirlasir.
+	var agirlik := clampf(1.0 - (dayaniklilik / MAKS_DAYANIKLILIK) * 1.7,
+		0.0, 0.9)
+	_silahl.set("agirlik", agirlik)
+
+	# Yorgunsa geri cekil.
+	if dayaniklilik <= 1.0 and _durum != "geri" and not _olu \
+			and _dusmus <= 0.0:
+		_durum_baslat("geri", 1.2)
+		_saldiri_hakki = false
+
+
+# --- Hazirlik durusu: vurus tipine gore kilici kaldir ---
+func _hazirlik_yonu() -> Vector2:
+	match _vurus_tipi:
+		"sol":
+			return Vector2(-0.72, 0.68)
+		"asagi":
+			return Vector2(-0.18, 0.95)
+		"duz":
+			return Vector2(0.12, 0.45)
+	return Vector2(0.68, 0.75)
+
+
+# --- Vurus: kilici hizla diger yone savur ---
+func _vurus_hedefi() -> Vector2:
+	var p := 1.0
+	if _durum_toplam > 0.001:
+		p = clampf(1.0 - _durum_sayac / _durum_toplam, 0.0, 1.0)
+	var yumusak := p * p
+	match _vurus_tipi:
+		"sol":
+			return Vector2(-0.70, 0.66).lerp(Vector2(0.82, -0.30), yumusak)
+		"asagi":
+			return Vector2(-0.18, 0.95).lerp(Vector2(0.22, -0.80), yumusak)
+		"duz":
+			return Vector2(0.12, 0.45).lerp(Vector2(-0.06, -0.18), yumusak)
+	return Vector2(0.66, 0.74).lerp(Vector2(-0.84, -0.32), yumusak)
+
+
+# --- Blok: oyuncunun kilic ucunun yolunu kes ---
+func _blok_hedefi() -> Vector2:
+	if hedef == null:
+		return Vector2.ZERO
+	var pk = hedef.get("kilic")
+	if pk == null or not pk.has_method("uc_konumu"):
+		return Vector2(0.0, 0.4)
+	var uc: Vector3 = pk.call("uc_konumu")
+	var yerel: Vector3 = _silahl.to_local(uc)
+	var temel: Vector3 = _silahl.get("uc_temel")
+	var yatay: float = _silahl.get("yatay")
+	var dusey: float = _silahl.get("dusey")
+	var x := clampf((yerel.x - temel.x) / maxf(yatay, 0.01), -1.0, 1.0)
+	var y := clampf((yerel.y - temel.y) / maxf(dusey, 0.01), -1.0, 1.0)
+	return Vector2(x, y) * 0.95
+
+
+# ============================================================
+# SAG KOL IK: el, kilicin kabzasini tutar
+# ============================================================
+func _sag_kol_ik() -> void:
+	if _silahl == null or _omuz_sag == null:
+		return
+	var el_ham: Vector3 = _silahl.el_konumu()
+	var el: Vector3 = _govde.to_local(el_ham)
+	var omuz: Vector3 = _omuz_sag.position
+	var fark := el - omuz
+	var d := fark.length()
+	if d < 0.05:
+		return
+	var dir := fark / d
+	var l1 := 0.32
+	var l2 := 0.30
+	var d2 := clampf(d, 0.18, l1 + l2 - 0.02)
+	var a := (l1 * l1 - l2 * l2 + d2 * d2) / (2.0 * d2)
+	var h := sqrt(maxf(l1 * l1 - a * a, 0.0))
+	var buk := Vector3.DOWN - dir * dir.dot(Vector3.DOWN)
+	if buk.length() < 0.01:
+		buk = dir.cross(Vector3.RIGHT)
+	buk = buk.normalized()
+	var dirsek := omuz + dir * a + buk * h
+
+	var o_global := _govde.to_global(omuz)
+	var d_global := _govde.to_global(dirsek)
+	var e_global := _govde.to_global(el)
+
+	# Omuz: -Y ekseni kolu gostersin.
+	var y_ust := (o_global - d_global).normalized()
+	var x := y_ust.cross(Vector3.FORWARD)
+	if x.length() < 0.01:
+		x = y_ust.cross(Vector3.RIGHT)
+	x = x.normalized()
+	var z := x.cross(y_ust).normalized()
+	_omuz_sag.global_transform.basis = Basis(x, y_ust, z)
+
+	# Dirsek: on kol hedefe baksin.
+	if _dirsek_sag != null:
+		var yon_on := (e_global - d_global).normalized()
+		var yerel_hedef := (
+			_omuz_sag.global_transform.basis.inverse() * yon_on).normalized()
+		if Vector3.DOWN.dot(yerel_hedef) > -0.995:
+			_dirsek_sag.quaternion = Quaternion(Vector3.DOWN, yerel_hedef)
 
 
 # --- Baş üstü can barı ---
@@ -419,6 +578,10 @@ func _physics_process(delta: float) -> void:
 
 	_zaman += delta
 	_parlama_guncelle(delta)
+	# FAZ 2: dayaniklilik dolar (savurmadikca).
+	if _durum != "hazirlik" and _durum != "vurus" and _durum != "blok":
+		dayaniklilik = minf(dayaniklilik + DAYANIKLILIK_DOLMA * delta,
+			MAKS_DAYANIKLILIK)
 	# Uyum yavaşça azalır: düşman sakinleşir.
 	_uyum = maxf(_uyum - UYUM_SONUM * delta, 0.0)
 	_blok_sayac = maxf(_blok_sayac - delta, 0.0)
@@ -439,6 +602,8 @@ func _physics_process(delta: float) -> void:
 		_koken.rotation_degrees.z = lerpf(_koken.rotation_degrees.z, 80.0,
 			minf(1.0, 7.0 * delta))
 		move_and_slide()
+		_silah_guncelle(delta)
+		_sag_kol_ik()
 		_bar_yonlendir()
 		if _dusmus <= 0.0:
 			_koken.rotation_degrees.z = 0.0
@@ -455,6 +620,9 @@ func _physics_process(delta: float) -> void:
 	# 5) Yön, animasyon, can barı
 	_donus(delta)
 	_animasyon_guncelle(delta)
+	# FAZ 1/2: kilici sanal joystick ile surukle, kolu IK ile bagla.
+	_silah_guncelle(delta)
+	_sag_kol_ik()
 	_bar_yonlendir()
 
 
@@ -493,10 +661,7 @@ func _durum_guncelle(delta: float) -> Vector3:
 
 		"vurus":
 			_yuzle(delta)
-			# Çarpma savurmanın ortasında olur (kılıç görünür şekilde iner).
-			if not _vuruldu and _durum_sayac <= float(_ayar["vurus"]) * 0.62:
-				_vuruldu = true
-				_oyuncuya_vur()
+			# Hasar artik kilicin gercek temasindan gelir (asagida).
 			if _durum_sayac <= 0.0:
 				_durum_baslat("toparlanma", float(_ayar["toparlanma"]))
 			return Vector3.ZERO
@@ -584,6 +749,18 @@ func _karar_ver(mesafe: float, yon: Vector3) -> void:
 	var menzil: float = float(_ayar["menzil"])
 	var ideal: float = float(_ayar["ideal"])
 
+	# FAZ 2: nefes nefese kaldiysa once geri cekilip toparlanir.
+	if dayaniklilik < 22.0:
+		_durum = "geri"
+		_saldiri_hakki = false
+		return
+
+	# Canı azalınca temkinli davranir, ara ara geri çekilir.
+	if can < float(_ayar["can"]) * 0.3 and randf() < 0.35:
+		_durum_baslat("geri", 0.8)
+		_saldiri_hakki = false
+		return
+
 	# Blok: uyum sağladıysa kalkanı kaldırır.
 	if mesafe < menzil + 0.9 and _blok_sayac <= 0.0 and randf() < _blok_sansi():
 		_durum_baslat("blok", BLOK_SURE)
@@ -623,6 +800,10 @@ func _saldiri_izni() -> bool:
 func _saldir_baslat() -> void:
 	_saldiri_hakki = true
 	_vuruldu = false
+	_blef_yapildi = false
+	# FAZ 2: her saldirida farkli bir yon sec (sag/sol/asagi/duz).
+	var tipler := ["sag", "sol", "asagi", "duz"]
+	_vurus_tipi = str(tipler[randi() % tipler.size()])
 	_durum_baslat("hazirlik", float(_ayar["hazirlik"]))
 
 
@@ -656,6 +837,7 @@ func _blok_bitti() -> void:
 func _durum_baslat(yeni: String, sure: float) -> void:
 	_durum = yeni
 	_durum_sayac = sure
+	_durum_toplam = maxf(sure, 0.001)
 	match yeni:
 		"hazirlik":
 			_saldiri_hakki = true
@@ -821,27 +1003,29 @@ func _animasyon_guncelle(delta: float) -> void:
 # ============================================================
 # SAVAŞ: hasar verme, hasar alma, blok
 # ============================================================
-# --- Kılıç indi: oyuncunun savunmasına sor ---
-func _oyuncuya_vur() -> void:
-	if hedef == null:
-		return
-	var fark := hedef.global_position - global_position
-	fark.y = 0.0
-	if fark.length() > float(_ayar["menzil"]) * 1.5:
-		return
-
-	var sonuc := "isabet"
-	if hedef.has_method("saldiri_geldi"):
-		sonuc = str(hedef.call("saldiri_geldi", float(_ayar["hasar"]),
-			global_position))
+# --- Kilic kontrolcusu oyuncuya vurdu: oyuncunun cevabini uygula ---
+# (Hasar, kilicin gercek temasinda olusur. Burada sadece tepki var.)
+func savunuldu(sonuc: String) -> void:
 	match sonuc:
 		"parry":
-			# Oyuncu tam zamanında blokladı: uzun süre açık kalır.
+			# Oyuncu tam zamanında karşıladı: uzun süre açık kalır.
 			_karsi_hazir = false
 			_sendele(SENDELE_SURE)
 		"blok":
 			_karsi_hazir = false
 			_sendele(GERI_TEPME_SURE)
+
+
+# --- Kilic kontrolcusu dayaniklilik ister ---
+func dayaniklilik_harca(miktar: float) -> bool:
+	if dayaniklilik < miktar:
+		return false
+	dayaniklilik = maxf(dayaniklilik - miktar, 0.0)
+	return true
+
+
+func dayaniklilik_orani() -> float:
+	return clampf(dayaniklilik / MAKS_DAYANIKLILIK, 0.0, 1.0)
 
 
 # --- Vuruş alınca çağrılır (oyuncunun kılıcı bu fonksiyonu bulur) ---
@@ -850,14 +1034,20 @@ func hasar_al(miktar: float, kaynak_konum: Vector3,
 	if _olu:
 		return
 
-	# 1) Hasar bölgesi çarpanı: kafa x1.5, gövde x1.0, bacak/kol x0.7
+	# FAZ 2: dayaniklilik de duser.
+	dayaniklilik = maxf(dayaniklilik - DAYANIKLILIK_DUSME, 0.0)
+
+	# 1) Hasar bölgesi çarpanı: kafa x1.5, gövde x1.0, kol/bacak x0.7
 	var carpan := 1.0
 	if vurus_noktasi != Vector3.ZERO:
 		var yukseklik := vurus_noktasi.y - global_position.y
+		var yan := absf(vurus_noktasi.x - global_position.x)
 		if yukseklik > 1.45:
 			carpan = KAFA_CARPAN
 		elif yukseklik < 0.75:
 			carpan = BACAK_CARPAN
+		elif yan > 0.32 and yukseklik > 0.85:
+			carpan = BACAK_CARPAN       # yanlardan gelen vurus kolu bulur
 	var gercek := miktar * carpan
 
 	# 2) Blok: silah kalkıksa hasarın çoğu engellenir.
@@ -1031,9 +1221,10 @@ func _ol() -> void:
 	velocity = Vector3.ZERO
 	if _bari != null:
 		_bari.visible = false
-	if _kilic_alani != null:
-		_kilic_alani.monitoring = false
-		_kilic_alani.set_deferred("monitorable", false)
+	# FAZ 1: kilic artik kullanilmasin (govdeden cikmasin).
+	if _silahl != null:
+		_silahl.visible = false
+		_silahl.set_physics_process(false)
 	_goz_rengi(Color(0.25, 0.25, 0.25))
 	# Artık çarpışmasın ve kılıç taramasına hedef olmasın.
 	set_collision_layer_value(1, false)

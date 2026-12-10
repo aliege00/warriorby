@@ -1,9 +1,11 @@
 extends CharacterBody3D
 # ============================================================
 # 4. ADIM: Oyuncu hareketi (yürüme, koşma, eğilme) + can.
+# FAZ 1 (yeni kontrol): Joystick SADECE yürüme hızı verir; tam itişte
+# bile koşmaz. Koşma yalnızca KOŞ düğmesiyle olur.
 # Bu script "Oyuncu" düğümüne main.gd içinde takılır.
 #   - Joystick yönüne göre yürür
-#   - Joystick'i sonuna kadar itersen koşar
+#   - KOŞ düğmesi açıksa koşar
 #   - Eğil düğmesi: yavaşlar, kapsül kısalır, kamera iner
 #   - Sadece GovdeMesh hareket yönüne döner; kamera dönmez
 #   - Vuruş alınca: can azalır, kısa süre beyaz parlar,
@@ -20,10 +22,9 @@ signal savunma(tur: String, konum: Vector3)   # "parry", "blok", "kirildi"
 const BIRINCI_SAHIS := true
 
 # --- Hızlar ---
-const YURUME_HIZI := 3.2           # metre / saniye
-const KOSMA_HIZI := 6.2            # joystick sona itilince
+const YURUME_HIZI := 3.2           # metre / saniye (joystick tam itiş dahil)
+const KOSMA_HIZI := 6.2            # yalnızca KOŞ düğmesiyle
 const EGIK_HIZ := 1.3              # eğikken
-const KOSMA_ESIGI := 0.75          # joystick bu değeri geçerse koşar
 
 # --- Diğer ayarlar ---
 const DONUS_HIZI := 12.0           # gövde görselinin dönme hızı
@@ -132,26 +133,22 @@ func _physics_process(delta: float) -> void:
 	else:
 		giris = giris.limit_length(1.0)
 
-	# 5) Blok (siper): düğme basılı ve dayanıklılık varsa açıktır.
+	# 5) Blok artık düğmeyle değil, serbest kılıç konumuyla yapılır.
+	#    (Kılıcı gelen vuruşun yoluna tutmak yeterli.)
 	var siperde := false
-	if siper_dugmesi != null:
-		siperde = siper_dugmesi.siper and dayaniklilik > 0.0
 
-	# 5b) Koşma: joystick sona itilince VEYA KOŞ düğmesi açıksa.
+	# 5b) Koşma YALNIZCA KOŞ düğmesiyle (joystick tam itiş koşmaz).
 	var kosma_acik := false
 	if kosma_dugmesi != null:
 		kosma_acik = kosma_dugmesi.acik
-	var kosuyor: bool = (kosma_acik or giris.length() >= KOSMA_ESIGI) \
-		and dayaniklilik > 0.0
+	var kosuyor: bool = kosma_acik and dayaniklilik > 0.0
 
-	# 5c) Hız seç: eğik > koşma > yürüme. Blokta hız düşer.
+	# 5c) Hız seç: eğik > koşma > yürüme.
 	var hiz := YURUME_HIZI
 	if egilmek:
 		hiz = EGIK_HIZ                   # eğikken koşma yok
 	elif kosuyor:
 		hiz = KOSMA_HIZI
-	if siperde:
-		hiz *= SIPER_HIZ_ORANI
 
 	# 5d) KOŞ düğmesi açıkken joystick'i az itsen de tam hızla koş.
 	var guc := giris.length()
@@ -166,7 +163,8 @@ func _physics_process(delta: float) -> void:
 	var sag := Vector3(cos(yaw), 0.0, -sin(yaw))      # kameranın sağı
 	var yon3 := (ileri * giris.y + sag * giris.x).normalized()
 
-	# 7) Hızı yaz ve hareket ettir (geri itme de eklenir)
+	# 7) Hızı yaz ve hareket ettir (geri itme de eklenir).
+	#    Yürürken hız SADECE YURUME_HIZI'dir; joystick itişi bunu artırmaz.
 	velocity.x = yon3.x * hiz * guc + _itme.x
 	velocity.z = yon3.z * hiz * guc + _itme.z
 	_itme = _itme.move_toward(Vector3.ZERO, ITME_SONUM * delta)
@@ -227,6 +225,11 @@ func egik_orani() -> float:
 	return _egik_oran
 
 
+# --- Serbest kılıç yorgunluğu okur (0 = bitti, 1 = dolu) ---
+func dayaniklilik_orani() -> float:
+	return clampf(dayaniklilik / MAKS_DAYANIKLILIK, 0.0, 1.0)
+
+
 # ============================================================
 # FAZ 2: Düşman kılıcı inerken çağrılır.
 # Dönen değer: "parry", "blok", "kirildi" veya "isabet".
@@ -237,7 +240,7 @@ func saldiri_geldi(hasar: float, kaynak_konum: Vector3) -> String:
 
 	var karar := "yok"
 	if kilic != null:
-		karar = str(kilic.call("savunma_karari"))
+		karar = str(kilic.call("savunma_karari", kaynak_konum))
 
 	# Parry: siper hemen önce basıldı, düşman sendeler.
 	if karar == "parry":
