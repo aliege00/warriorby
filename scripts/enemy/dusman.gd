@@ -395,6 +395,9 @@ func _silah_olustur() -> void:
 	_silahl.set("yatay", 0.60)
 	_silahl.set("dusey", 0.46)
 	_silahl.set("kilic_uzunluk", 0.95)
+	# Tip hasari: asker 12, agir 20, mizrakci 14.
+	# Kilic taban hasari 20 oldugu icin bu oranla olceklenir.
+	_silahl.set("hasar_carpani", float(_ayar["hasar"]) / 20.0)
 	_govde.add_child(_silahl)
 	_silahl.temas.connect(_kilic_temasi)
 
@@ -410,6 +413,10 @@ func _kilic_temasi(nokta: Vector3, _tur: String) -> void:
 func _silah_guncelle(delta: float) -> void:
 	if _silahl == null:
 		return
+
+	# Kilic kontrolcusu oyuncuyu hedef bilmeli (hasar icin).
+	if _silahl.get("rakip") == null and hedef != null:
+		_silahl.set("rakip", hedef)
 
 	var hedef := Vector2.ZERO
 	match _durum:

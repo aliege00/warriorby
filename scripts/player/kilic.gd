@@ -78,6 +78,7 @@ var yatay := 0.62                  # joystick'in yatay etkisi (metre)
 var dusey := 0.50                  # joystick'in dikey etkisi (metre)
 var kilic_uzunluk := 0.95          # kabzadan uca (metre)
 var agirlik := 0.0                 # 0 = hafif, 1 = cok agir (yorgun)
+var hasar_carpani := 1.0           # dusman tipine gore hasar olcegi
 
 # --- Ic durum ---
 var _bicak_govde: CharacterBody3D = null
@@ -131,8 +132,14 @@ func _ready() -> void:
 	# 3) Goz hizasindan baslayan hazir durus
 	_uc_yerel = uc_temel
 	_uc_onceki = uc_temel
-	_bicak_govde.global_position = to_global(_hilt_hesapla(_uc_yerel)["el"])
-	_bicak_govde.global_transform.basis = _yon_basis(_hilt_hesapla(_uc_yerel)["yon"])
+	var baslangic := _hilt_hesapla(_uc_yerel)
+	var bas_el: Vector3 = baslangic["el"]
+	var bas_yon: Vector3 = baslangic["yon"]
+	# Yerel yon, dunyaya cevrilmeli (kamera/dusman dondugunde dogru).
+	var dunya := (global_transform.basis * bas_yon).normalized()
+	_bicak_govde.global_position = to_global(bas_el)
+	_bicak_govde.global_transform = Transform3D(_yon_basis(dunya),
+		_bicak_govde.global_position)
 	_noktalari_al()
 
 	# 4) Oyuncu kollari (iki kemik IK)
@@ -388,9 +395,11 @@ func _bicak_tasi(_delta: float) -> void:
 		if sonuc != null:
 			_carpisma_isle(sonuc)
 
-	# Bicak her zaman hareket yonune bakar.
+	# Bicak her zaman hareket yonune bakar. Yerel yon once dunyaya
+	# cevrilir; yoksa kamera/dusman donunce bicak ters yone bakardi.
+	var dunya_yon := (global_transform.basis * yon_v).normalized()
 	_bicak_govde.global_transform = Transform3D(
-		_yon_basis(yon_v), _bicak_govde.global_position)
+		_yon_basis(dunya_yon), _bicak_govde.global_position)
 
 
 # --- Uc duvara/govdeye girmesin: isin ile kisalt ---
@@ -490,7 +499,7 @@ func _hasar_uygula(simdi: Array[Vector3]) -> void:
 		* HASAR_HIZ_CARPAN
 	if faktor <= 0.02:
 		return
-	var hasar := HASAR_TABAN * faktor
+	var hasar := HASAR_TABAN * faktor * hasar_carpani
 
 	for i in simdi.size():
 		var onceki: Vector3 = _noktalar[i] if i < _noktalar.size() else simdi[i]

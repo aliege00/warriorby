@@ -1019,6 +1019,10 @@ func _baglantilari_kur() -> void:
 		d.set("hedef", oyuncu)
 		d.set("kamera", kamera)
 		d.set("efektler", efektler)
+		# Dusman kilici da oyuncuyu hedef alir (hasar buradan gecer).
+		var s = d.get("_silahl")
+		if s != null:
+			s.set("rakip", oyuncu)
 
 	# FAZ 1: kılıç joystick'i ana döngüde kilice aktarılır.
 	# FAZ 2: kılıç teması, gövde vuruşu ve savunma efektleri.
