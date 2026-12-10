@@ -1,6 +1,10 @@
 extends Node3D
 # ============================================================
 # FAZ 1 + 9. ADIM: Birinci şahıs kılıç ve tek kule bölümü.
+#   - FAZ 3: insansı düşman modeli, prosedürel animasyon, durum makinesi
+#     (farketme, kovalama, yana dolanma, hazırlık, vuruş, kombo, blok,
+#     geri çekilme, sendeleme, ölme), aynı anda en fazla 2 saldıran,
+#     6 düşman ve üç tip: asker, ağır zırhlı, mızrakçı.
 #   - FAZ 2: bıçak boyunca tarama, kılıç-kılıç teması, parry/blok,
 #     kıvılcım, hit-stop, kamera sarsıntısı, metal sesi, hasar bölgeleri.
 #   - FAZ 1: kamera göz hizasında (ayakta 1.6 m, eğikken 0.9 m),
@@ -173,7 +177,7 @@ func _ready() -> void:
 	_baglantilari_kur()           # Parçaları birbirine bağla
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("9. Adım hazır")
+	print("FAZ 3 hazır")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -352,25 +356,29 @@ func _kilic_olustur(hedef: Node3D) -> Node3D:
 	return yeni_kilic
 
 
-# --- Bir mor düşman: scripti tak, yerleştir ---
-func _dusman_olustur(konum: Vector3) -> CharacterBody3D:
+# --- Bir düşman: scripti tak, tipini seç, yerleştir ---
+# tip: "asker", "agir" veya "mizrakci" (dusman.gd içinde ayarları var).
+func _dusman_olustur(konum: Vector3, tip: String = "asker") -> CharacterBody3D:
 	var yeni := CharacterBody3D.new()
-	yeni.name = "Dusman"
+	yeni.name = "Dusman_" + tip
 	yeni.set_script(DUSMAN_SCRIPT)
 	yeni.position = konum
+	yeni.set("tip", tip)          # _ready() tipi okur
 	_dunyaya_ekle(yeni)
 	dusmanlar.append(yeni)
 	return yeni
 
 
 # --- Bütün düşmanları yerleştir ---
-# Düşmanlar oyuncu yaklaşana kadar yerinde bekler (dusman.gd).
+# FAZ 3: 6 düşman, üç tip. Oyuncu yaklaşana kadar yerlerinde bekler.
 func _dusmanlari_olustur() -> void:
 	dusmanlar.clear()
-	_dusman_olustur(DUSMAN_KONUM)                    # eğitim alanı
-	_dusman_olustur(Vector3(3.5, 0.1, -14.0))        # kulenin eteği
-	_dusman_olustur(Vector3(-2.0, 0.1, -12.5))       # kulenin önü
-	_dusman_olustur(Vector3(2.5, 9.1, -22.0))        # zirve bekçisi
+	_dusman_olustur(DUSMAN_KONUM, "asker")                 # eğitim alanı
+	_dusman_olustur(Vector3(3.5, 0.1, -14.0), "asker")     # kulenin eteği
+	_dusman_olustur(Vector3(-2.0, 0.1, -12.5), "asker")    # kulenin önü
+	_dusman_olustur(Vector3(0.0, 0.1, -18.0), "mizrakci")  # rampa ağzı
+	_dusman_olustur(Vector3(-5.6, 2.4, -16.4), "mizrakci") # güneybatı sahanlığı
+	_dusman_olustur(Vector3(2.5, 9.1, -22.0), "agir")      # zirve bekçisi
 
 
 # --- Kamera: iki menteşe (sağ-sol + yukarı-aşağı) ---
@@ -974,12 +982,14 @@ func _baglantilari_kur() -> void:
 	oyuncu.set("govde_mesh", govde_mesh)
 	oyuncu.set("carpisma", carpisma)
 
-	# Düşmanlar oyuncuyu hedef alır ve can barı için kamerayı bilir.
+	# Düşmanlar oyuncuyu hedef alır, can barı için kamerayı
+	# ve blok kıvılcımı için efekt düğümünü bilir.
 	for d in dusmanlar:
 		if d == null:
 			continue
 		d.set("hedef", oyuncu)
 		d.set("kamera", kamera)
+		d.set("efektler", efektler)
 
 	# KILIÇ düğmesi: yön ve ağırlık bilgisiyle kılıcı savurur.
 	saldiri_dugmesi.vurus.connect(_vurus)
