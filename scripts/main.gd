@@ -97,6 +97,7 @@ const EFEKTLER_SCRIPT := preload("res://scripts/efekt/efektler.gd")
 const KILIC_ALANI_SCRIPT := preload("res://scripts/ui/kilic_alani.gd")
 const TOPLA_SCRIPT := preload("res://scripts/ekstra/topla.gd")
 const MESALE_SCRIPT := preload("res://scripts/ekstra/mesale.gd")
+const HARITA_SCRIPT := preload("res://scripts/ui/harita.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 120.0       # Zeminin bir kenarının uzunluğu (metre), FAZ 8: büyüdü
@@ -275,6 +276,11 @@ var kule_tamam: Array = []          # her kule için "zirveye ulaşıldı" bayra
 var kule_sayisi := 0                # tamamlanan kule sayısı
 var kule_bitti := false             # üç kule de bitti mi?
 var _sarsinti := 0.0               # kamera sarsıntısı gücü (FAZ 2)
+# --- FAZ 10: harita ---
+var harita_acik := false           # harita paneli açık mı?
+var harita_dugmesi: Control       # HARİTA düğmesi
+var harita_katmani: CanvasLayer   # harita katmanı
+var harita: Control              # harita paneli
 
 # --- FAZ 9: görev ve kız karakter ---
 var cinsiyet := 0                 # 0 erkek, 1 kız
@@ -329,7 +335,7 @@ func _ready() -> void:
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
 	_gorev_guncelle()
-	print("FAZ 9 hazır: kayıt, görev ve kız karakter")
+	print("FAZ 10 hazır: harita")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -1120,6 +1126,34 @@ func _arayuz_olustur() -> void:
 	kule_mesaji.offset_bottom = 80.0
 	katman.add_child(kule_mesaji)
 
+	# 9) FAZ 10: HARİTA düğmesi (duraklat düğmesinin solunda).
+	harita_dugmesi = Button.new()
+	harita_dugmesi.name = "HaritaDugmesi"
+	harita_dugmesi.text = "HARİTA"
+	harita_dugmesi.anchor_left = 1.0
+	harita_dugmesi.anchor_top = 0.0
+	harita_dugmesi.anchor_right = 1.0
+	harita_dugmesi.anchor_bottom = 0.0
+	harita_dugmesi.offset_left = -(DURAKLAT_BUTON_BOYU * 2.0 + 34.0)
+	harita_dugmesi.offset_top = 20.0
+	harita_dugmesi.offset_right = -(DURAKLAT_BUTON_BOYU + 34.0)
+	harita_dugmesi.offset_bottom = 20.0 + DURAKLAT_BUTON_BOYU
+	harita_dugmesi.pressed.connect(_haritayi_ac_kapat)
+	katman.add_child(harita_dugmesi)
+
+	# 10) FAZ 10: harita katmanı ve paneli (menünün altında kalır).
+	harita_katmani = CanvasLayer.new()
+	harita_katmani.name = "HaritaKatmani"
+	harita_katmani.layer = 2
+	harita_katmani.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(harita_katmani)
+
+	harita = HARITA_SCRIPT.new()
+	harita.name = "Harita"
+	harita.set("ana", self)
+	harita.set("dunya_boyu", ZEMIN_BOYU)
+	harita_katmani.add_child(harita)
+
 
 # --- Ana menü: en üst katman. Oyun durmuşken de çalışır. ---
 func _menu_olustur() -> void:
@@ -1166,6 +1200,9 @@ func _menu_olustur() -> void:
 func _oyun_istendi(mod: String, slot: int) -> void:
 	oyun_modu = mod
 	oyun_slot = slot
+	harita_acik = false
+	if harita != null:
+		harita.visible = false
 	var veri := _slot_oku(mod, slot)
 	if oyuncu == null:
 		return
@@ -1372,6 +1409,8 @@ func _egitim_gorevi_tamam() -> bool:
 
 # --- Duraklat düğmesi: oyunu durdur, menüyü aç ---
 func _oyunu_duraklat() -> void:
+	if harita_acik:
+		_haritayi_kapat()
 	if ana_menu == null:
 		return
 	if arayuz_katmani != null:
@@ -1916,3 +1955,37 @@ func _kamera_kaydir(fark: Vector2) -> void:
 	kamera_aci -= fark.y * kamera_hassasiyeti
 	kamera_aci = clampf(kamera_aci, KAMERA_MIN_ACI, KAMERA_MAX_ACI)
 	kamera_egik.rotation.x = deg_to_rad(kamera_aci)
+
+
+# ============================================================
+# FAZ 10: HARİTA
+# ============================================================
+# --- HARİTA düğmesi: aç / kapat ---
+func _haritayi_ac_kapat() -> void:
+	if harita_acik:
+		_haritayi_kapat()
+	else:
+		_haritayi_ac()
+
+
+# --- Haritayı aç: arayüzü gizle, oyunu durdur ---
+func _haritayi_ac() -> void:
+	harita_acik = true
+	if arayuz_katmani != null:
+		arayuz_katmani.visible = false
+	if harita != null:
+		harita.visible = true
+		harita.call("ac")
+	get_tree().paused = true
+
+
+# --- Haritayı kapat: arayüzü göster, oyunu devam ettir ---
+func _haritayi_kapat() -> void:
+	harita_acik = false
+	if harita != null:
+		harita.visible = false
+		harita.call("kapat")
+	if arayuz_katmani != null:
+		arayuz_katmani.visible = true
+	if ana_menu == null or not ana_menu.visible:
+		get_tree().paused = false
