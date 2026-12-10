@@ -1,7 +1,13 @@
 extends Node3D
 # ============================================================
-# FAZ 1-3: Birinci şahıs serbest kılıç, düşman yapay zekası,
-# gerçek insansı karakterler ve PBR dokular.
+# FAZ 1-4: Birinci şahıs serbest kılıç, düşman yapay zekası,
+# gerçek insansı karakterler, PBR dokular ve grafik ayarları.
+# FAZ 4:
+#   - Compatibility renderer kalır.
+#   - Düşük / Orta / Yüksek grafik ön ayarı.
+#   - Gölge kalitesi, MSAA ve çözünürlük ölçeği ayrı ayrı.
+#   - PS1 retro görünümü SEÇENEK; varsayılan kapalı.
+#   - Rüzgarda sallanan çim ve ağaçlar.
 # FAZ 1 (yeni):
 #   - İki joystick: solda yürüme, sağda SERBEST KILIÇ.
 #   - Kılıç joystick'i kılıcın ucunu kameranın önündeki düzlemde
@@ -105,12 +111,11 @@ const EGITIM_GOREVLERI := [
 const CAN_BARI_GENISLIK := 260.0
 const CAN_BARI_YUKSEKLIK := 44.0
 
-# --- PS1 görünüm ayarları ---
-# 3B dünya bu kadar piksel genişliğinde çizilir. Sonra ekranı kaplar.
-# Küçültmek daha kaba/pikselli görünüm verir, büyütmek daha net.
-# Bu iki sayı ayarlardan değiştirilebilir; başlangıç değerleridir.
-const EKRAN_GENISLIK := 320
-const EKRAN_YUKSEKLIK := 180
+# --- PS1 retro görünümü (varsayılan KAPALI) ---
+# Retro açıkken 3B dünya 320 x 180 pikselde çizilir, CRT shader büyütür.
+# Kapalıyken ekranın kendi çözünürlüğü (çözünürlük ölçeğiyle) kullanılır.
+const PS1_GENISLIK := 320
+const PS1_YUKSEKLIK := 180
 
 # --- Ayar ve kayıt dosyaları ---
 const AYAR_DOSYASI := "user://ayarlar.cfg"
@@ -142,11 +147,17 @@ var dunya: SubViewport            # 3B dünyanın çizildiği küçük ekran
 var goruntu_kaplama: TextureRect  # O küçük ekranı büyüterek gösteren katman
 var crt_malzeme: ShaderMaterial   # CRT shader'ın ayarları (gücü değişir)
 var ana_menu: Control             # Açılıştaki menü
+var ortam: Environment            # FAZ 4: gökyüzü, sis, tonemap
+var gunes: DirectionalLight3D     # FAZ 4: gölge ve ışık ayarları
 
 # --- Kullanıcının ayarları (menüden değişir, dosyaya yazılır) ---
-var kamera_hassasiyeti := KAMERA_HASSASIYET   # sağdan kaydırma hızı
+var kamera_hassasiyeti := KAMERA_HASSASIYET   # boş alandan kaydırma hızı
 var tarama_gucu := 0.22                       # CRT tarama çizgisi koyuluğu
-var ekran_genislik := EKRAN_GENISLIK          # 3B dünyanın piksel genişliği
+var grafik_onayar := 1                        # 0 düşük, 1 orta, 2 yüksek
+var golge_kalitesi := 2                       # 0 kapalı, 1 düşük, 2 orta, 3 yüksek
+var msaa := 1                                 # 0 kapalı, 1 = 2x, 2 = 4x
+var cozunurluk_olcegi := 0.8                  # 0.4 - 1.0
+var retro_acik := false                       # PS1 görünümü (varsayılan kapalı)
 var oyun_basladi := false                      # BAŞLA'ya basıldı mı?
 
 # --- Eğitim durumu ---
@@ -184,12 +195,17 @@ func _ready() -> void:
 	kilic = _kilic_olustur(kamera_egik)
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
 	_kule_olustur()               # 9. adım: 3 katlı kule + rampalar + hedef
+	# FAZ 4: rüzgarda sallanan çim ve ağaçlar.
+	Bitkiler.olustur(dunya)
 	_dusmanlari_olustur()         # Eğitim alanı + kule katlarındaki düşmanlar
 	_arayuz_olustur()             # Joystick + kamera alanı + düğmeler
 	_baglantilari_kur()           # Parçaları birbirine bağla
+	# FAZ 4: grafik ayarlarını uygula (menüden önce).
+	_grafik_uygula()
+	get_viewport().size_changed.connect(_gorunum_guncelle)
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("FAZ 1-3 hazır: serbest kılıç, düşman yapay zekası, dokular")
+	print("FAZ 4 hazır: grafik ön ayarları, gölge, MSAA, retro, rüzgar")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -198,9 +214,11 @@ func _ps1_gorunum_olustur() -> void:
 	#    Bütün 3B nesneler bu düğümün çocuğu olacak.
 	dunya = SubViewport.new()
 	dunya.name = "Dunya"
-	dunya.size = Vector2i(ekran_genislik, _ekran_yuksekligi(ekran_genislik))
+	# FAZ 4: retro kapalıyken ekranın kendi çözünürlüğü kullanılır.
+	dunya.size = GrafikAyarlari.boyut_hesapla(
+		get_viewport().get_visible_rect().size, retro_acik, cozunurluk_olcegi)
 	dunya.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # her kare yenile
-	dunya.msaa_3d = Viewport.MSAA_DISABLED                          # PS1 gibi keskin köşeler
+	dunya.msaa_3d = GrafikAyarlari.msaa_modu(msaa)
 	dunya.handle_input_locally = false                              # dokunmayı kendine almasın
 	add_child(dunya)
 
@@ -215,7 +233,9 @@ func _ps1_gorunum_olustur() -> void:
 	goruntu_kaplama = TextureRect.new()
 	goruntu_kaplama.name = "GoruntuKaplama"
 	goruntu_kaplama.texture = dunya.get_texture()
-	goruntu_kaplama.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # pikseller net kalsın
+	# Retro açıkken pikseller net (nearest), kapalıyken yumuşak (linear).
+	goruntu_kaplama.texture_filter = (CanvasItem.TEXTURE_FILTER_NEAREST
+		if retro_acik else CanvasItem.TEXTURE_FILTER_LINEAR)
 	goruntu_kaplama.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	goruntu_kaplama.stretch_mode = TextureRect.STRETCH_SCALE            # ekranı tamamen kapla
 	goruntu_kaplama.mouse_filter = Control.MOUSE_FILTER_IGNORE          # dokunmayı engelleme
@@ -224,12 +244,12 @@ func _ps1_gorunum_olustur() -> void:
 	goruntu_kaplama.anchor_right = 1.0
 	goruntu_kaplama.anchor_bottom = 1.0
 
-	# 4) CRT shader'ı bu resme uygula.
-	#    Malzemeyi saklıyoruz ki ayarlarda gücünü değiştirebilelim.
+	# 4) CRT malzemesi. Yalnızca retro açıkken uygulanır.
 	crt_malzeme = ShaderMaterial.new()
 	crt_malzeme.shader = CRT_SHADER
 	crt_malzeme.set_shader_parameter("tarama_gucu", tarama_gucu)
-	goruntu_kaplama.material = crt_malzeme
+	crt_malzeme.set_shader_parameter("satir_sayisi", float(PS1_YUKSEKLIK))
+	goruntu_kaplama.material = (crt_malzeme if retro_acik else null)
 
 	katman.add_child(goruntu_kaplama)
 
@@ -239,9 +259,30 @@ func _dunyaya_ekle(dugum: Node) -> void:
 	dunya.add_child(dugum)
 
 
-# --- Yardımcı: genişlikten 16:9 yükseklik hesaplar ---
-func _ekran_yuksekligi(genislik: int) -> int:
-	return int(round(float(genislik) * 9.0 / 16.0))
+# --- FAZ 4: grafik ayarlarını sahneye uygula ---
+func _grafik_uygula() -> void:
+	if ortam != null:
+		GrafikAyarlari.ortam_ayarla(ortam, grafik_onayar)
+	if gunes != null:
+		GrafikAyarlari.isik_ayarla(gunes, grafik_onayar, golge_kalitesi)
+	if dunya != null:
+		dunya.msaa_3d = GrafikAyarlari.msaa_modu(msaa)
+	_gorunum_guncelle()
+
+
+# --- FAZ 4: görüntü boyutu, filtre ve CRT ---
+func _gorunum_guncelle() -> void:
+	if dunya == null:
+		return
+	var ekran := get_viewport().get_visible_rect().size
+	dunya.size = GrafikAyarlari.boyut_hesapla(ekran, retro_acik, cozunurluk_olcegi)
+	if goruntu_kaplama != null:
+		goruntu_kaplama.texture_filter = (CanvasItem.TEXTURE_FILTER_NEAREST
+			if retro_acik else CanvasItem.TEXTURE_FILTER_LINEAR)
+		goruntu_kaplama.material = (crt_malzeme if retro_acik else null)
+	if crt_malzeme != null:
+		crt_malzeme.set_shader_parameter("tarama_gucu", tarama_gucu)
+		crt_malzeme.set_shader_parameter("satir_sayisi", float(PS1_YUKSEKLIK))
 
 
 # --- Yardımcı: tek renkli, basit bir malzeme üretir ---
@@ -253,7 +294,7 @@ func _renkli_malzeme(renk: Color) -> StandardMaterial3D:
 
 # --- Gökyüzü ve ortam ışığı (sahne siyah olmasın diye) ---
 func _ortam_olustur() -> void:
-	var ortam := Environment.new()
+	ortam = Environment.new()
 	ortam.background_mode = Environment.BG_SKY          # Arka plan = gökyüzü
 	var gokyuzu := Sky.new()
 	gokyuzu.sky_material = ProceduralSkyMaterial.new()   # Hazır gökyüzü malzemesi
@@ -296,7 +337,7 @@ func _zemin_olustur() -> void:
 
 # --- Güneş ışığı ---
 func _isik_olustur() -> void:
-	var gunes := DirectionalLight3D.new()
+	gunes = DirectionalLight3D.new()
 	gunes.name = "Gunes"
 	gunes.rotation_degrees = Vector3(-50.0, -35.0, 0.0)   # Eğik güneş açısı
 	gunes.light_energy = 1.2
@@ -738,7 +779,8 @@ func _menu_olustur() -> void:
 	ana_menu.yukle_istendi.connect(_oyunu_yukle)
 
 	# Kayıtlı ayarları menüye de yansıt.
-	ana_menu.ayarlari_yukle(kamera_hassasiyeti, tarama_gucu, ekran_genislik)
+	ana_menu.ayarlari_yukle(kamera_hassasiyeti, tarama_gucu, grafik_onayar,
+		golge_kalitesi, msaa, cozunurluk_olcegi, retro_acik)
 
 	# Slot yazılarını oku.
 	_kayitlari_yenile()
@@ -900,12 +942,18 @@ func _ayar_degisti(anahtar: String, deger: float) -> void:
 			kamera_hassasiyeti = deger
 		"tarama_gucu":
 			tarama_gucu = deger
-			if crt_malzeme != null:
-				crt_malzeme.set_shader_parameter("tarama_gucu", deger)
-		"ekran_genislik":
-			ekran_genislik = int(deger)
-			if dunya != null:
-				dunya.size = Vector2i(ekran_genislik, _ekran_yuksekligi(ekran_genislik))
+		"grafik_onayar":
+			grafik_onayar = clampi(int(deger), 0, 2)
+		"golge_kalitesi":
+			golge_kalitesi = clampi(int(deger), 0, 3)
+		"msaa":
+			msaa = clampi(int(deger), 0, 2)
+		"cozunurluk_olcegi":
+			cozunurluk_olcegi = clampf(deger, 0.4, 1.0)
+		"retro":
+			retro_acik = deger > 0.5
+	# FAZ 4: değişikliği hemen uygula.
+	_grafik_uygula()
 	# Değişikliği hemen dosyaya yaz.
 	_ayarlari_kaydet()
 
@@ -986,7 +1034,11 @@ func _ayarlari_kaydet() -> void:
 	var dosya := ConfigFile.new()
 	dosya.set_value("oyun", "kamera_hassasiyeti", kamera_hassasiyeti)
 	dosya.set_value("oyun", "tarama_gucu", tarama_gucu)
-	dosya.set_value("oyun", "ekran_genislik", ekran_genislik)
+	dosya.set_value("oyun", "grafik_onayar", grafik_onayar)
+	dosya.set_value("oyun", "golge_kalitesi", golge_kalitesi)
+	dosya.set_value("oyun", "msaa", msaa)
+	dosya.set_value("oyun", "cozunurluk_olcegi", cozunurluk_olcegi)
+	dosya.set_value("oyun", "retro", retro_acik)
 	dosya.save(AYAR_DOSYASI)
 
 
@@ -997,7 +1049,11 @@ func _ayarlari_yukle() -> void:
 		return
 	kamera_hassasiyeti = float(dosya.get_value("oyun", "kamera_hassasiyeti", KAMERA_HASSASIYET))
 	tarama_gucu = float(dosya.get_value("oyun", "tarama_gucu", 0.22))
-	ekran_genislik = int(dosya.get_value("oyun", "ekran_genislik", EKRAN_GENISLIK))
+	grafik_onayar = clampi(int(dosya.get_value("oyun", "grafik_onayar", 1)), 0, 2)
+	golge_kalitesi = clampi(int(dosya.get_value("oyun", "golge_kalitesi", 2)), 0, 3)
+	msaa = clampi(int(dosya.get_value("oyun", "msaa", 1)), 0, 2)
+	cozunurluk_olcegi = clampf(float(dosya.get_value("oyun", "cozunurluk_olcegi", 0.8)), 0.4, 1.0)
+	retro_acik = bool(dosya.get_value("oyun", "retro", false))
 
 
 # --- Parçaları birbirine bağla ---

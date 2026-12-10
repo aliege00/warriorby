@@ -6,10 +6,11 @@ extends Control
 #   - KAYITLAR: 3 kayıt slotu; KAYDET ve YÜKLE düğmeleri
 #   - AYARLAR: ayar panelini açar
 #   - GERİ   : açık paneli kapatır
-# Ayarlar:
-#   - Kamera hassasiyeti (sağdan kaydırma hızı)
-#   - CRT gücü (tarama çizgilerinin koyuluğu)
-#   - Çözünürlük (3B dünyanın kaç pikselde çizileceği)
+# Ayarlar (FAZ 4):
+#   - Grafik ön ayarı: Düşük / Orta / Yüksek
+#   - Gölge kalitesi, MSAA, çözünürlük ölçeği (ayrı ayrı)
+#   - PS1 retro görünümü (varsayılan kapalı)
+#   - Kamera hassasiyeti, CRT gücü
 # Menü tamamen kodla kurulur. Resim dosyası gerekmez.
 # ============================================================
 
@@ -33,16 +34,26 @@ const DUGME_BOYUT := Vector2(440.0, 92.0)
 const BASLIK_BOYUT := 72
 const YAZI_BOYUT := 26
 
-# Çözünürlük seçenekleri: 3B dünyanın genişliği (piksel).
-# Yükseklik her zaman 16:9 olarak hesaplanır.
-const COZUNURLUKLER := [320, 480, 640]
+# --- FAZ 4: grafik seçenekleri ---
+# Ön ayar seçilince gölge, MSAA ve ölçek de bu değerlere çekilir.
+const ON_AYAR_ADLARI := ["Düşük", "Orta", "Yüksek"]
+# [gölge kalitesi, msaa, çözünürlük ölçeği]
+const ON_AYAR_DEGERLERI := [[1, 0, 0.6], [2, 1, 0.8], [3, 2, 1.0]]
+const GOLGE_ADLARI := ["Kapalı", "Düşük", "Orta", "Yüksek"]
+const MSAA_ADLARI := ["Kapalı", "2×", "4×"]
+const OLCEK_DEGERLERI := [0.5, 0.6, 0.75, 1.0]
+const OLCEK_ADLARI := ["%50", "%60", "%75", "%100"]
 
 # --- Düğüm referansları ---
 var _ana_kutu: VBoxContainer     # BAŞLA / AYARLAR düğmeleri
 var _ayar_kutusu: VBoxContainer  # ayar kaydırıcıları
 var _kamera_kaydirici: HSlider
 var _crt_kaydirici: HSlider
-var _cozunurluk_secim: OptionButton
+var _onayar_secim: OptionButton
+var _golge_secim: OptionButton
+var _msaa_secim: OptionButton
+var _olcek_secim: OptionButton
+var _retro_dugmesi: CheckButton
 var _basla_dugmesi: Button
 var _kayit_kutusu: VBoxContainer
 var _slot_yazilari: Array[Label] = []              # Her slotun durum yazısı
@@ -84,7 +95,7 @@ func _ready() -> void:
 	baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ana_kutu.add_child(baslik)
 
-	var altyazi := _yazi("PS1 tarzı macera", YAZI_BOYUT, RENK_SOLUK)
+	var altyazi := _yazi("Kılıç ve kule macerası", YAZI_BOYUT, RENK_SOLUK)
 	altyazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ana_kutu.add_child(altyazi)
 
@@ -112,7 +123,41 @@ func _ready() -> void:
 	ayar_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ayar_kutusu.add_child(ayar_baslik)
 
-	# 4a) Kamera hassasiyeti
+	# 4a) FAZ 4: grafik ön ayarı
+	_ayar_kutusu.add_child(_yazi("Grafik ön ayarı", YAZI_BOYUT, RENK_YAZI))
+	_onayar_secim = _secim(ON_AYAR_ADLARI, 1)
+	_onayar_secim.item_selected.connect(_onayar_degisti)
+	_ayar_kutusu.add_child(_onayar_secim)
+
+	# 4b) Gölge kalitesi
+	_ayar_kutusu.add_child(_yazi("Gölge kalitesi", YAZI_BOYUT, RENK_YAZI))
+	_golge_secim = _secim(GOLGE_ADLARI, 2)
+	_golge_secim.item_selected.connect(_golge_degisti)
+	_ayar_kutusu.add_child(_golge_secim)
+
+	# 4c) MSAA
+	_ayar_kutusu.add_child(_yazi("Kenar yumuşatma (MSAA)", YAZI_BOYUT, RENK_YAZI))
+	_msaa_secim = _secim(MSAA_ADLARI, 1)
+	_msaa_secim.item_selected.connect(_msaa_degisti)
+	_ayar_kutusu.add_child(_msaa_secim)
+
+	# 4d) Çözünürlük ölçeği
+	_ayar_kutusu.add_child(_yazi("Çözünürlük ölçeği", YAZI_BOYUT, RENK_YAZI))
+	_olcek_secim = _secim(OLCEK_ADLARI, 2)
+	_olcek_secim.item_selected.connect(_olcek_degisti)
+	_ayar_kutusu.add_child(_olcek_secim)
+
+	# 4e) PS1 retro görünümü (varsayılan kapalı)
+	_retro_dugmesi = CheckButton.new()
+	_retro_dugmesi.text = "PS1 retro görünümü"
+	_retro_dugmesi.add_theme_font_size_override("font_size", YAZI_BOYUT)
+	_retro_dugmesi.add_theme_color_override("font_color", RENK_YAZI)
+	_retro_dugmesi.custom_minimum_size = Vector2(440.0, 56.0)
+	_retro_dugmesi.button_pressed = false
+	_retro_dugmesi.toggled.connect(_retro_degisti)
+	_ayar_kutusu.add_child(_retro_dugmesi)
+
+	# 4f) Kamera hassasiyeti
 	_kamera_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
 	_ayar_kutusu.add_child(_kamera_deger)
 	_kamera_kaydirici = HSlider.new()
@@ -124,7 +169,7 @@ func _ready() -> void:
 	_kamera_kaydirici.value_changed.connect(_kamera_degisti)
 	_ayar_kutusu.add_child(_kamera_kaydirici)
 
-	# 4b) CRT gücü
+	# 4g) CRT gücü (yalnızca retro açıkken görünür etkisi var)
 	_crt_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
 	_ayar_kutusu.add_child(_crt_deger)
 	_crt_kaydirici = HSlider.new()
@@ -135,18 +180,6 @@ func _ready() -> void:
 	_crt_kaydirici.custom_minimum_size = Vector2(440.0, 40.0)
 	_crt_kaydirici.value_changed.connect(_crt_degisti)
 	_ayar_kutusu.add_child(_crt_kaydirici)
-
-	# 4c) Çözünürlük
-	_ayar_kutusu.add_child(_yazi("Görüntü çözünürlüğü", YAZI_BOYUT, RENK_YAZI))
-	_cozunurluk_secim = OptionButton.new()
-	_cozunurluk_secim.custom_minimum_size = Vector2(440.0, 72.0)
-	_cozunurluk_secim.add_theme_font_size_override("font_size", 26)
-	for genislik in COZUNURLUKLER:
-		var yukseklik := int(round(float(genislik) * 9.0 / 16.0))
-		_cozunurluk_secim.add_item("%d × %d" % [genislik, yukseklik])
-	_cozunurluk_secim.selected = 0
-	_cozunurluk_secim.item_selected.connect(_cozunurluk_degisti)
-	_ayar_kutusu.add_child(_cozunurluk_secim)
 
 	_ayar_kutusu.add_child(_bosluk(12.0))
 
@@ -223,6 +256,17 @@ func _dugme(metin: String) -> Button:
 	return dugme
 
 
+# --- FAZ 4: seçenek listesi (OptionButton) ---
+func _secim(adlar: Array, secili: int) -> OptionButton:
+	var secim := OptionButton.new()
+	secim.custom_minimum_size = Vector2(440.0, 58.0)
+	secim.add_theme_font_size_override("font_size", 24)
+	for ad in adlar:
+		secim.add_item(str(ad))
+	secim.selected = clampi(secili, 0, adlar.size() - 1)
+	return secim
+
+
 func _kucuk_dugme(metin: String) -> Button:
 	var dugme := _dugme(metin)
 	dugme.custom_minimum_size = Vector2(210.0, 66.0)
@@ -243,13 +287,20 @@ func _deger_yazilari() -> void:
 
 
 # --- Dışarıdan ayar yükleme (kayıtlı değerler) ---
-func ayarlari_yukle(kamera: float, crt: float, genislik: int) -> void:
+func ayarlari_yukle(kamera: float, crt: float, onayar: int, golge: int,
+		msaa: int, olcek: float, retro: bool) -> void:
 	_sessiz = true   # yükleme sırasında sinyal yollama
 	_kamera_kaydirici.value = kamera
 	_crt_kaydirici.value = crt
-	var sira := COZUNURLUKLER.find(genislik)
-	if sira >= 0:
-		_cozunurluk_secim.selected = sira
+	_onayar_secim.selected = clampi(onayar, 0, 2)
+	_golge_secim.selected = clampi(golge, 0, 3)
+	_msaa_secim.selected = clampi(msaa, 0, 2)
+	var sira := 0
+	for i in OLCEK_DEGERLERI.size():
+		if is_equal_approx(OLCEK_DEGERLERI[i], olcek):
+			sira = i
+	_olcek_secim.selected = sira
+	_retro_dugmesi.button_pressed = retro
 	_sessiz = false
 	_deger_yazilari()
 
@@ -267,9 +318,40 @@ func _crt_degisti(yeni_deger: float) -> void:
 		ayar_degisti.emit("tarama_gucu", yeni_deger)
 
 
-func _cozunurluk_degisti(sira: int) -> void:
+# --- FAZ 4: ön ayar değişti. Gölge, MSAA ve ölçeği de ayarla. ---
+func _onayar_degisti(sira: int) -> void:
+	if _sessiz:
+		return
+	ayar_degisti.emit("grafik_onayar", float(sira))
+	var degerler: Array = ON_AYAR_DEGERLERI[sira]
+	# Menüdeki diğer seçimleri de güncelle.
+	_golge_secim.selected = int(degerler[0])
+	_msaa_secim.selected = int(degerler[1])
+	var sira_olcek := OLCEK_DEGERLERI.find(degerler[2])
+	_olcek_secim.selected = sira_olcek if sira_olcek >= 0 else 0
+	ayar_degisti.emit("golge_kalitesi", float(degerler[0]))
+	ayar_degisti.emit("msaa", float(degerler[1]))
+	ayar_degisti.emit("cozunurluk_olcegi", float(degerler[2]))
+
+
+func _golge_degisti(sira: int) -> void:
 	if not _sessiz:
-		ayar_degisti.emit("ekran_genislik", float(COZUNURLUKLER[sira]))
+		ayar_degisti.emit("golge_kalitesi", float(sira))
+
+
+func _msaa_degisti(sira: int) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("msaa", float(sira))
+
+
+func _olcek_degisti(sira: int) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("cozunurluk_olcegi", float(OLCEK_DEGERLERI[sira]))
+
+
+func _retro_degisti(acik: bool) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("retro", 1.0 if acik else 0.0)
 
 
 # --- Menüyü tekrar aç (duraklat düğmesinden) ---
