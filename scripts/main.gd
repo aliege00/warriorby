@@ -244,7 +244,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_gorunum_guncelle)
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("FAZ 5 hazır: 3D kale menüsü, Cinzel, hikaye/sandbox slotları")
+	print("FAZ 6 hazır: ayarlar, üç kılıç kontrolü, kılıç ağırlığı")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -1366,25 +1366,27 @@ func _arayuz_saydamligi_uygula() -> void:
 func _vurus_istendi(yon_adi: String, agir: bool) -> void:
 	if kilic_kontrol != 2:
 		return
-	var bas := Vector2(-0.95, 0.25)
-	var son := Vector2(0.95, -0.25)
+	# FAZ 6: geniş yay. Kılıç gövdenin bir yanından diğerine geçer;
+	# yoksa yay çok kısa kalır ve kılıç düşmana ulaşmaz.
+	var bas := Vector2(-1.35, 0.35)
+	var son := Vector2(1.35, -0.30)
 	match yon_adi:
 		"sol":
-			bas = Vector2(0.95, 0.25)
-			son = Vector2(-0.95, -0.25)
+			bas = Vector2(1.35, 0.35)
+			son = Vector2(-1.35, -0.30)
 		"asagi":
-			bas = Vector2(0.25, 0.85)
-			son = Vector2(-0.2, -0.75)
+			bas = Vector2(1.0, 1.0)
+			son = Vector2(-0.9, -0.9)
 		"saplama":   # yukarı kaydırma: yukarıdan aşağı kesik
-			bas = Vector2(0.0, 1.0)
-			son = Vector2(0.0, -0.9)
-	# Ağır vuruş: uzun, yukarıdan aşağı savurma.
+			bas = Vector2(0.0, 1.35)
+			son = Vector2(0.0, -1.0)
+	# Ağır vuruş: uzun, çapraz, yukarıdan aşağı savurma.
 	if agir:
-		bas = Vector2(0.1, 1.0)
-		son = Vector2(-0.1, -0.9)
+		bas = Vector2(1.2, 1.3)
+		son = Vector2(-1.2, -0.9)
 	_vurus_bas = bas
 	_vurus_son = son
-	_vurus_sure = 0.26 if agir else 0.14
+	_vurus_sure = 0.3 if agir else 0.16
 	_vurus_zaman = 0.0
 	_vurus_asama = 1
 
