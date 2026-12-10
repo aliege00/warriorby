@@ -50,6 +50,14 @@ const MSAA_ADLARI := ["Kapalı", "2×", "4×"]
 const OLCEK_DEGERLERI := [0.5, 0.6, 0.75, 1.0]
 const OLCEK_ADLARI := ["%50", "%60", "%75", "%100"]
 
+# --- FAZ 6: kılıç kontrolü ve arayüz seçenekleri ---
+const KILIC_KONTROL_ADLARI := ["Joystick", "Kaydırma", "Düğme"]
+const KILIC_KONTROL_ACIKLAMA := [
+	"Sağ joystick kılıcı serbestçe gezdirir.",
+	"Sağ yarıyı sürükle: kılıç parmağını izler.",
+	"KILIÇ düğmesi savurur, SİPER düğmesi blok yapar.",
+]
+
 # --- Düğüm referansları ---
 var _menu_gorunumu: SubViewport        # Arkadaki 3D kale sahnesi
 var _paneller := {}                    # "ana", "hikaye", "sandbox", "ayarlar"
@@ -73,6 +81,17 @@ var _olcek_secim: OptionButton
 var _retro_dugmesi: CheckButton
 var _kamera_deger: Label
 var _crt_deger: Label
+# FAZ 6: kılıç kontrolü ve arayüz ayarları
+var _kilic_secim: OptionButton
+var _kilic_aciklama: Label
+var _menzil_kaydirici: HSlider
+var _agirlik_kaydirici: HSlider
+var _saydamlik_kaydirici: HSlider
+var _sarsinti_kaydirici: HSlider
+var _menzil_deger: Label
+var _agirlik_deger: Label
+var _saydamlik_deger: Label
+var _sarsinti_deger: Label
 var _sessiz := false                   # true iken kaydırıcı sinyal yollamaz
 
 
@@ -299,6 +318,47 @@ func _ayarlar_panel_olustur(ebeveyn: VBoxContainer) -> void:
 	_retro_dugmesi.toggled.connect(_retro_degisti)
 	_ayar_kutusu.add_child(_retro_dugmesi)
 
+	# --- FAZ 6: KILIÇ KONTROLÜ ---
+	_ayar_kutusu.add_child(_cizgi())
+	_ayar_kutusu.add_child(_yazi("Kılıç kontrolü", YAZI_BOYUT, RENK_YAZI))
+	_kilic_secim = _secim(KILIC_KONTROL_ADLARI, 0)
+	_kilic_secim.item_selected.connect(_kilic_kontrol_degisti)
+	_ayar_kutusu.add_child(_kilic_secim)
+
+	_kilic_aciklama = _yazi(str(KILIC_KONTROL_ACIKLAMA[0]), 18, RENK_SOLUK)
+	_ayar_kutusu.add_child(_kilic_aciklama)
+
+	_menzil_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_menzil_deger)
+	_menzil_kaydirici = _kaydirici(0.6, 1.4, 0.05, 1.0)
+	_menzil_kaydirici.value_changed.connect(_menzil_degisti)
+	_ayar_kutusu.add_child(_menzil_kaydirici)
+
+	_agirlik_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_agirlik_deger)
+	_agirlik_kaydirici = _kaydirici(0.0, 0.8, 0.05, 0.0)
+	_agirlik_kaydirici.value_changed.connect(_agirlik_degisti)
+	_ayar_kutusu.add_child(_agirlik_kaydirici)
+
+	# --- FAZ 6: ARAYÜZ ---
+	_ayar_kutusu.add_child(_cizgi())
+	_ayar_kutusu.add_child(_yazi("Arayüz", PANEL_BASLIK_BOYUT, RENK_ALTIN))
+
+	_saydamlik_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_saydamlik_deger)
+	_saydamlik_kaydirici = _kaydirici(0.35, 1.0, 0.05, 1.0)
+	_saydamlik_kaydirici.value_changed.connect(_saydamlik_degisti)
+	_ayar_kutusu.add_child(_saydamlik_kaydirici)
+
+	_sarsinti_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_sarsinti_deger)
+	_sarsinti_kaydirici = _kaydirici(0.0, 1.5, 0.1, 1.0)
+	_sarsinti_kaydirici.value_changed.connect(_sarsinti_degisti)
+	_ayar_kutusu.add_child(_sarsinti_kaydirici)
+
+	_ayar_kutusu.add_child(_cizgi())
+	_ayar_kutusu.add_child(_yazi("Kamera", PANEL_BASLIK_BOYUT, RENK_ALTIN))
+
 	_kamera_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
 	_ayar_kutusu.add_child(_kamera_deger)
 	_kamera_kaydirici = HSlider.new()
@@ -322,6 +382,11 @@ func _ayarlar_panel_olustur(ebeveyn: VBoxContainer) -> void:
 	_ayar_kutusu.add_child(_crt_kaydirici)
 
 	_ayar_kutusu.add_child(_bosluk(10.0))
+
+	# FAZ 6: bütün ayarları başlangıç değerine döndür.
+	var sifirla := _dugme("AYARLARI SIFIRLA", false)
+	sifirla.pressed.connect(_sifirla_bas)
+	_ayar_kutusu.add_child(sifirla)
 
 	var geri := _dugme("GERİ", false)
 	geri.pressed.connect(_panel_goster.bind("ana"))
@@ -401,6 +466,26 @@ func _bosluk(yukseklik: float) -> Control:
 	return bos
 
 
+# --- FAZ 6: ince ayırıcı çizgi ---
+func _cizgi() -> Control:
+	var cizgi := ColorRect.new()
+	cizgi.color = Color(0.62, 0.5, 0.25, 0.45)
+	cizgi.custom_minimum_size = Vector2(DUGME_GENISLIK, 2.0)
+	cizgi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return cizgi
+
+
+# --- FAZ 6: hazır ayarlı kaydırıcı (slider) ---
+func _kaydirici(en_az: float, en_cok: float, adim: float, deger: float) -> HSlider:
+	var kaydirici := HSlider.new()
+	kaydirici.min_value = en_az
+	kaydirici.max_value = en_cok
+	kaydirici.step = adim
+	kaydirici.value = deger
+	kaydirici.custom_minimum_size = Vector2(DUGME_GENISLIK, 40.0)
+	return kaydirici
+
+
 # ============================================================
 # PANEL / DURUM
 # ============================================================
@@ -437,23 +522,34 @@ func kayitlari_goster(mod: String, metinler: Array, dolu: Array,
 func _deger_yazilari() -> void:
 	_kamera_deger.text = "Kamera hassasiyeti: %.2f" % _kamera_kaydirici.value
 	_crt_deger.text = "CRT gücü: %.2f" % _crt_kaydirici.value
+	_menzil_deger.text = "Kılıç hareket alanı: %.2f" % _menzil_kaydirici.value
+	_agirlik_deger.text = "Kılıç ağırlığı: %.2f" % _agirlik_kaydirici.value
+	_saydamlik_deger.text = "Arayüz saydamlığı: %.2f" % _saydamlik_kaydirici.value
+	_sarsinti_deger.text = "Ekran sarsıntısı: %.2f" % _sarsinti_kaydirici.value
 
 
 # --- Dışarıdan ayar yükleme (kayıtlı değerler) ---
-func ayarlari_yukle(kamera: float, crt: float, onayar: int, golge: int,
-		msaa: int, olcek: float, retro: bool) -> void:
+# FAZ 6: tek bir sözlük ile yüklenir; yeni ayar eklemek kolay.
+func ayarlari_yukle(ayarlar: Dictionary) -> void:
 	_sessiz = true
-	_kamera_kaydirici.value = kamera
-	_crt_kaydirici.value = crt
-	_onayar_secim.selected = clampi(onayar, 0, 2)
-	_golge_secim.selected = clampi(golge, 0, 3)
-	_msaa_secim.selected = clampi(msaa, 0, 2)
+	_kamera_kaydirici.value = float(ayarlar.get("kamera_hassasiyeti", 0.22))
+	_crt_kaydirici.value = float(ayarlar.get("tarama_gucu", 0.22))
+	_onayar_secim.selected = clampi(int(ayarlar.get("grafik_onayar", 1)), 0, 2)
+	_golge_secim.selected = clampi(int(ayarlar.get("golge_kalitesi", 2)), 0, 3)
+	_msaa_secim.selected = clampi(int(ayarlar.get("msaa", 1)), 0, 2)
+	var olcek := float(ayarlar.get("cozunurluk_olcegi", 0.8))
 	var sira := 0
 	for i in OLCEK_DEGERLERI.size():
 		if is_equal_approx(OLCEK_DEGERLERI[i], olcek):
 			sira = i
 	_olcek_secim.selected = sira
-	_retro_dugmesi.button_pressed = retro
+	_retro_dugmesi.button_pressed = bool(ayarlar.get("retro", false))
+	_kilic_secim.selected = clampi(int(ayarlar.get("kilic_kontrol", 0)), 0, 2)
+	_kilic_aciklama.text = str(KILIC_KONTROL_ACIKLAMA[_kilic_secim.selected])
+	_menzil_kaydirici.value = float(ayarlar.get("kilic_menzil", 1.0))
+	_agirlik_kaydirici.value = float(ayarlar.get("kilic_agirlik", 0.0))
+	_saydamlik_kaydirici.value = float(ayarlar.get("arayuz_saydamligi", 1.0))
+	_sarsinti_kaydirici.value = float(ayarlar.get("sarsinti", 1.0))
 	_sessiz = false
 	_deger_yazilari()
 
@@ -505,6 +601,53 @@ func _olcek_degisti(sira: int) -> void:
 func _retro_degisti(acik: bool) -> void:
 	if not _sessiz:
 		ayar_degisti.emit("retro", 1.0 if acik else 0.0)
+
+
+# --- FAZ 6: kılıç kontrolü ---
+func _kilic_kontrol_degisti(sira: int) -> void:
+	_kilic_aciklama.text = str(KILIC_KONTROL_ACIKLAMA[sira])
+	if not _sessiz:
+		ayar_degisti.emit("kilic_kontrol", float(sira))
+
+
+func _menzil_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("kilic_menzil", yeni_deger)
+
+
+func _agirlik_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("kilic_agirlik", yeni_deger)
+
+
+func _saydamlik_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("arayuz_saydamligi", yeni_deger)
+
+
+func _sarsinti_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("sarsinti", yeni_deger)
+
+
+# --- FAZ 6: bütün ayarları varsayılana döndür ---
+func _sifirla_bas() -> void:
+	var varsayilan := {
+		"kamera_hassasiyeti": 0.22, "tarama_gucu": 0.22,
+		"grafik_onayar": 1.0, "golge_kalitesi": 2.0, "msaa": 1.0,
+		"cozunurluk_olcegi": 0.8, "retro": 0.0, "kilic_kontrol": 0.0,
+		"kilic_menzil": 1.0, "kilic_agirlik": 0.0,
+		"arayuz_saydamligi": 1.0, "sarsinti": 1.0,
+	}
+	ayarlari_yukle(varsayilan)
+	_sessiz = true
+	for anahtar in varsayilan:
+		ayar_degisti.emit(str(anahtar), float(varsayilan[anahtar]))
+	_sessiz = false
 
 
 func _slot_bas(mod: String, slot: int) -> void:

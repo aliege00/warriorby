@@ -1,8 +1,17 @@
 extends Node3D
 # ============================================================
-# FAZ 1-5: Birinci şahıs serbest kılıç, düşman yapay zekası,
+# FAZ 1-6: Birinci şahıs serbest kılıç, düşman yapay zekası,
 # gerçek insansı karakterler, PBR dokular, grafik ayarları ve
 # yeni ana menü.
+# FAZ 6:
+#   - Ayarlar paneli genişletildi: kılıç kontrolü, kılıç hareket
+#     alanı, kılıç ağırlığı, arayüz saydamlığı, ekran sarsıntısı
+#     ve AYARLARI SIFIRLA düğmesi.
+#   - ÜÇ kılıç kontrolü:
+#       0 = Joystick (eski serbest kılıç)
+#       1 = Kaydırma (sağ yarıyı sürükle, kılıç parmağı izler)
+#       2 = Düğme (KILIÇ savurur, SİPER blok yapar)
+#   - Joystick ve kamera dosyaları DEĞİŞMEDİ.
 # FAZ 5:
 #   - Ana menü baştan yazıldı: arkada canlı 3D kale (taş duvar,
 #     kuleler, meşaleler, sis, çok yavaş dönen kamera).
@@ -70,6 +79,7 @@ const SIPER_DUGMESI_SCRIPT := preload("res://scripts/ui/siper_dugmesi.gd")
 const KOSMA_DUGMESI_SCRIPT := preload("res://scripts/ui/kosma_dugmesi.gd")
 const EKRAN_FLASI_SCRIPT := preload("res://scripts/ui/ekran_flasi.gd")
 const EFEKTLER_SCRIPT := preload("res://scripts/efekt/efektler.gd")
+const KILIC_ALANI_SCRIPT := preload("res://scripts/ui/kilic_alani.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
@@ -103,6 +113,7 @@ const EGIL_BUTON_BOYU := 110.0  # Eğil düğmesinin kenarı (piksel)
 const SALDIRI_BUTON_BOYU := 150.0   # KILIÇ düğmesinin kenarı (piksel)
 const SIPER_BUTON_BOYU := 122.0     # SİPER düğmesinin kenarı (piksel)
 const KOSMA_BUTON_BOYU := 110.0     # KOŞ düğmesinin kenarı (piksel)
+const SIPER_KUCUK_BOYU := 122.0     # FAZ 6: SİPER düğmesi (düğmeli kontrol)
 const DURAKLAT_BUTON_BOYU := 96.0   # Duraklat düğmesinin kenarı (piksel)
 const EGITIM_GENISLIK := 600.0      # Eğitim kutusunun genişliği (piksel)
 const EGITIM_YUKSEKLIK := 160.0     # Eğitim kutusunun yüksekliği (piksel)
@@ -113,7 +124,7 @@ const EGITIM_GOREVLERI := [
 	"Ekranın boş alanını sürükleyerek kamerayı çevir.",
 	"KOŞ düğmesine bas ve koş.",
 	"EĞİL düğmesine bas ve çömel.",
-	"Sağdaki KILIÇ joystick'ini hızla savur.",
+	"Sağdaki kılıç kontrolüyle kılıcı hızla savur.",
 	"Koş ya da savur; dayanıklılık barı azalsın.",
 ]
 const CAN_BARI_GENISLIK := 260.0
@@ -143,6 +154,9 @@ var kamera: Camera3D
 var joystick: Control
 var egil_dugmesi: Control
 var kilic_joystick: Control      # FAZ 1: sağdaki serbest kılıç joystick'i
+var kilic_alani: Control          # FAZ 6: kaydırmalı kılıç alanı
+var saldiri_dugmesi: Control      # FAZ 6: KILIÇ düğmesi
+var siper_dugmesi: Control        # FAZ 6: SİPER düğmesi
 var kosma_dugmesi: Control
 var dayaniklilik_bari: Control
 var ekran_flasi: Control          # kısa beyaz parlama (FAZ 2)
@@ -167,6 +181,12 @@ var golge_kalitesi := 2                       # 0 kapalı, 1 düşük, 2 orta, 3
 var msaa := 1                                 # 0 kapalı, 1 = 2x, 2 = 4x
 var cozunurluk_olcegi := 0.8                  # 0.4 - 1.0
 var retro_acik := false                       # PS1 görünümü (varsayılan kapalı)
+# --- FAZ 6: kılıç kontrolü ve arayüz ayarları ---
+var kilic_kontrol := 0                        # 0 joystick, 1 kaydırma, 2 düğme
+var kilic_menzil := 1.0                       # kılıcın hareket alanı çarpanı
+var kilic_agirlik := 0.0                      # ek ağırlık (0 hafif, 0.8 çok ağır)
+var arayuz_saydamligi := 1.0                  # arayüz düğmelerinin saydamlığı
+var sarsinti_gucu := 1.0                      # ekran sarsıntısı çarpanı
 var oyun_basladi := false                      # Bir slottan oyun açıldı mı?
 var oyun_modu := "hikaye"                       # FAZ 5: "hikaye" veya "sandbox"
 var oyun_slot := 0                              # FAZ 5: açık kayıt slotu (0..2)
@@ -190,6 +210,14 @@ var kule_mesaji: Control           # Ekranın ortasındaki kısa haber kutusu
 var kule_hedef_alani: Area3D       # Zirvedeki hedef alanı
 var kule_bitti := false            # Zirveye ulaşıldı mı?
 var _sarsinti := 0.0               # kamera sarsıntısı gücü (FAZ 2)
+
+# --- FAZ 6: düğmeli kontrolün savurma animasyonu ---
+var _vurus_asama := 0             # 0 yok, 1 savurma, 2 geri dönüş
+var _vurus_zaman := 0.0
+var _vurus_sure := 0.14
+var _vurus_bas := Vector2.ZERO
+var _vurus_son := Vector2.ZERO
+var _siper_acik := false          # SİPER düğmesi basılı mı?
 
 
 func _ready() -> void:
@@ -690,6 +718,45 @@ func _arayuz_olustur() -> void:
 		-(KILIC_JOYSTICK_BOYU + 20.0), -(KILIC_JOYSTICK_BOYU + 44.0),
 		KILIC_JOYSTICK_BOYU)
 
+	# 4b) FAZ 6: KAYDIRMALI kılıç alanı. Ekranın sağ yarısı.
+	#     Yalnızca "Kaydırma" kontrolü seçilince görünür.
+	kilic_alani = KILIC_ALANI_SCRIPT.new()
+	kilic_alani.name = "KilicAlani"
+	kilic_alani.anchor_left = 0.45
+	kilic_alani.anchor_top = 0.0
+	kilic_alani.anchor_right = 1.0
+	kilic_alani.anchor_bottom = 1.0
+	kilic_alani.visible = false
+	katman.add_child(kilic_alani)
+
+	# 4c) FAZ 6: DÜĞMELİ kontrol. Kılıç joystick'inin yerinde
+	#     büyük KILIÇ düğmesi, sol üstünde SİPER düğmesi.
+	saldiri_dugmesi = SALDIRI_DUGMESI_SCRIPT.new()
+	saldiri_dugmesi.name = "SaldiriDugmesi"
+	saldiri_dugmesi.anchor_left = 1.0
+	saldiri_dugmesi.anchor_top = 1.0
+	saldiri_dugmesi.anchor_right = 1.0
+	saldiri_dugmesi.anchor_bottom = 1.0
+	saldiri_dugmesi.offset_left = -(SALDIRI_BUTON_BOYU + 20.0)
+	saldiri_dugmesi.offset_top = -(SALDIRI_BUTON_BOYU + 20.0)
+	saldiri_dugmesi.offset_right = -20.0
+	saldiri_dugmesi.offset_bottom = -20.0
+	saldiri_dugmesi.visible = false
+	katman.add_child(saldiri_dugmesi)
+
+	siper_dugmesi = SIPER_DUGMESI_SCRIPT.new()
+	siper_dugmesi.name = "SiperDugmesi"
+	siper_dugmesi.anchor_left = 1.0
+	siper_dugmesi.anchor_top = 1.0
+	siper_dugmesi.anchor_right = 1.0
+	siper_dugmesi.anchor_bottom = 1.0
+	siper_dugmesi.offset_left = -(SALDIRI_BUTON_BOYU + SIPER_KUCUK_BOYU + 34.0)
+	siper_dugmesi.offset_top = -(SIPER_KUCUK_BOYU + 20.0)
+	siper_dugmesi.offset_right = -(SALDIRI_BUTON_BOYU + 34.0)
+	siper_dugmesi.offset_bottom = -20.0
+	siper_dugmesi.visible = false
+	katman.add_child(siper_dugmesi)
+
 	# 5) Sol üst: oyuncunun can barı.
 	can_bari = CAN_BARI_SCRIPT.new()
 	can_bari.name = "CanBari"
@@ -791,8 +858,20 @@ func _menu_olustur() -> void:
 	ana_menu.ayar_degisti.connect(_ayar_degisti)
 
 	# Kayıtlı ayarları menüye de yansıt.
-	ana_menu.ayarlari_yukle(kamera_hassasiyeti, tarama_gucu, grafik_onayar,
-		golge_kalitesi, msaa, cozunurluk_olcegi, retro_acik)
+	ana_menu.ayarlari_yukle({
+		"kamera_hassasiyeti": kamera_hassasiyeti,
+		"tarama_gucu": tarama_gucu,
+		"grafik_onayar": grafik_onayar,
+		"golge_kalitesi": golge_kalitesi,
+		"msaa": msaa,
+		"cozunurluk_olcegi": cozunurluk_olcegi,
+		"retro": retro_acik,
+		"kilic_kontrol": kilic_kontrol,
+		"kilic_menzil": kilic_menzil,
+		"kilic_agirlik": kilic_agirlik,
+		"arayuz_saydamligi": arayuz_saydamligi,
+		"sarsinti": sarsinti_gucu,
+	})
 
 	# Slot yazılarını oku.
 	_kayitlari_yenile()
@@ -818,6 +897,8 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 		joystick._sifirla()
 	if kilic_joystick != null:
 		kilic_joystick._sifirla()
+	if kilic_alani != null:
+		kilic_alani.call("_sifirla")
 	_menuyu_kapat()
 	_oyunu_baslat()
 
@@ -903,9 +984,17 @@ func _etiket_ekle(katman: CanvasLayer, metin: String, ax: float, ay: float,
 
 # --- Her karede: görev tamamlandı mı? ---
 func _process(delta: float) -> void:
-	# FAZ 1: sağ joystick kılıcı sürükler.
-	if kilic != null and kilic_joystick != null:
-		kilic.set("yon", kilic_joystick.yon)
+	# FAZ 6: seçili kılıç kontrolüne göre kilici sür.
+	if kilic != null:
+		match kilic_kontrol:
+			1:  # Kaydırma: sağ yarıyı sürükle
+				if kilic_alani != null:
+					kilic.set("yon", kilic_alani.yon)
+			2:  # Düğme: KILIÇ ve SİPER düğmeleri
+				kilic.set("yon", _dugme_yonu(delta))
+			_:  # Joystick (varsayılan)
+				if kilic_joystick != null:
+					kilic.set("yon", kilic_joystick.yon)
 
 	# FAZ 2: kamera sarsıntısı. Kamera pozisyonu değişmez, sadece
 	# görüntü hafifçe kayar (h_offset / v_offset).
@@ -977,6 +1066,8 @@ func _oyunu_duraklat() -> void:
 		joystick._sifirla()
 	if kilic_joystick != null:
 		kilic_joystick._sifirla()
+	if kilic_alani != null:
+		kilic_alani.call("_sifirla")
 	if kamera_alani != null:
 		kamera_alani.call("sifirla")
 	# Duraklatınca kayıt slotlarının son hâlini göster.
@@ -1002,8 +1093,22 @@ func _ayar_degisti(anahtar: String, deger: float) -> void:
 			cozunurluk_olcegi = clampf(deger, 0.4, 1.0)
 		"retro":
 			retro_acik = deger > 0.5
+		# FAZ 6: kılıç ve arayüz ayarları
+		"kilic_kontrol":
+			kilic_kontrol = clampi(int(deger), 0, 2)
+			_kilic_kontrol_uygula()
+		"kilic_menzil":
+			kilic_menzil = clampf(deger, 0.6, 1.4)
+		"kilic_agirlik":
+			kilic_agirlik = clampf(deger, 0.0, 0.8)
+		"arayuz_saydamligi":
+			arayuz_saydamligi = clampf(deger, 0.35, 1.0)
+			_arayuz_saydamligi_uygula()
+		"sarsinti":
+			sarsinti_gucu = clampf(deger, 0.0, 1.5)
 	# FAZ 4: değişikliği hemen uygula.
 	_grafik_uygula()
+	_kilic_ayarlari_uygula()
 	# Değişikliği hemen dosyaya yaz.
 	_ayarlari_kaydet()
 
@@ -1081,6 +1186,12 @@ func _ayarlari_kaydet() -> void:
 	dosya.set_value("oyun", "msaa", msaa)
 	dosya.set_value("oyun", "cozunurluk_olcegi", cozunurluk_olcegi)
 	dosya.set_value("oyun", "retro", retro_acik)
+	# FAZ 6
+	dosya.set_value("oyun", "kilic_kontrol", kilic_kontrol)
+	dosya.set_value("oyun", "kilic_menzil", kilic_menzil)
+	dosya.set_value("oyun", "kilic_agirlik", kilic_agirlik)
+	dosya.set_value("oyun", "arayuz_saydamligi", arayuz_saydamligi)
+	dosya.set_value("oyun", "sarsinti", sarsinti_gucu)
 	dosya.save(AYAR_DOSYASI)
 
 
@@ -1096,6 +1207,12 @@ func _ayarlari_yukle() -> void:
 	msaa = clampi(int(dosya.get_value("oyun", "msaa", 1)), 0, 2)
 	cozunurluk_olcegi = clampf(float(dosya.get_value("oyun", "cozunurluk_olcegi", 0.8)), 0.4, 1.0)
 	retro_acik = bool(dosya.get_value("oyun", "retro", false))
+	# FAZ 6
+	kilic_kontrol = clampi(int(dosya.get_value("oyun", "kilic_kontrol", 0)), 0, 2)
+	kilic_menzil = clampf(float(dosya.get_value("oyun", "kilic_menzil", 1.0)), 0.6, 1.4)
+	kilic_agirlik = clampf(float(dosya.get_value("oyun", "kilic_agirlik", 0.0)), 0.0, 0.8)
+	arayuz_saydamligi = clampf(float(dosya.get_value("oyun", "arayuz_saydamligi", 1.0)), 0.35, 1.0)
+	sarsinti_gucu = clampf(float(dosya.get_value("oyun", "sarsinti", 1.0)), 0.0, 1.5)
 
 
 # --- Parçaları birbirine bağla ---
@@ -1130,6 +1247,16 @@ func _baglantilari_kur() -> void:
 
 	# Duraklat düğmesi oyunu durdurup menüyü açar.
 	duraklat_dugmesi.duraklatildi.connect(_oyunu_duraklat)
+
+	# FAZ 6: düğmeli kılıç kontrolünün sinyalleri.
+	saldiri_dugmesi.vurus.connect(_vurus_istendi)
+	saldiri_dugmesi.saldirildi.connect(_saldiri_say)
+	siper_dugmesi.degisti.connect(_siper_degisti)
+
+	# FAZ 6: seçili kontrolü ve kılıç ayarlarını uygula.
+	_kilic_kontrol_uygula()
+	_kilic_ayarlari_uygula()
+	_arayuz_saydamligi_uygula()
 
 	# Eğitimde "GEÇ" düğmesi eğitimi bitirir.
 	egitim.gecildi.connect(_egitim_bitir)
@@ -1195,9 +1322,112 @@ func _savunma_efekti(tur: String, konum: Vector3) -> void:
 			_kamera_sarsintisi(0.6)
 
 
+# ============================================================
+# FAZ 6: ALTERNATİF KILIÇ KONTROLLERİ
+# ============================================================
+# --- Seçili kontrolü göster / gizle ---
+func _kilic_kontrol_uygula() -> void:
+	if kilic_joystick != null:
+		kilic_joystick.visible = (kilic_kontrol == 0)
+		if kilic_kontrol != 0:
+			kilic_joystick._sifirla()
+	if kilic_alani != null:
+		kilic_alani.visible = (kilic_kontrol == 1)
+		if kilic_kontrol != 1:
+			kilic_alani.call("_sifirla")
+	if saldiri_dugmesi != null:
+		saldiri_dugmesi.visible = (kilic_kontrol == 2)
+	if siper_dugmesi != null:
+		siper_dugmesi.visible = (kilic_kontrol == 2)
+	_vurus_asama = 0
+	_siper_acik = false
+
+
+# --- Kılıç hareket alanı ve ağırlığını uygula ---
+func _kilic_ayarlari_uygula() -> void:
+	if kilic == null:
+		return
+	kilic.set("yatay", 0.62 * kilic_menzil)
+	kilic.set("dusey", 0.50 * kilic_menzil)
+	kilic.set("ek_agirlik", kilic_agirlik)
+
+
+# --- Arayüz düğmelerinin saydamlığı ---
+func _arayuz_saydamligi_uygula() -> void:
+	if arayuz_katmani == null:
+		return
+	for cocuk in arayuz_katmani.get_children():
+		var oge := cocuk as CanvasItem
+		if oge != null:
+			oge.modulate.a = arayuz_saydamligi
+
+
+# --- KILIÇ düğmesi: savurma yönünü başlat ---
+func _vurus_istendi(yon_adi: String, agir: bool) -> void:
+	if kilic_kontrol != 2:
+		return
+	var bas := Vector2(-0.95, 0.25)
+	var son := Vector2(0.95, -0.25)
+	match yon_adi:
+		"sol":
+			bas = Vector2(0.95, 0.25)
+			son = Vector2(-0.95, -0.25)
+		"asagi":
+			bas = Vector2(0.25, 0.85)
+			son = Vector2(-0.2, -0.75)
+		"saplama":   # yukarı kaydırma: yukarıdan aşağı kesik
+			bas = Vector2(0.0, 1.0)
+			son = Vector2(0.0, -0.9)
+	# Ağır vuruş: uzun, yukarıdan aşağı savurma.
+	if agir:
+		bas = Vector2(0.1, 1.0)
+		son = Vector2(-0.1, -0.9)
+	_vurus_bas = bas
+	_vurus_son = son
+	_vurus_sure = 0.26 if agir else 0.14
+	_vurus_zaman = 0.0
+	_vurus_asama = 1
+
+
+# --- Her karede düğmeli kontrolün kılıç yönü ---
+func _dugme_yonu(delta: float) -> Vector2:
+	# SİPER basılıysa kılıç göğsün önünde durur (blok).
+	if _siper_acik:
+		_vurus_asama = 0
+		return Vector2(-0.85, 0.95).limit_length(1.0)
+	if _vurus_asama == 0:
+		return Vector2.ZERO
+
+	_vurus_zaman += delta
+	if _vurus_asama == 1:
+		var oran := clampf(_vurus_zaman / _vurus_sure, 0.0, 1.0)
+		if oran >= 1.0:
+			_vurus_asama = 2
+			_vurus_zaman = 0.0
+			return _vurus_son
+		return _vurus_bas.lerp(_vurus_son, oran)
+
+	# 2: kılıç yavaşça hazır duruşa döner (hasar vermez).
+	var geri := clampf(_vurus_zaman / 0.24, 0.0, 1.0)
+	if geri >= 1.0:
+		_vurus_asama = 0
+		return Vector2.ZERO
+	return _vurus_son.lerp(Vector2.ZERO, geri)
+
+
+# --- SİPER düğmesi ---
+func _siper_degisti(aktif: bool) -> void:
+	_siper_acik = aktif
+
+
+# --- Eğitim sayacı: kaç kez vuruldu ---
+func _saldiri_say() -> void:
+	saldiri_sayisi += 1
+
+
 # --- Kamera sarsıntısını başlat ---
 func _kamera_sarsintisi(guc: float) -> void:
-	_sarsinti = maxf(_sarsinti, guc)
+	_sarsinti = maxf(_sarsinti, guc * sarsinti_gucu)
 
 
 # --- Dayanıklılık barını güncelle ---

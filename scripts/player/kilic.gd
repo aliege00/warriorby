@@ -78,6 +78,7 @@ var yatay := 0.62                  # joystick'in yatay etkisi (metre)
 var dusey := 0.50                  # joystick'in dikey etkisi (metre)
 var kilic_uzunluk := 0.95          # kabzadan uca (metre)
 var agirlik := 0.0                 # 0 = hafif, 1 = cok agir (yorgun)
+var ek_agirlik := 0.0              # FAZ 6: oyuncunun ayarladigi ek agirlik
 var hasar_carpani := 1.0           # dusman tipine gore hasar olcegi
 
 # --- Ic durum ---
@@ -550,7 +551,7 @@ func _dayaniklilik_harca_hiz(hiz: float, delta: float) -> void:
 	# Yorgunsa kilic agirlasir.
 	if sahip.has_method("dayaniklilik_orani"):
 		var kalan := float(sahip.call("dayaniklilik_orani"))
-		agirlik = clampf(1.0 - kalan * 1.6, 0.0, 1.0)
+		agirlik = clampf(1.0 - kalan * 1.6 + ek_agirlik, 0.0, 1.0)
 
 
 # ============================================================
