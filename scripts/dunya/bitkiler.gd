@@ -19,6 +19,13 @@ static func olustur(ebeveyn: Node) -> void:
 	_agaclari_olustur(ebeveyn)
 
 
+# --- FAZ 8: genis dunyaya tek bir agac koymak icin disariya acik ---
+static func agac_ekle(ebeveyn: Node, konum: Vector3) -> void:
+	var rastgele := RandomNumberGenerator.new()
+	rastgele.seed = int(absf(konum.x) * 31.0 + absf(konum.z) * 17.0) + 1
+	_agac_ekle(ebeveyn, konum, rastgele)
+
+
 # ============================================================
 # CIM: her tutam uc capraz duzlemden olusur.
 # ============================================================
@@ -97,6 +104,7 @@ static func _agac_ekle(ebeveyn: Node, konum: Vector3,
 		rastgele: RandomNumberGenerator) -> void:
 	var agac := Node3D.new()
 	agac.name = "Agac"
+	agac.add_to_group("agaclar")
 	agac.position = konum
 	agac.add_to_group("agaclar")
 	ebeveyn.add_child(agac)
