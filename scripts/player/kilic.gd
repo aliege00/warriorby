@@ -1,32 +1,39 @@
 extends Node3D
 # ============================================================
-# FAZ 1: Birinci şahıs kılıç ve eller.
+# FAZ 1 + FAZ 2: Birinci şahıs kılıç, eller ve kılıç savaşı.
 #
 # Bu düğüm KAMERANIN çocuğudur (KameraEgik). Böylece kılıç hep
 # ekranın sağ altında durur ve kamerayla birlikte döner.
 #
-# - Kılıç ve iki el tamamen kodla üretilir:
-#   topuz, deri kabza, altın çapraz siper, kan oluğu olan bıçak,
-#   sivri uç, eldivenli eller ve kollar.
-# - Duruşlar: bekleme (nefes alma), yürüme salınımı (yürürken
-#   sallanma), koşarken öne eğilme, eğilirken alçalma.
-# - Vuruşlar: sağa, sola, yukarıdan aşağı, saplama ve ağır vuruş.
-#   Her vuruşta kurulma (hazırlık), vuruş ve toparlanma evresi var.
-# - Siper: kılıç yukarı kalkar ve göğsü kapatır.
+# FAZ 1:
+#   - Kılıç ve iki el kodla üretilir: topuz, deri kabza, altın
+#     çapraz siper, kan oluğu olan bıçak, sivri uç, eldivenli eller.
+#   - Duruşlar: nefes, yürüme salınımı, koşma eğimi, eğilme.
+#   - Vuruşlar: sağa, sola, yukarıdan aşağı, saplama, ağır.
+#   - Siper (blok).
 #
-# Bütün sayılar const. İstediğin zaman değiştirebilirsin.
+# FAZ 2:
+#   - Vuruş üç evreli: kurulma, vuruş, toparlanma.
+#   - Bıçak boyunca üç nokta (dip, orta, uç) her fizik karesinde
+#     taranır. Önceki konumdan yeni konuma örnek alınır, böylece
+#     hızlı savurmada vuruş kaçmaz. Aynı savurmada hedefe bir kez
+#     hasar verilir.
+#   - Kılıç-kılıç teması: iki kılıç da savruluyorsa ikisi de geri
+#     teper. Blok tutarken gelen kılıç seker.
+#   - Parry: siper son 0.2 saniye içinde basıldıysa düşman sendeler.
 # ============================================================
 
 # --- Hasar ve menzil ---
 const HASAR_HAFIF := 22.0        # hafif vuruşun hasarı
 const HASAR_AGIR := 42.0         # ağır vuruşun hasarı
-const MENZIL_YAKIN := 1.25       # hasar taramasının ilk noktası (metre)
-const MENZIL_UZAK := 1.95        # hasar taramasının ikinci noktası (metre)
-const VURUS_YARICAP := 0.8       # hasar küresinin yarıçapı (metre)
+const MENZIL_YAKIN := 1.25       # taramanın ilk noktası (metre)
+const MENZIL_UZAK := 1.95        # taramanın ikinci noktası (metre)
+const VURUS_YARICAP := 0.62      # hasar küresinin yarıçapı (metre)
+const TARAMA_ADIMI := 0.20       # iki örnek arası en fazla mesafe (metre)
 
-# --- Dayanıklılık maliyetleri ---
-const MALIYET_HAFIF := 10.0
-const MALIYET_AGIR := 26.0
+# --- Dayanıklılık maliyetleri (FAZ 2: biraz daha yavaş bitsin) ---
+const MALIYET_HAFIF := 6.0
+const MALIYET_AGIR := 16.0
 
 # --- Duruşlar: açı (derece) ve konum (metre, kamera uzayı) ---
 const TEMEL_ACI := Vector3(-28.0, -12.0, -22.0)
@@ -41,6 +48,11 @@ const YURUME_SALINIM := 2.4      # yürürken sallanma (derece)
 const YURUME_HIZI_SALINIM := 9.0 # sallanma hızı
 const KOSMA_EGIM := 7.0          # koşarken kılıcın öne eğilmesi (derece)
 const EGIK_ALCALMA := 0.13       # eğilirken kılıcın alçalması (metre)
+
+# --- Kılıç-kılıç teması ---
+const PARRY_PENCERESI := 0.2     # siper bu kadar önce basıldıysa parry (saniye)
+const TEMAS_BEKLEME := 0.25      # iki temas efekti arası en az süre (saniye)
+const GERI_TEPME_SURESI := 0.22  # kılıç geri teperken geçen süre (saniye)
 
 # --- Vuruş verileri ---
 # "hazirlik": kurulma açısı, "vurus": çarpma açısı
@@ -98,6 +110,10 @@ const VURUSLAR := {
 	},
 }
 
+# --- Sinyaller (main.gd efektleri bunlara bağlar) ---
+signal temas(konum: Vector3, tur: String)     # "carpisma" veya "blok"
+signal isabet(konum: Vector3, agir: bool)     # gövdeye vuruş
+
 # --- main.gd bu referansları doldurur ---
 var oyuncu: CharacterBody3D = null     # hasar ve dayanıklılık için
 var kamera: Node3D = null              # baktığımız yön (KameraEgik)
@@ -110,6 +126,16 @@ var _mevcut_konum := TEMEL_KONUM
 var _zaman := 0.0
 var _vurulanlar: Array = []   # bu savurmada hasar alan gövdeler
 
+# --- FAZ 2: tarama ve temas ---
+var _bicak_noktalari: Array[Node3D] = []     # bıçak üzerindeki 3 nokta
+var _onceki_noktalar: Array[Vector3] = []    # geçen fizik karesindeki yerleri
+var _hasar_acik := false                     # sadece vuruş evresinde hasar
+var _bu_vurus_hasari := HASAR_HAFIF
+var _bicak_alani: Area3D
+var _siper_zaman := -999.0                   # blok basıldığı an (saniye)
+var _temas_bekleme := 0.0
+var _tween: Tween = null
+
 
 func _ready() -> void:
 	_taban = Node3D.new()
@@ -120,6 +146,10 @@ func _ready() -> void:
 
 	_kilic_modeli()
 	_elleri_olustur()
+
+	# Bıçak noktalarının ilk yerlerini kaydet (ilk karede sıçrama olmasın).
+	_noktalari_guncelle()
+	_onceki_noktalar = _nokta_kopyasi()
 
 
 # ============================================================
@@ -180,6 +210,31 @@ func _kilic_modeli() -> void:
 	uc_mesh.rotation_degrees.y = 45.0
 	uc_mesh.material_override = metal
 	govde.add_child(uc_mesh)
+
+	# 7) FAZ 2: bıçak boyunca üç tarama noktası (dip, orta, uç)
+	for y: float in [0.22, 0.55, 0.95]:
+		var nokta := Marker3D.new()
+		nokta.position = Vector3(0.0, y, 0.0)
+		govde.add_child(nokta)
+		_bicak_noktalari.append(nokta)
+
+	# 8) FAZ 2: kılıç-kılıç teması için alan (Area3D).
+	#    Katman 3 (değer 4) = oyuncu kılıcı, maskesi 4 (değer 8) = düşman kılıcı.
+	#    Böylece sadece düşman kılıçlarını algılar, gövdelere takılmaz.
+	_bicak_alani = Area3D.new()
+	_bicak_alani.name = "BicakAlani"
+	_bicak_alani.collision_layer = 4
+	_bicak_alani.collision_mask = 8
+	_bicak_alani.monitoring = true
+	var sekil := CapsuleShape3D.new()
+	sekil.radius = 0.09
+	sekil.height = 0.80
+	var alan_sekli := CollisionShape3D.new()
+	alan_sekli.shape = sekil
+	alan_sekli.position = Vector3(0.0, 0.52, 0.0)
+	_bicak_alani.add_child(alan_sekli)
+	_bicak_alani.area_entered.connect(_kilic_temasi)
+	govde.add_child(_bicak_alani)
 
 
 # ============================================================
@@ -287,7 +342,7 @@ func _kure(ebeveyn: Node3D, yaricap: float, konum: Vector3,
 
 
 # ============================================================
-# VURUŞ
+# VURUŞ: kurulma -> vuruş -> toparlanma
 # yon: "sag", "sol", "asagi", "saplama" veya "agir"
 # ============================================================
 func saldir(yon: String = "sag", agir: bool = false) -> void:
@@ -307,33 +362,43 @@ func saldir(yon: String = "sag", agir: bool = false) -> void:
 
 	_vurus_suruyor = true
 	_vurulanlar.clear()
+	_bu_vurus_hasari = float(veri["hasar"])
 
 	var hazirlik: Vector3 = veri["hazirlik"]
 	var vurus: Vector3 = veri["vurus"]
 	var hazirlik_suresi: float = float(veri["hazirlik_suresi"])
 	var vurus_suresi: float = float(veri["vurus_suresi"])
 	var toparlanma: float = float(veri["toparlanma_suresi"])
-	var hasar: float = float(veri["hasar"])
-	var yandan: float = float(veri["yandan"])
 
-	var tween := create_tween()
+	_tween = create_tween()
 	# 1) Kurulma: kılıç geriye/yanına çekilir (oyuncu vuruşu görsün)
-	tween.tween_property(_taban, "rotation_degrees", hazirlik, hazirlik_suresi) \
+	_tween.tween_property(_taban, "rotation_degrees", hazirlik, hazirlik_suresi) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	# 2) Vuruş: hızlı savurma
-	tween.tween_property(_taban, "rotation_degrees", vurus, vurus_suresi) \
+	# 2) Vuruş evresi açılır: bıçak taraması burada çalışır.
+	_tween.tween_callback(_hasar_ac.bind(true))
+	_tween.tween_property(_taban, "rotation_degrees", vurus, vurus_suresi) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	# 3) Çarpma anı: hasar bir kez verilir
-	tween.tween_callback(_vur.bind(hasar, yandan))
+	# 3) Vuruş evresi kapanır (hasar artık verilmez).
+	_tween.tween_callback(_hasar_ac.bind(false))
 	# 4) Toparlanma: kılıç yavaşça duruşa döner
-	tween.tween_property(_taban, "rotation_degrees", TEMEL_ACI, toparlanma) \
+	_tween.tween_property(_taban, "rotation_degrees", TEMEL_ACI, toparlanma) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(_vurus_bitti)
+	_tween.tween_callback(_vurus_bitti)
+
+
+# --- Bıçak taramasını aç/kapat ---
+func _hasar_ac(acik: bool) -> void:
+	_hasar_acik = acik
+	if acik:
+		# Önceki noktaları şimdiki yere eşitle: ilk karede sahte vuruş olmasın.
+		_noktalari_guncelle()
+		_onceki_noktalar = _nokta_kopyasi()
 
 
 # --- Tween bitince duruşu devral ---
 func _vurus_bitti() -> void:
 	_vurus_suruyor = false
+	_hasar_acik = false
 	_mevcut_aci = _taban.rotation_degrees
 	_mevcut_konum = _taban.position
 
@@ -343,17 +408,19 @@ func _yorgun_salla() -> void:
 	if _vurus_suruyor:
 		return
 	_vurus_suruyor = true
-	var tween := create_tween()
-	tween.tween_property(_taban, "rotation_degrees",
+	_tween = create_tween()
+	_tween.tween_property(_taban, "rotation_degrees",
 		TEMEL_ACI + Vector3(-6.0, 0.0, 10.0), 0.10)
-	tween.tween_property(_taban, "rotation_degrees", TEMEL_ACI, 0.22)
-	tween.tween_callback(_vurus_bitti)
+	_tween.tween_property(_taban, "rotation_degrees", TEMEL_ACI, 0.22)
+	_tween.tween_callback(_vurus_bitti)
 
 
 # ============================================================
-# SİPER (blok)
+# SİPER (blok) ve PARRY
 # ============================================================
 func siper_ayarla(aktif: bool) -> void:
+	if aktif and not _siper:
+		_siper_zaman = Time.get_ticks_msec() / 1000.0   # parry penceresi başlar
 	_siper = aktif
 
 
@@ -361,11 +428,73 @@ func siperde_mi() -> bool:
 	return _siper
 
 
+# --- Gelen vuruşa cevap: "parry", "blok" veya "yok" ---
+# Oyuncu scripti düşman vuruşu anında bunu sorar.
+func savunma_karari() -> String:
+	if not _siper:
+		return "yok"
+	var gecen := Time.get_ticks_msec() / 1000.0 - _siper_zaman
+	if gecen <= PARRY_PENCERESI:
+		return "parry"
+	return "blok"
+
+
+# ============================================================
+# KILIÇ-KILIÇ TEMASI
+# ============================================================
+func _kilic_temasi(alan: Area3D) -> void:
+	if _temas_bekleme > 0.0:
+		return
+	var sahip = alan.get_meta("sahip", null)
+	if sahip == null:
+		return
+
+	var nokta := alan.global_position
+
+	if _hasar_acik:
+		# İki kılıç da savruluyor: ikisi de geri teper.
+		_temas_bekleme = TEMAS_BEKLEME
+		temas.emit(nokta, "carpisma")
+		_geri_tepme()
+		if sahip.has_method("geri_tepme"):
+			sahip.call("geri_tepme")
+	elif _siper:
+		# Blok tutarken kılıç sekti.
+		_temas_bekleme = TEMAS_BEKLEME
+		temas.emit(nokta, "blok")
+		if sahip.has_method("geri_tepme"):
+			sahip.call("geri_tepme")
+
+
+# --- Kılıç geri tepme: savurmayı kes, kılıcı geri çek ---
+func _geri_tepme() -> void:
+	_hasar_acik = false
+	_vurus_suruyor = true
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = create_tween()
+	_tween.tween_property(_taban, "rotation_degrees",
+		TEMEL_ACI + Vector3(-18.0, 0.0, -12.0), GERI_TEPME_SURESI * 0.5) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_taban, "rotation_degrees", TEMEL_ACI,
+		GERI_TEPME_SURESI * 0.5)
+	_tween.tween_callback(_vurus_bitti)
+
+
+# --- Efekt için bıçak ucunun yeri ---
+func uc_konumu() -> Vector3:
+	if _bicak_noktalari.is_empty():
+		return global_position
+	return _bicak_noktalari[_bicak_noktalari.size() - 1].global_position
+
+
 # ============================================================
 # HER KARE: duruş, nefes, yürüme salınımı, koşma eğimi
 # ============================================================
 func _process(delta: float) -> void:
 	_zaman += delta
+	if _temas_bekleme > 0.0:
+		_temas_bekleme = maxf(_temas_bekleme - delta, 0.0)
 
 	# Tween sürerken duruşu biz yazmayalım (çakışma olmasın).
 	if _vurus_suruyor:
@@ -398,9 +527,7 @@ func _process(delta: float) -> void:
 	var salinim_y: float = cos(_zaman * YURUME_HIZI_SALINIM * 2.0) * 0.008 * hiz_orani
 
 	# 5) Koşarken kılıç öne ve aşağı eğilir.
-	var kosma_egim := 0.0
-	if kosuyor:
-		kosma_egim = -KOSMA_EGIM
+	var kosma_egim := -KOSMA_EGIM if kosuyor else 0.0
 
 	# 6) Eğilirken kılıç alçalır.
 	var alcalma := -EGIK_ALCALMA * egik
@@ -410,30 +537,46 @@ func _process(delta: float) -> void:
 
 
 # ============================================================
-# HASAR: kameranın önünde iki noktada küre taraması
+# HER FİZİK KARESİ: bıçak boyunca tarama
 # ============================================================
-func _vur(hasar: float, yandan: float) -> void:
-	if oyuncu == null:
-		return
+func _physics_process(_delta: float) -> void:
+	_noktalari_guncelle()
+	if _hasar_acik and oyuncu != null:
+		_bicak_tarama()
+	_onceki_noktalar = _nokta_kopyasi()
 
-	# Kamera yoksa (test gibi durumlarda) kendi dönüşünü kullan.
-	var ileri := -global_transform.basis.z
-	var sag := global_transform.basis.x
-	var kaynak := global_position
-	if kamera != null:
-		ileri = -kamera.global_transform.basis.z
-		sag = kamera.global_transform.basis.x
-		kaynak = kamera.global_position
 
-	# Savurma yönüne göre hasar noktası yana kayar.
-	var yan_kayma := sag * yandan
+func _noktalari_guncelle() -> void:
+	for n in _bicak_noktalari:
+		n.force_update_transform()
 
-	_kure_tara(kaynak + ileri * MENZIL_YAKIN + yan_kayma, hasar)
-	_kure_tara(kaynak + ileri * MENZIL_UZAK + yan_kayma, hasar)
+
+func _nokta_kopyasi() -> Array[Vector3]:
+	var liste: Array[Vector3] = []
+	for n in _bicak_noktalari:
+		liste.append(n.global_position)
+	return liste
+
+
+# --- Bıçağın geçtiği yolda küre taraması ---
+# Önceki yerden şimdiki yere TARAMA_ADIMI aralıkla örnek alır.
+# Böylece hızlı savurmada hasar kaçmaz.
+func _bicak_tarama() -> void:
+	for i in _bicak_noktalari.size():
+		var simdi: Vector3 = _bicak_noktalari[i].global_position
+		var onceki: Vector3 = _onceki_noktalar[i] if i < _onceki_noktalar.size() else simdi
+		var mesafe := onceki.distance_to(simdi)
+		if mesafe < 0.001:
+			_kure_tara(simdi)
+			continue
+		var adim := maxf(1.0, ceilf(mesafe / TARAMA_ADIMI))
+		for j in int(adim) + 1:
+			var oran := float(j) / adim
+			_kure_tara(onceki.lerp(simdi, oran))
 
 
 # --- Tek bir noktada küre taraması ---
-func _kure_tara(nokta: Vector3, hasar: float) -> void:
+func _kure_tara(nokta: Vector3) -> void:
 	var uzay := oyuncu.get_world_3d().direct_space_state
 	var kure := SphereShape3D.new()
 	kure.radius = VURUS_YARICAP
@@ -454,4 +597,5 @@ func _kure_tara(nokta: Vector3, hasar: float) -> void:
 			continue
 		if govde.has_method("hasar_al"):
 			_vurulanlar.append(govde)
-			govde.hasar_al(hasar, oyuncu.global_position)
+			govde.call("hasar_al", _bu_vurus_hasari, oyuncu.global_position, nokta)
+			isabet.emit(nokta, _bu_vurus_hasari >= HASAR_AGIR)

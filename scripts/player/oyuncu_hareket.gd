@@ -13,6 +13,7 @@ extends CharacterBody3D
 
 signal can_degisti(mevcut: float, maksimum: float)
 signal dayaniklilik_degisti(mevcut: float, maksimum: float)
+signal savunma(tur: String, konum: Vector3)   # "parry", "blok", "kirildi"
 
 # --- Birinci şahıs ---
 # true: kamera gözde, oyuncunun gövdesi görünmez.
@@ -46,16 +47,24 @@ const OLU_BEKLEME := 1.2           # ölünce yeniden doğma süresi (saniye)
 
 # --- Dayanıklılık (stamina) ayarları ---
 const MAKS_DAYANIKLILIK := 100.0
-const KOSMA_HARCAMA := 16.0        # koşarken saniyede harcanan
-const SIPER_HARCAMA := 10.0        # blok tutarken saniyede harcanan
-const DAYANIKLILIK_DOLMA := 18.0   # durunca saniyede dolan
-const DOLMA_GECIKME := 0.7         # harcamadan sonra dolma gecikmesi (saniye)
+const KOSMA_HARCAMA := 9.0         # koşarken saniyede harcanan (yavaş biter)
+const SIPER_HARCAMA := 6.0         # blok tutarken saniyede harcanan
+const DAYANIKLILIK_DOLMA := 16.0   # durunca saniyede dolan
+const DOLMA_GECIKME := 0.5         # harcamadan sonra dolma gecikmesi (saniye)
 const SIPER_HIZ_ORANI := 0.55      # blok tutarken hız çarpanı
+
+# --- FAZ 2: gelen vuruşu karşılama ---
+const BLOK_HASAR_ORANI := 0.25     # blokta hasarın ne kadarı geçer
+const BLOK_MALIYET := 10.0         # blok başına dayanıklılık
+const PARRY_MALIYET := 6.0         # parry başına dayanıklılık
+const BLOK_ITME := 2.6             # blokta geri itilme
 
 # --- main.gd bu referansları doldurur ---
 var joystick = null                # yon özelliği olan düğüm
 var egil_dugmesi = null            # egik özelliği olan düğüm
 var siper_dugmesi = null           # siper özelliği olan düğüm
+var kosma_dugmesi = null           # acik özelliği olan düğüm
+var kilic = null                   # savunma kararını sorar
 var kamera_mentesesi: Node3D = null
 var govde_mesh: Node3D = null
 var carpisma: CollisionShape3D = null
@@ -128,14 +137,26 @@ func _physics_process(delta: float) -> void:
 	if siper_dugmesi != null:
 		siperde = siper_dugmesi.siper and dayaniklilik > 0.0
 
-	# 5b) Hız seç: eğik > koşma > yürüme. Blokta hız düşer.
+	# 5b) Koşma: joystick sona itilince VEYA KOŞ düğmesi açıksa.
+	var kosma_acik := false
+	if kosma_dugmesi != null:
+		kosma_acik = kosma_dugmesi.acik
+	var kosuyor: bool = (kosma_acik or giris.length() >= KOSMA_ESIGI) \
+		and dayaniklilik > 0.0
+
+	# 5c) Hız seç: eğik > koşma > yürüme. Blokta hız düşer.
 	var hiz := YURUME_HIZI
 	if egilmek:
 		hiz = EGIK_HIZ                   # eğikken koşma yok
-	elif giris.length() >= KOSMA_ESIGI and dayaniklilik > 0.0:
+	elif kosuyor:
 		hiz = KOSMA_HIZI
 	if siperde:
 		hiz *= SIPER_HIZ_ORANI
+
+	# 5d) KOŞ düğmesi açıkken joystick'i az itsen de tam hızla koş.
+	var guc := giris.length()
+	if kosma_acik and not egilmek and guc > OLU_BOLGE:
+		guc = 1.0
 
 	# 6) Kameranın baktığı yöne göre dünya yönünü bul
 	var yaw := 0.0
@@ -146,13 +167,13 @@ func _physics_process(delta: float) -> void:
 	var yon3 := (ileri * giris.y + sag * giris.x).normalized()
 
 	# 7) Hızı yaz ve hareket ettir (geri itme de eklenir)
-	velocity.x = yon3.x * hiz * giris.length() + _itme.x
-	velocity.z = yon3.z * hiz * giris.length() + _itme.z
+	velocity.x = yon3.x * hiz * guc + _itme.x
+	velocity.z = yon3.z * hiz * guc + _itme.z
 	_itme = _itme.move_toward(Vector3.ZERO, ITME_SONUM * delta)
 	move_and_slide()
 
 	# 7b) Dayanıklılık: koşma ve blok harcar, durunca dolar.
-	_dayaniklilik_guncelle(delta, giris, egilmek, siperde)
+	_dayaniklilik_guncelle(delta, giris, egilmek, siperde, kosuyor)
 
 	# 8) SADECE görsel gövde yürüyüş yönüne dönsün.
 	#    Kamera KameraMentesesi'nin altında olduğu için ondan etkilenmez.
@@ -167,10 +188,10 @@ func _physics_process(delta: float) -> void:
 
 # --- Dayanıklılık: harcama ve dolma ---
 func _dayaniklilik_guncelle(delta: float, giris: Vector2, egilmek: bool,
-		siperde: bool) -> void:
+		siperde: bool, kosuyor: bool) -> void:
 	var harcama := 0.0
-	var kosuyor := giris.length() >= KOSMA_ESIGI and not egilmek
-	if kosuyor:
+	var hareket := giris.length() > OLU_BOLGE
+	if kosuyor and hareket and not egilmek:
 		harcama += KOSMA_HARCAMA
 	if siperde:
 		harcama += SIPER_HARCAMA
@@ -204,6 +225,51 @@ func dayaniklilik_harca(miktar: float) -> bool:
 # --- Kılıç bu oranı okur (0 = ayakta, 1 = tamamen eğik) ---
 func egik_orani() -> float:
 	return _egik_oran
+
+
+# ============================================================
+# FAZ 2: Düşman kılıcı inerken çağrılır.
+# Dönen değer: "parry", "blok", "kirildi" veya "isabet".
+# ============================================================
+func saldiri_geldi(hasar: float, kaynak_konum: Vector3) -> String:
+	if _olu or _dokunulmazlik > 0.0:
+		return "yok"
+
+	var karar := "yok"
+	if kilic != null:
+		karar = str(kilic.call("savunma_karari"))
+
+	# Parry: siper hemen önce basıldı, düşman sendeler.
+	if karar == "parry":
+		if not dayaniklilik_harca(PARRY_MALIYET):
+			hasar_al(hasar, kaynak_konum)
+			return "kirildi"
+		_geri_it(kaynak_konum)
+		savunma.emit("parry", kaynak_konum)
+		return "parry"
+
+	# Blok: hasarın çoğu engellenir, dayanıklılık düşer.
+	if karar == "blok":
+		if not dayaniklilik_harca(BLOK_MALIYET):
+			hasar_al(hasar, kaynak_konum)
+			savunma.emit("kirildi", kaynak_konum)
+			return "kirildi"
+		hasar_al(hasar * BLOK_HASAR_ORANI, kaynak_konum)
+		savunma.emit("blok", kaynak_konum)
+		return "blok"
+
+	# Savunma yok: normal hasar.
+	hasar_al(hasar, kaynak_konum)
+	return "isabet"
+
+
+# --- Blokta hafif geri itilme ---
+func _geri_it(kaynak_konum: Vector3) -> void:
+	var yon := global_position - kaynak_konum
+	yon.y = 0.0
+	if yon.length() < 0.01:
+		yon = Vector3.BACK
+	_itme = yon.normalized() * BLOK_ITME
 
 
 # --- Vuruş alınca çağrılır (düşman bu fonksiyonu çağırır) ---

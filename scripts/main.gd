@@ -1,6 +1,8 @@
 extends Node3D
 # ============================================================
 # FAZ 1 + 9. ADIM: Birinci şahıs kılıç ve tek kule bölümü.
+#   - FAZ 2: bıçak boyunca tarama, kılıç-kılıç teması, parry/blok,
+#     kıvılcım, hit-stop, kamera sarsıntısı, metal sesi, hasar bölgeleri.
 #   - FAZ 1: kamera göz hizasında (ayakta 1.6 m, eğikken 0.9 m),
 #     oyuncunun gövdesi görünmez, ekranda detaylı kılıç ve eller var.
 #     KILIÇ düğmesi (hafif/ağır, kaydırmayla yön), SİPER düğmesi,
@@ -35,6 +37,9 @@ const DURAKLAT_DUGMESI_SCRIPT := preload("res://scripts/ui/duraklat_dugmesi.gd")
 const EGITIM_SCRIPT := preload("res://scripts/ui/egitim.gd")
 const BILGI_KUTUSU_SCRIPT := preload("res://scripts/ui/bilgi_kutusu.gd")
 const SIPER_DUGMESI_SCRIPT := preload("res://scripts/ui/siper_dugmesi.gd")
+const KOSMA_DUGMESI_SCRIPT := preload("res://scripts/ui/kosma_dugmesi.gd")
+const EKRAN_FLASI_SCRIPT := preload("res://scripts/ui/ekran_flasi.gd")
+const EFEKTLER_SCRIPT := preload("res://scripts/efekt/efektler.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
@@ -66,6 +71,7 @@ const JOYSTICK_BOYU := 220.0    # Joystick kutusunun kenarı (piksel)
 const EGIL_BUTON_BOYU := 110.0  # Eğil düğmesinin kenarı (piksel)
 const SALDIRI_BUTON_BOYU := 150.0   # KILIÇ düğmesinin kenarı (piksel)
 const SIPER_BUTON_BOYU := 122.0     # SİPER düğmesinin kenarı (piksel)
+const KOSMA_BUTON_BOYU := 110.0     # KOŞ düğmesinin kenarı (piksel)
 const DURAKLAT_BUTON_BOYU := 96.0   # Duraklat düğmesinin kenarı (piksel)
 const EGITIM_GENISLIK := 600.0      # Eğitim kutusunun genişliği (piksel)
 const EGITIM_YUKSEKLIK := 160.0     # Eğitim kutusunun yüksekliği (piksel)
@@ -108,7 +114,10 @@ var joystick: Control
 var egil_dugmesi: Control
 var saldiri_dugmesi: Control
 var siper_dugmesi: Control
+var kosma_dugmesi: Control
 var dayaniklilik_bari: Control
+var ekran_flasi: Control          # kısa beyaz parlama (FAZ 2)
+var efektler: Node3D              # kıvılcım, toz, ses, hit-stop (FAZ 2)
 var duraklat_dugmesi: Control
 var arayuz_katmani: CanvasLayer   # Menü açıkken arayüzü gizlemek için
 var kamera_alani: Control
@@ -143,6 +152,7 @@ var saldiri_sayisi := 0            # Kaç kez vuruldu (eğitim için)
 var kule_mesaji: Control           # Ekranın ortasındaki kısa haber kutusu
 var kule_hedef_alani: Area3D       # Zirvedeki hedef alanı
 var kule_bitti := false            # Zirveye ulaşıldı mı?
+var _sarsinti := 0.0               # kamera sarsıntısı gücü (FAZ 2)
 
 
 func _ready() -> void:
@@ -151,6 +161,7 @@ func _ready() -> void:
 	_ortam_olustur()              # Gökyüzü + ortam ışığı
 	_zemin_olustur()              # Yürünebilir zemin
 	_isik_olustur()               # Güneş (yönlü ışık)
+	_efektleri_olustur()          # FAZ 2: kıvılcım, toz, metal sesi, hit-stop
 	oyuncu = _oyuncu_olustur()    # Kapsül oyuncu (hareket scripti takılı)
 	_kamera_olustur(oyuncu)       # Oyuncuya bağlı kamera menteşeleri
 	# FAZ 1: kılıç ve eller KAMERAYA bağlıdır (birinci şahıs görünüm).
@@ -273,6 +284,13 @@ func _isik_olustur() -> void:
 	gunes.light_energy = 1.2
 	gunes.shadow_enabled = true                           # Gölgeler açık
 	_dunyaya_ekle(gunes)
+
+
+# --- FAZ 2: efekt düğümü (3B dünyanın içinde) ---
+func _efektleri_olustur() -> void:
+	efektler = EFEKTLER_SCRIPT.new()
+	efektler.name = "Efektler"
+	_dunyaya_ekle(efektler)
 
 
 # --- Oyuncu: CharacterBody3D + kapsül çarpışma + kapsül görsel ---
@@ -580,6 +598,19 @@ func _arayuz_olustur() -> void:
 	saldiri_dugmesi.offset_bottom = -20.0
 	katman.add_child(saldiri_dugmesi)
 
+	# 3b) Sol alt: KOŞ düğmesi (eğil düğmesinin sağında). Aç/kapa.
+	kosma_dugmesi = KOSMA_DUGMESI_SCRIPT.new()
+	kosma_dugmesi.name = "KosmaDugmesi"
+	kosma_dugmesi.anchor_left = 0.0
+	kosma_dugmesi.anchor_top = 1.0
+	kosma_dugmesi.anchor_right = 0.0
+	kosma_dugmesi.anchor_bottom = 1.0
+	kosma_dugmesi.offset_left = 20.0 + JOYSTICK_BOYU + 16.0 + EGIL_BUTON_BOYU + 12.0
+	kosma_dugmesi.offset_top = -(KOSMA_BUTON_BOYU + 20.0)
+	kosma_dugmesi.offset_right = kosma_dugmesi.offset_left + KOSMA_BUTON_BOYU
+	kosma_dugmesi.offset_bottom = -20.0
+	katman.add_child(kosma_dugmesi)
+
 	# 4b) SİPER düğmesi: KILIÇ düğmesinin solunda, aynı hizada.
 	siper_dugmesi = SIPER_DUGMESI_SCRIPT.new()
 	siper_dugmesi.name = "SiperDugmesi"
@@ -648,6 +679,17 @@ func _arayuz_olustur() -> void:
 	egitim.offset_bottom = 88.0 + EGITIM_YUKSEKLIK
 	egitim.visible = false
 	katman.add_child(egitim)
+
+	# 7b) FAZ 2: kısa beyaz ekran parlaması. Düğmelerin altında kalır.
+	ekran_flasi = EKRAN_FLASI_SCRIPT.new()
+	ekran_flasi.name = "EkranFlasi"
+	ekran_flasi.anchor_left = 0.0
+	ekran_flasi.anchor_top = 0.0
+	ekran_flasi.anchor_right = 1.0
+	ekran_flasi.anchor_bottom = 1.0
+	katman.add_child(ekran_flasi)
+	# Düğmelerin üstüne çıkmasın: en alta taşı.
+	katman.move_child(ekran_flasi, 0)
 
 	# 8) Ekranın ortası: kule haberi (9. adım).
 	kule_mesaji = BILGI_KUTUSU_SCRIPT.new()
@@ -735,6 +777,17 @@ func _egitim_bitir() -> void:
 
 # --- Her karede: görev tamamlandı mı? ---
 func _process(delta: float) -> void:
+	# FAZ 2: kamera sarsıntısı. Kamera pozisyonu değişmez, sadece
+	# görüntü hafifçe kayar (h_offset / v_offset).
+	if _sarsinti > 0.0:
+		_sarsinti = maxf(_sarsinti - delta * 3.0, 0.0)
+		var guc := _sarsinti * 0.08
+		kamera.h_offset = randf_range(-guc, guc)
+		kamera.v_offset = randf_range(-guc, guc)
+		if _sarsinti <= 0.0:
+			kamera.h_offset = 0.0
+			kamera.v_offset = 0.0
+
 	if egitim == null:
 		return
 
@@ -915,6 +968,8 @@ func _baglantilari_kur() -> void:
 	oyuncu.set("joystick", joystick)
 	oyuncu.set("egil_dugmesi", egil_dugmesi)
 	oyuncu.set("siper_dugmesi", siper_dugmesi)
+	oyuncu.set("kosma_dugmesi", kosma_dugmesi)
+	oyuncu.set("kilic", kilic)
 	oyuncu.set("kamera_mentesesi", kamera_mentesesi)
 	oyuncu.set("govde_mesh", govde_mesh)
 	oyuncu.set("carpisma", carpisma)
@@ -932,6 +987,11 @@ func _baglantilari_kur() -> void:
 	saldiri_dugmesi.saldirildi.connect(_saldir)
 	# SİPER düğmesi kılıcı kaldırır/indirir.
 	siper_dugmesi.degisti.connect(_siper_degisti)
+
+	# FAZ 2: kılıç teması, gövde vuruşu ve savunma efektleri.
+	kilic.temas.connect(_kilic_temasi)
+	kilic.isabet.connect(_govde_isabet)
+	oyuncu.savunma.connect(_savunma_efekti)
 
 	# Duraklat düğmesi oyunu durdurup menüyü açar.
 	duraklat_dugmesi.duraklatildi.connect(_oyunu_duraklat)
@@ -963,6 +1023,63 @@ func _vurus(yon: String, agir: bool) -> void:
 func _siper_degisti(aktif: bool) -> void:
 	if kilic != null:
 		kilic.call("siper_ayarla", aktif)
+
+
+# ============================================================
+# FAZ 2: efektler
+# ============================================================
+# --- İki kılıç temas etti: kıvılcım, ses, hit-stop, sarsıntı ---
+func _kilic_temasi(konum: Vector3, tur: String) -> void:
+	if efektler == null:
+		return
+	var nokta := konum
+	if nokta == Vector3.ZERO and kilic != null:
+		nokta = kilic.call("uc_konumu")
+	efektler.call("kivilcim", nokta)
+	efektler.call("cinlama")
+	efektler.call("hitstop", 0.06)
+	_kamera_sarsintisi(0.8 if tur == "carpisma" else 0.45)
+	if ekran_flasi != null:
+		ekran_flasi.call("parla", 0.45)
+
+
+# --- Kılıç bir gövdeye vurdu: toz (kan yok) ---
+func _govde_isabet(konum: Vector3, agir: bool) -> void:
+	if efektler == null:
+		return
+	efektler.call("toz", konum)
+	if agir:
+		efektler.call("hitstop", 0.04)
+		_kamera_sarsintisi(0.35)
+
+
+# --- Oyuncu blok yaptı veya parry yaptı ---
+func _savunma_efekti(tur: String, konum: Vector3) -> void:
+	if efektler == null:
+		return
+	var nokta := konum
+	if kilic != null:
+		nokta = kilic.call("uc_konumu")
+	match tur:
+		"parry":
+			efektler.call("kivilcim", nokta)
+			efektler.call("cinlama")
+			efektler.call("hitstop", 0.08)
+			_kamera_sarsintisi(0.9)
+			if ekran_flasi != null:
+				ekran_flasi.call("parla", 0.7)
+		"blok":
+			efektler.call("kivilcim", nokta)
+			efektler.call("cinlama")
+			_kamera_sarsintisi(0.35)
+		"kirildi":
+			efektler.call("toz", nokta)
+			_kamera_sarsintisi(0.6)
+
+
+# --- Kamera sarsıntısını başlat ---
+func _kamera_sarsintisi(guc: float) -> void:
+	_sarsinti = maxf(_sarsinti, guc)
 
 
 # --- Dayanıklılık barını güncelle ---
