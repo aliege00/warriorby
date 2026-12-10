@@ -6,6 +6,7 @@ extends Control
 
 var oran := 1.0          # 0 = boş, 1 = dolu
 var baslik := "CAN"
+var renk := Color(0.85, 0.15, 0.15)   # dolgu rengi (can = kırmızı, dayanıklılık = yeşil)
 
 
 func _ready() -> void:
@@ -31,7 +32,7 @@ func _draw() -> void:
 
 	# Arka plan
 	draw_rect(Rect2(0.0, ust, size.x, yukseklik), Color(0.0, 0.0, 0.0, 0.55))
-	# Dolgu (kırmızı)
-	draw_rect(Rect2(2.0, ust + 2.0, (size.x - 4.0) * oran, yukseklik - 4.0), Color(0.85, 0.15, 0.15))
+	# Dolgu (can barında kırmızı, dayanıklılık barında yeşil)
+	draw_rect(Rect2(2.0, ust + 2.0, (size.x - 4.0) * oran, yukseklik - 4.0), renk)
 	# Kenar çizgisi
 	draw_rect(Rect2(0.0, ust, size.x, yukseklik), Color(1.0, 1.0, 1.0, 0.8), false, 2.0)

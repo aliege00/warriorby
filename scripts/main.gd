@@ -1,6 +1,10 @@
 extends Node3D
 # ============================================================
-# 9. ADIM: Tek kule bölümü.
+# FAZ 1 + 9. ADIM: Birinci şahıs kılıç ve tek kule bölümü.
+#   - FAZ 1: kamera göz hizasında (ayakta 1.6 m, eğikken 0.9 m),
+#     oyuncunun gövdesi görünmez, ekranda detaylı kılıç ve eller var.
+#     KILIÇ düğmesi (hafif/ağır, kaydırmayla yön), SİPER düğmesi,
+#     can ve dayanıklılık barları.
 #   - Dünyanın kuzeyinde 9 m yüksek bir taş kule durur.
 #   - Rampa kuleyi dıştan dolanır; yürüyerek zirveye çıkılır.
 #   - Kulede bekleyen düşmanlar var (yaklaşınca saldırır, kenarda durur).
@@ -30,6 +34,7 @@ const ANA_MENU_SCRIPT := preload("res://scripts/ui/ana_menu.gd")
 const DURAKLAT_DUGMESI_SCRIPT := preload("res://scripts/ui/duraklat_dugmesi.gd")
 const EGITIM_SCRIPT := preload("res://scripts/ui/egitim.gd")
 const BILGI_KUTUSU_SCRIPT := preload("res://scripts/ui/bilgi_kutusu.gd")
+const SIPER_DUGMESI_SCRIPT := preload("res://scripts/ui/siper_dugmesi.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
@@ -46,9 +51,12 @@ const KULE_HEDEF_KONUM := Vector3(0.0, 9.9, -22.0)   # zirvedeki hedef alanı
 const KULE_HEDEF_YARICAP := 1.8
 const KULE_CAN_BEKLEME := 4.0                   # "KULE" yazısı kaç saniye kalsın
 
-# --- Kamera ayarları ---
-const KAMERA_KONUM := Vector3(0.0, 0.6, 3.5)   # menteşeye göre: arkada ve yukarıda
-const KAMERA_EGIM := -12.0                     # başlangıçta kaç derece aşağı
+# --- Kamera ayarları (birinci şahıs) ---
+# Kamera tam göz hizasında durur; gövde görünmez.
+const GOZ_YUKSEKLIGI := 1.6                    # ayakta göz hizası (metre)
+const KAMERA_KONUM := Vector3.ZERO             # menteşeye göre: tam gözde
+const KAMERA_FOV := 76.0                       # görüş açısı (derece)
+const KAMERA_EGIM := -6.0                      # başlangıçta kaç derece aşağı
 const KAMERA_MIN_ACI := -70.0                  # en fazla bu kadar aşağı bakabilir
 const KAMERA_MAX_ACI := 35.0                   # en fazla bu kadar yukarı bakabilir
 const KAMERA_HASSASIYET := 0.22                # parmak 1 piksel = kaç derece
@@ -56,7 +64,8 @@ const KAMERA_HASSASIYET := 0.22                # parmak 1 piksel = kaç derece
 # --- Arayüz ayarları ---
 const JOYSTICK_BOYU := 220.0    # Joystick kutusunun kenarı (piksel)
 const EGIL_BUTON_BOYU := 110.0  # Eğil düğmesinin kenarı (piksel)
-const SALDIRI_BUTON_BOYU := 150.0   # Vur düğmesinin kenarı (piksel)
+const SALDIRI_BUTON_BOYU := 150.0   # KILIÇ düğmesinin kenarı (piksel)
+const SIPER_BUTON_BOYU := 122.0     # SİPER düğmesinin kenarı (piksel)
 const DURAKLAT_BUTON_BOYU := 96.0   # Duraklat düğmesinin kenarı (piksel)
 const EGITIM_GENISLIK := 600.0      # Eğitim kutusunun genişliği (piksel)
 const EGITIM_YUKSEKLIK := 160.0     # Eğitim kutusunun yüksekliği (piksel)
@@ -67,7 +76,7 @@ const EGITIM_GOREVLERI := [
 	"Sağ yarıyı sürükleyerek kamerayı çevir.",
 	"Joystick'i sonuna kadar it ve koş.",
 	"EĞİL düğmesine bas ve çömel.",
-	"VUR düğmesine bas ve kılıcını savur.",
+	"KILIÇ düğmesine bas ve kılıcını savur.",
 ]
 const CAN_BARI_GENISLIK := 260.0
 const CAN_BARI_YUKSEKLIK := 44.0
@@ -96,6 +105,8 @@ var kamera: Camera3D
 var joystick: Control
 var egil_dugmesi: Control
 var saldiri_dugmesi: Control
+var siper_dugmesi: Control
+var dayaniklilik_bari: Control
 var duraklat_dugmesi: Control
 var arayuz_katmani: CanvasLayer   # Menü açıkken arayüzü gizlemek için
 var kamera_alani: Control
@@ -137,8 +148,9 @@ func _ready() -> void:
 	_zemin_olustur()              # Yürünebilir zemin
 	_isik_olustur()               # Güneş (yönlü ışık)
 	oyuncu = _oyuncu_olustur()    # Kapsül oyuncu (hareket scripti takılı)
-	kilic = _kilic_olustur(oyuncu)   # Oyuncunun elindeki kılıç
 	_kamera_olustur(oyuncu)       # Oyuncuya bağlı kamera menteşeleri
+	# FAZ 1: kılıç ve eller KAMERAYA bağlıdır (birinci şahıs görünüm).
+	kilic = _kilic_olustur(kamera_egik)
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
 	_kule_olustur()               # 9. adım: 3 katlı kule + rampalar + hedef
 	_dusmanlari_olustur()         # Eğitim alanı + kule katlarındaki düşmanlar
@@ -286,6 +298,8 @@ func _oyuncu_olustur() -> CharacterBody3D:
 	govde_mesh.mesh = kapsul_mesh
 	govde_mesh.position = Vector3(0.0, OYUNCU_BOYU * 0.5, 0.0)
 	govde_mesh.material_override = _renkli_malzeme(Color(0.75, 0.2, 0.2))   # kırmızı
+	# FAZ 1: birinci şahıs. Kendi gövdemiz görünmez, kılıç ve eller görünür.
+	govde_mesh.visible = false
 	govde.add_child(govde_mesh)
 
 	# 3) Sarı "burun": ön tarafı gösterir. GovdeMesh'in ÇOCUĞU.
@@ -303,15 +317,15 @@ func _oyuncu_olustur() -> CharacterBody3D:
 	return govde
 
 
-# --- Kılıç: oyuncunun çocuğu. Gövdenin dönüşünü kopyalar. ---
-func _kilic_olustur(hedef: CharacterBody3D) -> Node3D:
+# --- Kılıç: kameranın çocuğu (birinci şahıs görünüm) ---
+func _kilic_olustur(hedef: Node3D) -> Node3D:
 	var yeni_kilic := Node3D.new()
 	yeni_kilic.name = "Kilic"
 	yeni_kilic.set_script(KILIC_SCRIPT)
-	# Kılıç scripti hangi oyuncuya ait olduğunu ve hangi gövdeyi
-	# takip edeceğini bu özelliklerden okur.
-	yeni_kilic.set("oyuncu", hedef)
-	yeni_kilic.set("govde_mesh", govde_mesh)
+	# Kılıç scripti hasar ve dayanıklılık için oyuncuyu,
+	# yön için kamerayı okur.
+	yeni_kilic.set("oyuncu", oyuncu)
+	yeni_kilic.set("kamera", kamera_egik)
 	hedef.add_child(yeni_kilic)
 	return yeni_kilic
 
@@ -342,7 +356,9 @@ func _kamera_olustur(hedef: Node3D) -> void:
 	# 1) Yaw menteşesi: sağa-sola döner. Sağdan kaydırma bunu çevirir.
 	kamera_mentesesi = Node3D.new()
 	kamera_mentesesi.name = "KameraMentesesi"
-	kamera_mentesesi.position = Vector3(0.0, 1.5, 0.0)      # omuz hizası
+	# Birinci şahıs: menteşe tam göz hizasında (ayakta 1.6 m).
+	# Eğilince oyuncu scripti bu yüksekliği 0.9 m'ye indirir.
+	kamera_mentesesi.position = Vector3(0.0, GOZ_YUKSEKLIGI, 0.0)
 	hedef.add_child(kamera_mentesesi)
 
 	# 2) Pitch menteşesi: yukarı-aşağı eğilir.
@@ -354,8 +370,8 @@ func _kamera_olustur(hedef: Node3D) -> void:
 	# 3) Kamera: eğik menteşenin çocuğu. Böylece iki eksende de döner.
 	kamera = Camera3D.new()
 	kamera.name = "Kamera"
-	kamera.position = KAMERA_KONUM                  # arkada ve yukarıda
-	kamera.fov = 70.0
+	kamera.position = KAMERA_KONUM                  # tam gözde (birinci şahıs)
+	kamera.fov = KAMERA_FOV
 	kamera.current = true                           # Etkin kamera bu
 	kamera_egik.add_child(kamera)
 
@@ -546,7 +562,7 @@ func _arayuz_olustur() -> void:
 	egil_dugmesi.offset_bottom = -20.0
 	katman.add_child(egil_dugmesi)
 
-	# 4) Sağ alt köşe: "VUR" düğmesi.
+	# 4) Sağ alt köşe: "KILIÇ" düğmesi.
 	#    Kamera alanından sonra eklendiği için dokunmayı o alır.
 	saldiri_dugmesi = SALDIRI_DUGMESI_SCRIPT.new()
 	saldiri_dugmesi.name = "SaldiriDugmesi"
@@ -560,6 +576,19 @@ func _arayuz_olustur() -> void:
 	saldiri_dugmesi.offset_bottom = -20.0
 	katman.add_child(saldiri_dugmesi)
 
+	# 4b) SİPER düğmesi: KILIÇ düğmesinin solunda, aynı hizada.
+	siper_dugmesi = SIPER_DUGMESI_SCRIPT.new()
+	siper_dugmesi.name = "SiperDugmesi"
+	siper_dugmesi.anchor_left = 1.0
+	siper_dugmesi.anchor_top = 1.0
+	siper_dugmesi.anchor_right = 1.0
+	siper_dugmesi.anchor_bottom = 1.0
+	siper_dugmesi.offset_left = -(SALDIRI_BUTON_BOYU + SIPER_BUTON_BOYU + 34.0)
+	siper_dugmesi.offset_top = -(SIPER_BUTON_BOYU + 34.0)
+	siper_dugmesi.offset_right = -(SALDIRI_BUTON_BOYU + 34.0)
+	siper_dugmesi.offset_bottom = -34.0
+	katman.add_child(siper_dugmesi)
+
 	# 5) Sol üst: oyuncunun can barı.
 	can_bari = CAN_BARI_SCRIPT.new()
 	can_bari.name = "CanBari"
@@ -572,6 +601,21 @@ func _arayuz_olustur() -> void:
 	can_bari.offset_right = 20.0 + CAN_BARI_GENISLIK
 	can_bari.offset_bottom = 20.0 + CAN_BARI_YUKSEKLIK
 	katman.add_child(can_bari)
+
+	# 5b) Can barının hemen altı: dayanıklılık (stamina) barı.
+	dayaniklilik_bari = CAN_BARI_SCRIPT.new()
+	dayaniklilik_bari.name = "DayaniklilikBari"
+	dayaniklilik_bari.set("baslik", "DAYANIKLILIK")
+	dayaniklilik_bari.set("renk", Color(0.25, 0.78, 0.38))
+	dayaniklilik_bari.anchor_left = 0.0
+	dayaniklilik_bari.anchor_top = 0.0
+	dayaniklilik_bari.anchor_right = 0.0
+	dayaniklilik_bari.anchor_bottom = 0.0
+	dayaniklilik_bari.offset_left = 20.0
+	dayaniklilik_bari.offset_top = 20.0 + CAN_BARI_YUKSEKLIK + 8.0
+	dayaniklilik_bari.offset_right = 20.0 + CAN_BARI_GENISLIK
+	dayaniklilik_bari.offset_bottom = 20.0 + CAN_BARI_YUKSEKLIK * 2.0 + 8.0
+	katman.add_child(dayaniklilik_bari)
 
 	# 6) Sağ üst köşe: duraklat düğmesi.
 	#    Kamera alanından sonra eklendiği için dokunmayı bu alır.
@@ -856,6 +900,7 @@ func _baglantilari_kur() -> void:
 	# Oyuncu scripti bu referansları okur.
 	oyuncu.set("joystick", joystick)
 	oyuncu.set("egil_dugmesi", egil_dugmesi)
+	oyuncu.set("siper_dugmesi", siper_dugmesi)
 	oyuncu.set("kamera_mentesesi", kamera_mentesesi)
 	oyuncu.set("govde_mesh", govde_mesh)
 	oyuncu.set("carpisma", carpisma)
@@ -867,8 +912,12 @@ func _baglantilari_kur() -> void:
 		d.set("hedef", oyuncu)
 		d.set("kamera", kamera)
 
-	# "VUR" düğmesi kılıcı savurur.
+	# KILIÇ düğmesi: yön ve ağırlık bilgisiyle kılıcı savurur.
+	saldiri_dugmesi.vurus.connect(_vurus)
+	# Eğitim görevi için vuruş sayacı.
 	saldiri_dugmesi.saldirildi.connect(_saldir)
+	# SİPER düğmesi kılıcı kaldırır/indirir.
+	siper_dugmesi.degisti.connect(_siper_degisti)
 
 	# Duraklat düğmesi oyunu durdurup menüyü açar.
 	duraklat_dugmesi.duraklatildi.connect(_oyunu_duraklat)
@@ -878,16 +927,35 @@ func _baglantilari_kur() -> void:
 
 	# Can değişince can barını güncelle.
 	oyuncu.can_degisti.connect(_can_guncelle)
+	# Dayanıklılık değişince alt barı güncelle.
+	oyuncu.dayaniklilik_degisti.connect(_dayaniklilik_guncelle)
 
 	# Sağdan kaydırma sinyalini kamera döndürme fonksiyonuna bağla.
 	kamera_alani.kaydirildi.connect(_kamera_kaydir)
 
 
-# --- Vur düğmesine basıldı ---
+# --- Eğitim sayacı: her vuruşta bir artar ---
 func _saldir() -> void:
-	saldiri_sayisi += 1          # eğitim "vur" görevi bunu sayar
+	saldiri_sayisi += 1
+
+
+# --- KILIÇ düğmesi: yön ve ağırlıkla savur ---
+func _vurus(yon: String, agir: bool) -> void:
 	if kilic != null:
-		kilic.saldir()
+		kilic.call("saldir", yon, agir)
+
+
+# --- SİPER düğmesi: kılıcı kaldır veya indir ---
+func _siper_degisti(aktif: bool) -> void:
+	if kilic != null:
+		kilic.call("siper_ayarla", aktif)
+
+
+# --- Dayanıklılık barını güncelle ---
+func _dayaniklilik_guncelle(mevcut: float, maksimum: float) -> void:
+	if dayaniklilik_bari == null or maksimum <= 0.0:
+		return
+	dayaniklilik_bari.oran_ayarla(mevcut / maksimum)
 
 
 # --- Can barını güncelle ---
