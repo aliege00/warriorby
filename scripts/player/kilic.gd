@@ -69,6 +69,7 @@ var rakip: CharacterBody3D = null  # dusman modunda vurulacak oyuncu
 var kamera: Node3D = null          # oyuncuda bakis yonu
 var dusman_tarafi := false         # true ise hasar rakip oyuncuya gider
 var kol_ik := true                 # gorunur kollar cizilsin mi?
+var cinsiyet := 0                 # FAZ 9: 0 erkek, 1 kız (kol rengi)
 var yon := Vector2.ZERO            # joystick / yapay zeka girisini (x,y)
 
 # --- Kilicin sekli ve durusu (main/dusman degistirebilir) ---
@@ -101,6 +102,8 @@ var _sol_ust: MeshInstance3D
 var _sol_on: MeshInstance3D
 var _sag_el: MeshInstance3D
 var _sol_el: MeshInstance3D
+var _kol_malzeme: StandardMaterial3D
+var _el_malzeme: StandardMaterial3D
 var _omuz_sag_yerel := Vector3(0.24, -0.20, -0.30)
 var _omuz_sol_yerel := Vector3(-0.20, -0.22, -0.34)
 const UST_KOL := 0.28
@@ -209,14 +212,34 @@ func _kilic_modeli(ebeveyn: Node3D) -> void:
 # OYUNCU KOLLARI: omuz -> dirsek -> el (iki kemik IK)
 # ============================================================
 func _kollari_olustur() -> void:
-	var zincir := _malzeme(Color(0.42, 0.44, 0.5), 0.85, 0.45)
-	var deri := _malzeme(Color(0.27, 0.19, 0.14), 0.0, 0.75)
-	_sag_ust = _kol_mesh(zincir)
-	_sag_on = _kol_mesh(zincir)
-	_sol_ust = _kol_mesh(zincir)
-	_sol_on = _kol_mesh(zincir)
-	_sag_el = _el_mesh(deri)
-	_sol_el = _el_mesh(deri)
+	# FAZ 9: kız karakterde kol rengi değişir.
+	var zincir_renk := Color(0.42, 0.44, 0.5)
+	var deri_renk := Color(0.27, 0.19, 0.14)
+	if cinsiyet == 1:
+		zincir_renk = Color(0.58, 0.5, 0.62)
+		deri_renk = Color(0.38, 0.26, 0.22)
+	_kol_malzeme = _malzeme(zincir_renk, 0.85, 0.45)
+	_el_malzeme = _malzeme(deri_renk, 0.0, 0.75)
+	_sag_ust = _kol_mesh(_kol_malzeme)
+	_sag_on = _kol_mesh(_kol_malzeme)
+	_sol_ust = _kol_mesh(_kol_malzeme)
+	_sol_on = _kol_mesh(_kol_malzeme)
+	_sag_el = _el_mesh(_el_malzeme)
+	_sol_el = _el_mesh(_el_malzeme)
+
+
+# --- FAZ 9: kız/erkek kol rengini çalışma anında uygula ---
+func karakter_ayarla(yeni: int) -> void:
+	cinsiyet = yeni
+	if _kol_malzeme == null or _el_malzeme == null:
+		return
+	var zincir_renk := Color(0.42, 0.44, 0.5)
+	var deri_renk := Color(0.27, 0.19, 0.14)
+	if cinsiyet == 1:
+		zincir_renk = Color(0.58, 0.5, 0.62)
+		deri_renk = Color(0.38, 0.26, 0.22)
+	_kol_malzeme.albedo_color = zincir_renk
+	_el_malzeme.albedo_color = deri_renk
 
 
 func _kol_mesh(malzeme: StandardMaterial3D) -> MeshInstance3D:

@@ -84,6 +84,7 @@ var _crt_deger: Label
 # FAZ 6: kılıç kontrolü ve arayüz ayarları
 var _kilic_secim: OptionButton
 var _kilic_aciklama: Label
+var _cinsiyet_secim: OptionButton
 var _menzil_kaydirici: HSlider
 var _agirlik_kaydirici: HSlider
 var _saydamlik_kaydirici: HSlider
@@ -340,6 +341,13 @@ func _ayarlar_panel_olustur(ebeveyn: VBoxContainer) -> void:
 	_agirlik_kaydirici.value_changed.connect(_agirlik_degisti)
 	_ayar_kutusu.add_child(_agirlik_kaydirici)
 
+	# --- FAZ 9: KARAKTER (kız/erkek) ---
+	_ayar_kutusu.add_child(_cizgi())
+	_ayar_kutusu.add_child(_yazi("Karakter", YAZI_BOYUT, RENK_YAZI))
+	_cinsiyet_secim = _secim(["Erkek", "Kız"], 0)
+	_cinsiyet_secim.item_selected.connect(_cinsiyet_degisti)
+	_ayar_kutusu.add_child(_cinsiyet_secim)
+
 	# --- FAZ 6: ARAYÜZ ---
 	_ayar_kutusu.add_child(_cizgi())
 	_ayar_kutusu.add_child(_yazi("Arayüz", PANEL_BASLIK_BOYUT, RENK_ALTIN))
@@ -550,6 +558,7 @@ func ayarlari_yukle(ayarlar: Dictionary) -> void:
 	_agirlik_kaydirici.value = float(ayarlar.get("kilic_agirlik", 0.0))
 	_saydamlik_kaydirici.value = float(ayarlar.get("arayuz_saydamligi", 1.0))
 	_sarsinti_kaydirici.value = float(ayarlar.get("sarsinti", 1.0))
+	_cinsiyet_secim.selected = clampi(int(ayarlar.get("cinsiyet", 0)), 0, 1)
 	_sessiz = false
 	_deger_yazilari()
 
@@ -634,6 +643,11 @@ func _sarsinti_degisti(yeni_deger: float) -> void:
 		ayar_degisti.emit("sarsinti", yeni_deger)
 
 
+func _cinsiyet_degisti(sira: int) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("cinsiyet", float(sira))
+
+
 # --- FAZ 6: bütün ayarları varsayılana döndür ---
 func _sifirla_bas() -> void:
 	var varsayilan := {
@@ -641,7 +655,7 @@ func _sifirla_bas() -> void:
 		"grafik_onayar": 1.0, "golge_kalitesi": 2.0, "msaa": 1.0,
 		"cozunurluk_olcegi": 0.8, "retro": 0.0, "kilic_kontrol": 0.0,
 		"kilic_menzil": 1.0, "kilic_agirlik": 0.0,
-		"arayuz_saydamligi": 1.0, "sarsinti": 1.0,
+		"arayuz_saydamligi": 1.0, "sarsinti": 1.0, "cinsiyet": 0.0,
 	}
 	ayarlari_yukle(varsayilan)
 	_sessiz = true

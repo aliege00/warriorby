@@ -276,6 +276,21 @@ var kule_sayisi := 0                # tamamlanan kule sayısı
 var kule_bitti := false             # üç kule de bitti mi?
 var _sarsinti := 0.0               # kamera sarsıntısı gücü (FAZ 2)
 
+# --- FAZ 9: görev ve kız karakter ---
+var cinsiyet := 0                 # 0 erkek, 1 kız
+var dusman_oldurulen := 0        # toplam öldürülen düşman
+var gorev_indeks := 0           # şu anki görev (GOREVLER içinde)
+var gorev_bitti := false        # tüm görevler bitti mi?
+const GOREVLER := [
+	{"ad": "İlk kuleyi fethet", "tip": "kule", "hedef": 1},
+	{"ad": "3 düşmanı yen", "tip": "oldur", "hedef": 3},
+	{"ad": "İkinci kuleyi fethet", "tip": "kule", "hedef": 2},
+	{"ad": "25 altın topla", "tip": "altin", "hedef": 25},
+	{"ad": "Üç kuleyi de fethet", "tip": "kule", "hedef": 3},
+	{"ad": "10 düşmanı yen", "tip": "oldur", "hedef": 10},
+]
+var _gorev_yazisi: Label
+
 # --- FAZ 6: düğmeli kontrolün savurma animasyonu ---
 var _vurus_asama := 0             # 0 yok, 1 savurma, 2 geri dönüş
 var _vurus_zaman := 0.0
@@ -313,7 +328,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_gorunum_guncelle)
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("FAZ 8 hazır: üç kule, taş yollar, geniş dünya")
+	_gorev_guncelle()
+	print("FAZ 9 hazır: kayıt, görev ve kız karakter")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -514,6 +530,7 @@ func _kilic_olustur(hedef: Node3D) -> Node3D:
 	yeni_kilic.set("sahip", oyuncu)
 	yeni_kilic.set("kamera", kamera_egik)
 	yeni_kilic.set("kol_ik", true)      # oyuncunun kolları görünür
+	yeni_kilic.set("cinsiyet", cinsiyet)   # FAZ 9: kız/erkek kol rengi
 	hedef.add_child(yeni_kilic)
 	return yeni_kilic
 
@@ -838,6 +855,7 @@ func _kule_zirve(govde: Node3D, indeks: int) -> void:
 		return
 	kule_tamam[indeks] = true
 	kule_sayisi += 1
+	_gorev_guncelle()
 	if kule_mesaji == null:
 		return
 	if kule_sayisi >= KULELER.size():
@@ -1031,6 +1049,25 @@ func _arayuz_olustur() -> void:
 	_kombo_yazisi.visible = false
 	katman.add_child(_kombo_yazisi)
 
+	# 5e) FAZ 9: görev yazısı (üst orta, kombo yazısının altında).
+	_gorev_yazisi = Label.new()
+	_gorev_yazisi.name = "GorevYazisi"
+	_gorev_yazisi.text = ""
+	_gorev_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gorev_yazisi.add_theme_font_size_override("font_size", 22)
+	_gorev_yazisi.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	_gorev_yazisi.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+	_gorev_yazisi.add_theme_constant_override("shadow_offset_x", 2)
+	_gorev_yazisi.add_theme_constant_override("shadow_offset_y", 2)
+	_gorev_yazisi.anchor_left = 0.5
+	_gorev_yazisi.anchor_right = 0.5
+	_gorev_yazisi.offset_left = -320.0
+	_gorev_yazisi.offset_right = 320.0
+	_gorev_yazisi.offset_top = 92.0
+	_gorev_yazisi.offset_bottom = 124.0
+	_gorev_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	katman.add_child(_gorev_yazisi)
+
 	# 6) Sağ üst köşe: duraklat düğmesi.
 	#    Kamera alanından sonra eklendiği için dokunmayı bu alır.
 	duraklat_dugmesi = DURAKLAT_DUGMESI_SCRIPT.new()
@@ -1117,6 +1154,7 @@ func _menu_olustur() -> void:
 		"kilic_agirlik": kilic_agirlik,
 		"arayuz_saydamligi": arayuz_saydamligi,
 		"sarsinti": sarsinti_gucu,
+		"cinsiyet": cinsiyet,
 	})
 
 	# Slot yazılarını oku.
@@ -1135,14 +1173,26 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 		oyuncu.call("durumu_yukle", veri["konum"], float(veri["can"]))
 		altin = int(veri.get("altin", 0))
 		_kuleler_yukle(int(veri.get("kule", 0)))
+		# FAZ 9: görev ve kız karakter ilerlemesini yükle.
+		cinsiyet = int(veri.get("cinsiyet", cinsiyet))
+		gorev_indeks = int(veri.get("gorev_indeks", 0))
+		dusman_oldurulen = int(veri.get("dusman_oldurulen", 0))
+		gorev_bitti = gorev_indeks >= GOREVLER.size()
 	else:
 		# Yeni oyun: eğitim alanının başlangıcı, can dolu.
 		oyuncu.call("durumu_yukle", Vector3(0.0, 0.1, 0.0), 100.0)
 		altin = 0
 		_kuleler_yukle(0)
+		gorev_indeks = 0
+		dusman_oldurulen = 0
+		gorev_bitti = false
 	_altin_guncelle()
 	_kombo_sifirla()
 	_son_can = 100.0
+	# FAZ 9: kılıç kol rengini uygula.
+	if kilic != null:
+		kilic.call("karakter_ayarla", cinsiyet)
+	_gorev_guncelle()
 	# Sandbox'ta eğitim gösterilmez.
 	if mod == "sandbox":
 		egitim_goruldu = true
@@ -1371,6 +1421,10 @@ func _ayar_degisti(anahtar: String, deger: float) -> void:
 			_arayuz_saydamligi_uygula()
 		"sarsinti":
 			sarsinti_gucu = clampf(deger, 0.0, 1.5)
+		"cinsiyet":
+			cinsiyet = clampi(int(deger), 0, 1)
+			if kilic != null:
+				kilic.call("karakter_ayarla", cinsiyet)
 	# FAZ 4: değişikliği hemen uygula.
 	_grafik_uygula()
 	_kilic_ayarlari_uygula()
@@ -1399,6 +1453,10 @@ func _slot_oku(mod: String, slot: int) -> Dictionary:
 		"altin": int(dosya.get_value("oyun", "altin", 0)),
 		# FAZ 8: eski kayıtta "kule" yoksa 0 okunur.
 		"kule": int(dosya.get_value("oyun", "kule", 0)),
+		# FAZ 9: görev ve kız karakter. Eski kayıtlarda yoksa varsayılan.
+		"cinsiyet": int(dosya.get_value("oyun", "cinsiyet", 0)),
+		"gorev_indeks": int(dosya.get_value("oyun", "gorev_indeks", 0)),
+		"dusman_oldurulen": int(dosya.get_value("oyun", "dusman_oldurulen", 0)),
 	}
 
 
@@ -1443,6 +1501,10 @@ func _oyunu_kaydet(mod: String, slot: int) -> void:
 	dosya.set_value("oyun", "altin", altin)
 	# FAZ 8: tamamlanan kule sayısı da kayda girer.
 	dosya.set_value("oyun", "kule", kule_sayisi)
+	# FAZ 9: görev ve kız karakter ilerlemesi.
+	dosya.set_value("oyun", "cinsiyet", cinsiyet)
+	dosya.set_value("oyun", "gorev_indeks", gorev_indeks)
+	dosya.set_value("oyun", "dusman_oldurulen", dusman_oldurulen)
 	dosya.save(_kayit_yolu(mod, slot))
 	oyun_slot = slot
 	_kayitlari_yenile()
@@ -1464,6 +1526,7 @@ func _ayarlari_kaydet() -> void:
 	dosya.set_value("oyun", "kilic_agirlik", kilic_agirlik)
 	dosya.set_value("oyun", "arayuz_saydamligi", arayuz_saydamligi)
 	dosya.set_value("oyun", "sarsinti", sarsinti_gucu)
+	dosya.set_value("oyun", "cinsiyet", cinsiyet)
 	dosya.save(AYAR_DOSYASI)
 
 
@@ -1485,6 +1548,7 @@ func _ayarlari_yukle() -> void:
 	kilic_agirlik = clampf(float(dosya.get_value("oyun", "kilic_agirlik", 0.0)), 0.0, 0.8)
 	arayuz_saydamligi = clampf(float(dosya.get_value("oyun", "arayuz_saydamligi", 1.0)), 0.35, 1.0)
 	sarsinti_gucu = clampf(float(dosya.get_value("oyun", "sarsinti", 1.0)), 0.0, 1.5)
+	cinsiyet = clampi(int(dosya.get_value("oyun", "cinsiyet", 0)), 0, 1)
 
 
 # --- Parçaları birbirine bağla ---
@@ -1733,6 +1797,8 @@ func _mesale_ekle(konum: Vector3) -> void:
 
 # --- Düşman öldü: altın ve belki iksir düşür ---
 func _dusman_oldu(konum: Vector3, _tip: String) -> void:
+	dusman_oldurulen += 1
+	_gorev_guncelle()
 	var adet := randi_range(1, 3)
 	for i in adet:
 		var kayma := Vector3(randf_range(-0.5, 0.5), 0.0, randf_range(-0.5, 0.5))
@@ -1758,6 +1824,7 @@ func _toplandi(tur: String, deger: float) -> void:
 	if tur == "altin":
 		altin += int(deger)
 		_altin_guncelle()
+		_gorev_guncelle()
 	elif tur == "iksir" and oyuncu != null:
 		oyuncu.call("can_artir", deger)
 
@@ -1766,6 +1833,36 @@ func _toplandi(tur: String, deger: float) -> void:
 func _altin_guncelle() -> void:
 	if _altin_yazisi != null:
 		_altin_yazisi.text = "ALTIN %d" % altin
+
+
+# --- FAZ 9: görev ilerlemesini hesapla ve arayüzü yenile ---
+func _gorev_guncelle() -> void:
+	if _gorev_yazisi == null:
+		return
+	if gorev_bitti or gorev_indeks >= GOREVLER.size():
+		gorev_bitti = true
+		_gorev_yazisi.text = "TÜM GÖREVLER TAMAM"
+		return
+	var g: Dictionary = GOREVLER[gorev_indeks]
+	var tip := str(g["tip"])
+	var hedef := int(g["hedef"])
+	var ilerleme := 0
+	match tip:
+		"kule":
+			ilerleme = kule_sayisi
+		"oldur":
+			ilerleme = dusman_oldurulen
+		"altin":
+			ilerleme = altin
+	_gorev_yazisi.text = "GÖREV: %s  (%d/%d)" % [str(g["ad"]), min(ilerleme, hedef), hedef]
+	if ilerleme >= hedef:
+		# Görev tamamlandı: bildir ve bir sonrakine geç.
+		if kule_mesaji != null:
+			kule_mesaji.call("goster", "GÖREV TAMAM", str(g["ad"]), KULE_CAN_BEKLEME)
+		gorev_indeks += 1
+		if gorev_indeks >= GOREVLER.size():
+			gorev_bitti = true
+		_gorev_guncelle()
 
 
 # --- Kombo yazısını büyüterek göster ---
