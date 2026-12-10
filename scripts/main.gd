@@ -1,7 +1,15 @@
 extends Node3D
 # ============================================================
-# FAZ 1-4: Birinci şahıs serbest kılıç, düşman yapay zekası,
-# gerçek insansı karakterler, PBR dokular ve grafik ayarları.
+# FAZ 1-5: Birinci şahıs serbest kılıç, düşman yapay zekası,
+# gerçek insansı karakterler, PBR dokular, grafik ayarları ve
+# yeni ana menü.
+# FAZ 5:
+#   - Ana menü baştan yazıldı: arkada canlı 3D kale (taş duvar,
+#     kuleler, meşaleler, sis, çok yavaş dönen kamera).
+#   - Cinzel yazı tipi, taş/ahşap düğmeler.
+#   - HİKAYE ve SANDBOX için ÜÇER kayıt slotu. Her modun kaydı
+#     ayrı dosyada tutulur: kayit_hikaye_1, kayit_sandbox_1 gibi.
+#   - Sandbox'ta eğitim gösterilmez.
 # FAZ 4:
 #   - Compatibility renderer kalır.
 #   - Düşük / Orta / Yüksek grafik ön ayarı.
@@ -119,8 +127,9 @@ const PS1_YUKSEKLIK := 180
 
 # --- Ayar ve kayıt dosyaları ---
 const AYAR_DOSYASI := "user://ayarlar.cfg"
-const KAYIT_SLOT_SAYISI := 3                         # Kaç kayıt slotu var
-const KAYIT_YOLU := "user://kayit_%d.cfg"           # %d = slot numarası (1..3)
+const KAYIT_SLOT_SAYISI := 3                         # Her modda kaç kayıt slotu var
+const KAYIT_YOLU := "user://kayit_%s_%d.cfg"        # %s = mod, %d = slot (1..3)
+const MODLAR := ["hikaye", "sandbox"]               # FAZ 5: iki oyun modu
 
 # --- Düğüm referansları ---
 var oyuncu: CharacterBody3D
@@ -158,7 +167,9 @@ var golge_kalitesi := 2                       # 0 kapalı, 1 düşük, 2 orta, 3
 var msaa := 1                                 # 0 kapalı, 1 = 2x, 2 = 4x
 var cozunurluk_olcegi := 0.8                  # 0.4 - 1.0
 var retro_acik := false                       # PS1 görünümü (varsayılan kapalı)
-var oyun_basladi := false                      # BAŞLA'ya basıldı mı?
+var oyun_basladi := false                      # Bir slottan oyun açıldı mı?
+var oyun_modu := "hikaye"                       # FAZ 5: "hikaye" veya "sandbox"
+var oyun_slot := 0                              # FAZ 5: açık kayıt slotu (0..2)
 
 # --- Eğitim durumu ---
 var egitim                         # Üst ortadaki eğitim kutusu
@@ -205,7 +216,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_gorunum_guncelle)
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("FAZ 4 hazır: grafik ön ayarları, gölge, MSAA, retro, rüzgar")
+	print("FAZ 5 hazır: 3D kale menüsü, Cinzel, hikaye/sandbox slotları")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -773,10 +784,11 @@ func _menu_olustur() -> void:
 	katman.add_child(ana_menu)
 
 	# Menüdeki düğmeler ve ayarlar ana sahneye bağlanır.
-	ana_menu.basla_basildi.connect(_oyunu_baslat)
-	ana_menu.ayar_degisti.connect(_ayar_degisti)
+	ana_menu.oyun_istendi.connect(_oyun_istendi)
 	ana_menu.kaydet_istendi.connect(_oyunu_kaydet)
-	ana_menu.yukle_istendi.connect(_oyunu_yukle)
+	ana_menu.devam_istendi.connect(_oyunu_baslat)
+	ana_menu.cikis_istendi.connect(_oyundan_cik)
+	ana_menu.ayar_degisti.connect(_ayar_degisti)
 
 	# Kayıtlı ayarları menüye de yansıt.
 	ana_menu.ayarlari_yukle(kamera_hassasiyeti, tarama_gucu, grafik_onayar,
@@ -786,15 +798,53 @@ func _menu_olustur() -> void:
 	_kayitlari_yenile()
 
 
+# --- FAZ 5: Menüden bir slot seçildi ---
+# Slot boşsa yeni oyun başlar; doluysa kayıt yüklenir.
+func _oyun_istendi(mod: String, slot: int) -> void:
+	oyun_modu = mod
+	oyun_slot = slot
+	var veri := _slot_oku(mod, slot)
+	if oyuncu == null:
+		return
+	if bool(veri["dolu"]):
+		oyuncu.call("durumu_yukle", veri["konum"], float(veri["can"]))
+	else:
+		# Yeni oyun: eğitim alanının başlangıcı, can dolu.
+		oyuncu.call("durumu_yukle", Vector3(0.0, 0.1, 0.0), 100.0)
+	# Sandbox'ta eğitim gösterilmez.
+	if mod == "sandbox":
+		egitim_goruldu = true
+	if joystick != null:
+		joystick._sifirla()
+	if kilic_joystick != null:
+		kilic_joystick._sifirla()
+	_menuyu_kapat()
+	_oyunu_baslat()
+
+
+# --- Menüyü kapat ve arka plandaki 3D sahneyi durdur ---
+func _menuyu_kapat() -> void:
+	if ana_menu == null:
+		return
+	ana_menu.visible = false
+	ana_menu.call("arka_plani_durdur")
+
+
 # --- BAŞLA / DEVAM: menüyü kapat, oyunu çalıştır ---
 func _oyunu_baslat() -> void:
 	oyun_basladi = true
+	_menuyu_kapat()
 	if arayuz_katmani != null:
 		arayuz_katmani.visible = true     # joystick ve düğmeler geri gelsin
 	get_tree().paused = false
-	# Eğitim yalnızca ilk başta ve sürerken başlamasın.
-	if not egitim_goruldu and not egitim_aktif:
+	# Eğitim yalnızca hikaye modunda ve ilk başta başlar.
+	if oyun_modu == "hikaye" and not egitim_goruldu and not egitim_aktif:
 		_egitim_baslat()
+
+
+# --- ÇIKIŞ: oyunu kapat ---
+func _oyundan_cik() -> void:
+	get_tree().quit()
 
 
 # --- Eğitim: ilk görevi başlat ---
@@ -931,7 +981,7 @@ func _oyunu_duraklat() -> void:
 		kamera_alani.call("sifirla")
 	# Duraklatınca kayıt slotlarının son hâlini göster.
 	_kayitlari_yenile()
-	ana_menu.menuyu_ac(oyun_basladi)      # devam eden oyunda "DEVAM" yazar
+	ana_menu.menuyu_ac(true)              # duraklatıldı: "DEVAM ET" görünür
 	get_tree().paused = true
 
 
@@ -958,15 +1008,15 @@ func _ayar_degisti(anahtar: String, deger: float) -> void:
 	_ayarlari_kaydet()
 
 
-# --- Slot numarasından dosya yolu (%d: 1, 2, 3) ---
-func _kayit_yolu(slot: int) -> String:
-	return KAYIT_YOLU % (slot + 1)
+# --- Dosya yolu: mod + slot (örnek: kayit_hikaye_2.cfg) ---
+func _kayit_yolu(mod: String, slot: int) -> String:
+	return KAYIT_YOLU % [mod, slot + 1]
 
 
-# --- Bir slotu dosyadan oku. Boşsa bos = true döner. ---
-func _slot_oku(slot: int) -> Dictionary:
+# --- Bir slotu dosyadan oku. Boşsa dolu = false döner. ---
+func _slot_oku(mod: String, slot: int) -> Dictionary:
 	var dosya := ConfigFile.new()
-	if dosya.load(_kayit_yolu(slot)) != OK:
+	if dosya.load(_kayit_yolu(mod, slot)) != OK:
 		return {"dolu": false}
 	return {
 		"dolu": true,
@@ -980,28 +1030,35 @@ func _slot_oku(slot: int) -> Dictionary:
 
 
 # --- Menüdeki slot yazılarını ve düğmelerini güncelle ---
+# FAZ 5: HİKAYE ve SANDBOX için ayrı ayrı üç slot.
 func _kayitlari_yenile() -> void:
 	if ana_menu == null:
 		return
-	var metinler: Array = []
-	var dolu_listesi: Array = []
-	for slot in KAYIT_SLOT_SAYISI:
-		var veri := _slot_oku(slot)
-		if bool(veri["dolu"]):
-			var konum: Vector3 = veri["konum"]
-			metinler.append("Slot %d: can %d — yer (%.1f, %.1f)" % [
-				slot + 1, int(round(float(veri["can"]))), konum.x, konum.z
-			])
-			dolu_listesi.append(true)
-		else:
-			metinler.append("Slot %d: boş" % (slot + 1))
-			dolu_listesi.append(false)
-	ana_menu.kayitlari_goster(metinler, dolu_listesi, oyun_basladi)
+	for mod in MODLAR:
+		var metinler: Array = []
+		var dolu_listesi: Array = []
+		for slot in KAYIT_SLOT_SAYISI:
+			var veri := _slot_oku(mod, slot)
+			if bool(veri["dolu"]):
+				var konum: Vector3 = veri["konum"]
+				metinler.append("SLOT %d\nCan %d — yer (%.1f, %.1f)" % [
+					slot + 1, int(round(float(veri["can"]))), konum.x, konum.z
+				])
+				dolu_listesi.append(true)
+			else:
+				metinler.append("SLOT %d\nBoş — yeni oyun" % (slot + 1))
+				dolu_listesi.append(false)
+		# Yalnızca açık oyunun moduna kaydedilebilir.
+		var kaydedilebilir: bool = oyun_basladi and str(mod) == oyun_modu
+		ana_menu.kayitlari_goster(mod, metinler, dolu_listesi, kaydedilebilir)
 
 
-# --- KAYDET: oyuncunun yeri ve canı dosyaya yazılır ---
-func _oyunu_kaydet(slot: int) -> void:
+# --- KAYDET: oyuncunun yeri ve canı seçilen modun slotuna yazılır ---
+func _oyunu_kaydet(mod: String, slot: int) -> void:
 	if oyuncu == null:
+		return
+	# Açık oyunun modu ile kaydedilen slot aynı olmalı.
+	if mod != oyun_modu:
 		return
 	var konum := oyuncu.global_position
 	var dosya := ConfigFile.new()
@@ -1009,24 +1066,9 @@ func _oyunu_kaydet(slot: int) -> void:
 	dosya.set_value("oyun", "y", konum.y)
 	dosya.set_value("oyun", "z", konum.z)
 	dosya.set_value("oyun", "can", float(oyuncu.get("can")))
-	dosya.save(_kayit_yolu(slot))
+	dosya.save(_kayit_yolu(mod, slot))
+	oyun_slot = slot
 	_kayitlari_yenile()
-
-
-# --- YÜKLE: kayıtlı yeri ve canı geri getir, oyunu başlat ---
-func _oyunu_yukle(slot: int) -> void:
-	var veri := _slot_oku(slot)
-	if not bool(veri["dolu"]):
-		return
-	if oyuncu == null:
-		return
-	oyuncu.call("durumu_yukle", veri["konum"], float(veri["can"]))
-	if joystick != null:
-		joystick._sifirla()
-	if kilic_joystick != null:
-		kilic_joystick._sifirla()
-	ana_menu.visible = false
-	_oyunu_baslat()
 
 
 # --- Ayarları dosyaya yaz (user://ayarlar.cfg) ---

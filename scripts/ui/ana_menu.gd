@@ -1,43 +1,49 @@
 extends Control
 # ============================================================
-# 6. ADIM: Ana menü ve ayarlar.
-# Oyun açılınca bu menü gelir. Oyun bu sırada durur.
-#   - BAŞLA  : menüyü kapatır, oyun başlar (oyun başladıysa DEVAM)
-#   - KAYITLAR: 3 kayıt slotu; KAYDET ve YÜKLE düğmeleri
-#   - AYARLAR: ayar panelini açar
-#   - GERİ   : açık paneli kapatır
-# Ayarlar (FAZ 4):
-#   - Grafik ön ayarı: Düşük / Orta / Yüksek
-#   - Gölge kalitesi, MSAA, çözünürlük ölçeği (ayrı ayrı)
-#   - PS1 retro görünümü (varsayılan kapalı)
-#   - Kamera hassasiyeti, CRT gücü
-# Menü tamamen kodla kurulur. Resim dosyası gerekmez.
+# FAZ 5: ANA MENÜ BAŞTAN YENİLENDİ.
+#   - Arkada CANLI 3D kale sahnesi: taş duvar, kuleler, meşaleler,
+#     sis ve çok yavaş dönen kamera (menu_sahnesi.gd).
+#   - Cinzel yazı tipi (assets/fonts/Cinzel.ttf).
+#   - Taş ve ahşap dokulu düğmeler.
+#   - HİKAYE ve SANDBOX için ÜÇER kayıt slotu. Slota dokun:
+#     boşsa yeni oyun başlar, doluysa kayıt yüklenir.
+#   - Her slotun yanında KAYDET düğmesi var (oyun başladıktan sonra).
+#   - AYARLAR paneli FAZ 4 ayarlarını korur.
+#   - Duraklatınca DEVAM ET düğmesi görünür.
+# Menü tamamen kodla kurulur.
 # ============================================================
 
-# Menü, ana sahneye iki bilgi yollar:
-signal basla_basildi                                  # BAŞLA düğmesine basıldı
-signal ayar_degisti(anahtar: String, deger: float)    # Bir ayar değişti
-signal kaydet_istendi(slot: int)                      # KAYDET düğmesi (0,1,2)
-signal yukle_istendi(slot: int)                       # YÜKLE düğmesi (0,1,2)
+# Menü, ana sahneye bilgi yollar:
+signal oyun_istendi(mod: String, slot: int)         # Slot düğmesi: oyunu başlat / yükle
+signal kaydet_istendi(mod: String, slot: int)       # KAYDET düğmesi
+signal devam_istendi                                 # Oyunu duraklatmadan geri dön
+signal ayar_degisti(anahtar: String, deger: float)   # Bir ayar değişti
+signal cikis_istendi                                 # OYUNDAN ÇIK
 
-const SLOT_SAYISI := 3                                 # Kayıt slotu sayısı
+const SLOT_SAYISI := 3
+const FONT := preload("res://assets/fonts/Cinzel.ttf")
+const MENU_SAHNESI := preload("res://scripts/ui/menu_sahnesi.gd")
 
 # --- Renkler ---
-const RENK_ALTIN := Color(0.95, 0.8, 0.35)      # başlık ve düğme yazısı
-const RENK_YAZI := Color(0.88, 0.88, 0.92)      # normal yazı
-const RENK_SOLUK := Color(0.6, 0.62, 0.68)      # soluk yazı
-const RENK_ARKA := Color(0.05, 0.06, 0.09, 0.98)  # menü arka planı
-const RENK_DUGME := Color(0.12, 0.14, 0.2, 1.0)   # düğme yüzeyi
+const RENK_ALTIN := Color(0.96, 0.82, 0.44)
+const RENK_YAZI := Color(0.9, 0.88, 0.82)
+const RENK_SOLUK := Color(0.65, 0.65, 0.7)
+const RENK_YAZI_DUGME := Color(0.97, 0.93, 0.84)
+const RENK_CIZGI := Color(0.62, 0.5, 0.25)
 
 # --- Ölçüler ---
-const DUGME_BOYUT := Vector2(440.0, 92.0)
-const BASLIK_BOYUT := 72
+const DUGME_GENISLIK := 660.0
+const DUGME_YUKSEKLIK := 92.0
+const SLOT_YUKSEKLIK := 104.0
+const BASLIK_BOYUT := 104
+const PANEL_BASLIK_BOYUT := 54
 const YAZI_BOYUT := 26
 
+const TAS_DOKU := "res://assets/dokular/tas_renk.jpg"
+const AHSAP_DOKU := "res://assets/dokular/ahsap_renk.jpg"
+
 # --- FAZ 4: grafik seçenekleri ---
-# Ön ayar seçilince gölge, MSAA ve ölçek de bu değerlere çekilir.
 const ON_AYAR_ADLARI := ["Düşük", "Orta", "Yüksek"]
-# [gölge kalitesi, msaa, çözünürlük ölçeği]
 const ON_AYAR_DEGERLERI := [[1, 0, 0.6], [2, 1, 0.8], [3, 2, 1.0]]
 const GOLGE_ADLARI := ["Kapalı", "Düşük", "Orta", "Yüksek"]
 const MSAA_ADLARI := ["Kapalı", "2×", "4×"]
@@ -45,8 +51,19 @@ const OLCEK_DEGERLERI := [0.5, 0.6, 0.75, 1.0]
 const OLCEK_ADLARI := ["%50", "%60", "%75", "%100"]
 
 # --- Düğüm referansları ---
-var _ana_kutu: VBoxContainer     # BAŞLA / AYARLAR düğmeleri
-var _ayar_kutusu: VBoxContainer  # ayar kaydırıcıları
+var _menu_gorunumu: SubViewport        # Arkadaki 3D kale sahnesi
+var _paneller := {}                    # "ana", "hikaye", "sandbox", "ayarlar"
+var _acik_panel := "ana"
+
+var _devam_dugmesi: Button
+var _baslik: Label
+var _alt_baslik: Label
+
+# Her mod için 3 slot düğmesi ve 3 KAYDET düğmesi.
+var _slot_dugmeleri := {"hikaye": [], "sandbox": []}
+var _slot_kaydet_dugmeleri := {"hikaye": [], "sandbox": []}
+
+var _ayar_kutusu: VBoxContainer
 var _kamera_kaydirici: HSlider
 var _crt_kaydirici: HSlider
 var _onayar_secim: OptionButton
@@ -54,110 +71,234 @@ var _golge_secim: OptionButton
 var _msaa_secim: OptionButton
 var _olcek_secim: OptionButton
 var _retro_dugmesi: CheckButton
-var _basla_dugmesi: Button
-var _kayit_kutusu: VBoxContainer
-var _slot_yazilari: Array[Label] = []              # Her slotun durum yazısı
-var _slot_kaydet_dugmeleri: Array[Button] = []     # Her slotun KAYDET düğmesi
-var _slot_yukle_dugmeleri: Array[Button] = []      # Her slotun YÜKLE düğmesi
 var _kamera_deger: Label
 var _crt_deger: Label
-var _sessiz := false             # true iken kaydırıcı değişimi sinyal yollamaz
+var _sessiz := false                   # true iken kaydırıcı sinyal yollamaz
 
 
 func _ready() -> void:
-	# Menü ekranın tamamını kaplar. Altındaki düğmelere dokunma geçmez.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	# 1) Koyu arka plan
-	var arka := ColorRect.new()
-	arka.color = RENK_ARKA
-	arka.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(arka)
-	arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_arka_plan_olustur()
 
-	# 2) Ekranın ortasına yerleşen kutu
+	# Ekranın ortasına yerleşen sütun.
 	var orta := CenterContainer.new()
 	add_child(orta)
 	orta.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var sutun := VBoxContainer.new()
 	sutun.alignment = BoxContainer.ALIGNMENT_CENTER
-	sutun.add_theme_constant_override("separation", 16)
+	sutun.add_theme_constant_override("separation", 14)
 	orta.add_child(sutun)
 
-	# 3) Ana kutu: başlık + düğmeler
-	_ana_kutu = VBoxContainer.new()
-	_ana_kutu.add_theme_constant_override("separation", 18)
-	sutun.add_child(_ana_kutu)
+	_ana_panel_olustur(sutun)
+	_hikaye_panel_olustur(sutun)
+	_sandbox_panel_olustur(sutun)
+	_ayarlar_panel_olustur(sutun)
 
-	var baslik := _yazi("ŞÖVALYE", BASLIK_BOYUT, RENK_ALTIN)
-	baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_ana_kutu.add_child(baslik)
+	_panel_goster("ana")
+	_deger_yazilari()
 
-	var altyazi := _yazi("Kılıç ve kule macerası", YAZI_BOYUT, RENK_SOLUK)
-	altyazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_ana_kutu.add_child(altyazi)
 
-	_ana_kutu.add_child(_bosluk(24.0))
+# ============================================================
+# ARKA PLAN: canlı 3D kale
+# ============================================================
+func _arka_plan_olustur() -> void:
+	_menu_gorunumu = SubViewport.new()
+	_menu_gorunumu.name = "MenuDunyasi"
+	_menu_gorunumu.size = Vector2i(640, 360)                 # küçük tut: ucuz ve yeterli
+	_menu_gorunumu.msaa_3d = Viewport.MSAA_2X
+	_menu_gorunumu.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_menu_gorunumu.handle_input_locally = false
+	add_child(_menu_gorunumu)
 
-	_basla_dugmesi = _dugme("BAŞLA")
-	_basla_dugmesi.pressed.connect(_basla_bas)
-	_ana_kutu.add_child(_basla_dugmesi)
+	var sahne := MENU_SAHNESI.new()
+	sahne.name = "KaleSahnesi"
+	_menu_gorunumu.add_child(sahne)
 
-	var kayit_dugmesi := _dugme("KAYITLAR")
-	kayit_dugmesi.pressed.connect(_kayitlari_ac)
-	_ana_kutu.add_child(kayit_dugmesi)
+	# 3D görüntüyü ekrana kaplayan resim.
+	var resim := TextureRect.new()
+	resim.name = "KaleGoruntusu"
+	resim.texture = _menu_gorunumu.get_texture()
+	resim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	resim.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	resim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(resim)
+	resim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var ayarlar_dugmesi := _dugme("AYARLAR")
-	ayarlar_dugmesi.pressed.connect(_ayarlari_ac)
-	_ana_kutu.add_child(ayarlar_dugmesi)
+	# Yazılar okunsun diye hafif karartma.
+	var karartma := ColorRect.new()
+	karartma.color = Color(0.02, 0.03, 0.05, 0.42)
+	karartma.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(karartma)
+	karartma.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	# 4) Ayar kutusu: ilk açılışta gizli
+
+# Menü kapanınca 3D sahneyi çizmeyi bırak (pil ve hız için).
+func arka_plani_durdur() -> void:
+	if _menu_gorunumu != null:
+		_menu_gorunumu.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func arka_plani_baslat() -> void:
+	if _menu_gorunumu != null:
+		_menu_gorunumu.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
+
+# ============================================================
+# PANELLER
+# ============================================================
+func _yeni_panel(ebeveyn: VBoxContainer, ad: String) -> VBoxContainer:
+	var kutu := VBoxContainer.new()
+	kutu.name = ad
+	kutu.add_theme_constant_override("separation", 12)
+	ebeveyn.add_child(kutu)
+	_paneller[ad] = kutu
+	return kutu
+
+
+func _ana_panel_olustur(ebeveyn: VBoxContainer) -> void:
+	var kutu := _yeni_panel(ebeveyn, "ana")
+
+	_baslik = _yazi("ŞÖVALYE", BASLIK_BOYUT, RENK_ALTIN)
+	_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kutu.add_child(_baslik)
+
+	_alt_baslik = _yazi("Kılıç ve kule macerası", YAZI_BOYUT, RENK_SOLUK)
+	_alt_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kutu.add_child(_alt_baslik)
+
+	kutu.add_child(_bosluk(18.0))
+
+	# Duraklatınca en üstte "DEVAM ET" görünür.
+	_devam_dugmesi = _dugme("DEVAM ET", false)
+	_devam_dugmesi.pressed.connect(_devam_bas)
+	_devam_dugmesi.visible = false
+	kutu.add_child(_devam_dugmesi)
+
+	var hikaye := _dugme("HİKAYE", true)
+	hikaye.pressed.connect(_panel_goster.bind("hikaye"))
+	kutu.add_child(hikaye)
+
+	var sandbox := _dugme("SANDBOX", true)
+	sandbox.pressed.connect(_panel_goster.bind("sandbox"))
+	kutu.add_child(sandbox)
+
+	var ayarlar := _dugme("AYARLAR", false)
+	ayarlar.pressed.connect(_panel_goster.bind("ayarlar"))
+	kutu.add_child(ayarlar)
+
+	var cikis := _dugme("ÇIKIŞ", false)
+	cikis.pressed.connect(_cikis_bas)
+	kutu.add_child(cikis)
+
+
+# --- Hikaye ve Sandbox panelleri aynı düzende üç slot gösterir ---
+func _mod_panel_olustur(ebeveyn: VBoxContainer, mod: String, baslik: String,
+		aciklama: String) -> void:
+	var kutu := _yeni_panel(ebeveyn, mod)
+
+	var ust := _yazi(baslik, PANEL_BASLIK_BOYUT, RENK_ALTIN)
+	ust.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kutu.add_child(ust)
+
+	var alt := _yazi(aciklama, 22, RENK_SOLUK)
+	alt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kutu.add_child(alt)
+	kutu.add_child(_bosluk(10.0))
+
+	for i in SLOT_SAYISI:
+		var satir := HBoxContainer.new()
+		satir.add_theme_constant_override("separation", 10)
+		kutu.add_child(satir)
+
+		# Slot düğmesi: boşsa yeni oyun, doluysa yükle.
+		var slot_dugme := _dugme("SLOT %d\nBoş — yeni oyun" % (i + 1), false)
+		slot_dugme.custom_minimum_size = Vector2(DUGME_GENISLIK - 130.0, SLOT_YUKSEKLIK)
+		slot_dugme.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_dugme.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		slot_dugme.add_theme_font_size_override("font_size", 24)
+		slot_dugme.pressed.connect(_slot_bas.bind(mod, i))
+		satir.add_child(slot_dugme)
+		_slot_dugmeleri[mod].append(slot_dugme)
+
+		# KAYDET: oyundaki yeri bu slota yazar.
+		var kaydet := _dugme("KAYDET", true)
+		kaydet.custom_minimum_size = Vector2(120.0, SLOT_YUKSEKLIK)
+		kaydet.add_theme_font_size_override("font_size", 20)
+		kaydet.pressed.connect(_kaydet_bas.bind(mod, i))
+		kaydet.disabled = true
+		satir.add_child(kaydet)
+		_slot_kaydet_dugmeleri[mod].append(kaydet)
+
+	kutu.add_child(_bosluk(6.0))
+
+	var geri := _dugme("GERİ", false)
+	geri.pressed.connect(_panel_goster.bind("ana"))
+	kutu.add_child(geri)
+
+
+func _hikaye_panel_olustur(ebeveyn: VBoxContainer) -> void:
+	_mod_panel_olustur(ebeveyn, "hikaye", "HİKAYE",
+		"Eğitimle başla, kuleyi fethet.")
+
+
+func _sandbox_panel_olustur(ebeveyn: VBoxContainer) -> void:
+	_mod_panel_olustur(ebeveyn, "sandbox", "SANDBOX",
+		"Serbest oyna; eğitim yok.")
+
+
+# ============================================================
+# AYARLAR PANELİ (FAZ 4 ayarları korunur)
+# ============================================================
+func _ayarlar_panel_olustur(ebeveyn: VBoxContainer) -> void:
+	var kaydir := ScrollContainer.new()
+	kaydir.name = "AyarKaydirma"
+	kaydir.custom_minimum_size = Vector2(DUGME_GENISLIK, 560.0)
+	kaydir.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ebeveyn.add_child(kaydir)
+	_paneller["ayarlar"] = kaydir
+
 	_ayar_kutusu = VBoxContainer.new()
-	_ayar_kutusu.add_theme_constant_override("separation", 12)
-	_ayar_kutusu.visible = false
-	sutun.add_child(_ayar_kutusu)
+	_ayar_kutusu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ayar_kutusu.add_theme_constant_override("separation", 10)
+	kaydir.add_child(_ayar_kutusu)
 
-	var ayar_baslik := _yazi("AYARLAR", 44, RENK_ALTIN)
-	ayar_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_ayar_kutusu.add_child(ayar_baslik)
+	var baslik := _yazi("AYARLAR", PANEL_BASLIK_BOYUT, RENK_ALTIN)
+	baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ayar_kutusu.add_child(baslik)
 
-	# 4a) FAZ 4: grafik ön ayarı
 	_ayar_kutusu.add_child(_yazi("Grafik ön ayarı", YAZI_BOYUT, RENK_YAZI))
 	_onayar_secim = _secim(ON_AYAR_ADLARI, 1)
 	_onayar_secim.item_selected.connect(_onayar_degisti)
 	_ayar_kutusu.add_child(_onayar_secim)
 
-	# 4b) Gölge kalitesi
 	_ayar_kutusu.add_child(_yazi("Gölge kalitesi", YAZI_BOYUT, RENK_YAZI))
 	_golge_secim = _secim(GOLGE_ADLARI, 2)
 	_golge_secim.item_selected.connect(_golge_degisti)
 	_ayar_kutusu.add_child(_golge_secim)
 
-	# 4c) MSAA
 	_ayar_kutusu.add_child(_yazi("Kenar yumuşatma (MSAA)", YAZI_BOYUT, RENK_YAZI))
 	_msaa_secim = _secim(MSAA_ADLARI, 1)
 	_msaa_secim.item_selected.connect(_msaa_degisti)
 	_ayar_kutusu.add_child(_msaa_secim)
 
-	# 4d) Çözünürlük ölçeği
 	_ayar_kutusu.add_child(_yazi("Çözünürlük ölçeği", YAZI_BOYUT, RENK_YAZI))
 	_olcek_secim = _secim(OLCEK_ADLARI, 2)
 	_olcek_secim.item_selected.connect(_olcek_degisti)
 	_ayar_kutusu.add_child(_olcek_secim)
 
-	# 4e) PS1 retro görünümü (varsayılan kapalı)
 	_retro_dugmesi = CheckButton.new()
 	_retro_dugmesi.text = "PS1 retro görünümü"
+	_retro_dugmesi.add_theme_font_override("font", FONT)
 	_retro_dugmesi.add_theme_font_size_override("font_size", YAZI_BOYUT)
 	_retro_dugmesi.add_theme_color_override("font_color", RENK_YAZI)
-	_retro_dugmesi.custom_minimum_size = Vector2(440.0, 56.0)
+	_retro_dugmesi.custom_minimum_size = Vector2(DUGME_GENISLIK, 56.0)
 	_retro_dugmesi.button_pressed = false
 	_retro_dugmesi.toggled.connect(_retro_degisti)
 	_ayar_kutusu.add_child(_retro_dugmesi)
 
-	# 4f) Kamera hassasiyeti
 	_kamera_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
 	_ayar_kutusu.add_child(_kamera_deger)
 	_kamera_kaydirici = HSlider.new()
@@ -165,11 +306,10 @@ func _ready() -> void:
 	_kamera_kaydirici.max_value = 0.60
 	_kamera_kaydirici.step = 0.01
 	_kamera_kaydirici.value = 0.22
-	_kamera_kaydirici.custom_minimum_size = Vector2(440.0, 40.0)
+	_kamera_kaydirici.custom_minimum_size = Vector2(DUGME_GENISLIK, 40.0)
 	_kamera_kaydirici.value_changed.connect(_kamera_degisti)
 	_ayar_kutusu.add_child(_kamera_kaydirici)
 
-	# 4g) CRT gücü (yalnızca retro açıkken görünür etkisi var)
 	_crt_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
 	_ayar_kutusu.add_child(_crt_deger)
 	_crt_kaydirici = HSlider.new()
@@ -177,89 +317,77 @@ func _ready() -> void:
 	_crt_kaydirici.max_value = 0.8
 	_crt_kaydirici.step = 0.02
 	_crt_kaydirici.value = 0.22
-	_crt_kaydirici.custom_minimum_size = Vector2(440.0, 40.0)
+	_crt_kaydirici.custom_minimum_size = Vector2(DUGME_GENISLIK, 40.0)
 	_crt_kaydirici.value_changed.connect(_crt_degisti)
 	_ayar_kutusu.add_child(_crt_kaydirici)
 
-	_ayar_kutusu.add_child(_bosluk(12.0))
+	_ayar_kutusu.add_child(_bosluk(10.0))
 
-	var geri_dugmesi := _dugme("GERİ")
-	geri_dugmesi.pressed.connect(_ayarlari_kapat)
-	_ayar_kutusu.add_child(geri_dugmesi)
-
-	# 5) Kayıt kutusu: 3 slot. Her slotta bir durum yazısı ve iki düğme.
-	_kayit_kutusu = VBoxContainer.new()
-	_kayit_kutusu.add_theme_constant_override("separation", 8)
-	_kayit_kutusu.visible = false
-	sutun.add_child(_kayit_kutusu)
-
-	var kayit_baslik := _yazi("KAYITLAR", 44, RENK_ALTIN)
-	kayit_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_kayit_kutusu.add_child(kayit_baslik)
-
-	for i in SLOT_SAYISI:
-		var etiket := _yazi("Slot %d: boş" % (i + 1), YAZI_BOYUT, RENK_YAZI)
-		_kayit_kutusu.add_child(etiket)
-		_slot_yazilari.append(etiket)
-
-		var dugme_satiri := HBoxContainer.new()
-		dugme_satiri.add_theme_constant_override("separation", 12)
-		_kayit_kutusu.add_child(dugme_satiri)
-
-		var kaydet_dugmesi := _kucuk_dugme("KAYDET")
-		kaydet_dugmesi.pressed.connect(_kaydet_bas.bind(i))
-		dugme_satiri.add_child(kaydet_dugmesi)
-		_slot_kaydet_dugmeleri.append(kaydet_dugmesi)
-
-		var yukle_dugmesi := _kucuk_dugme("YÜKLE")
-		yukle_dugmesi.pressed.connect(_yukle_bas.bind(i))
-		dugme_satiri.add_child(yukle_dugmesi)
-		_slot_yukle_dugmeleri.append(yukle_dugmesi)
-
-	_kayit_kutusu.add_child(_bosluk(10.0))
-
-	var kayit_geri := _dugme("GERİ")
-	kayit_geri.pressed.connect(_kayitlari_kapat)
-	_kayit_kutusu.add_child(kayit_geri)
-
-	_deger_yazilari()
+	var geri := _dugme("GERİ", false)
+	geri.pressed.connect(_panel_goster.bind("ana"))
+	_ayar_kutusu.add_child(geri)
 
 
-# --- Kısa yardımcılar: yazı, düğme, boşluk ---
+# ============================================================
+# YARDIMCI ÇİZİM
+# ============================================================
 func _yazi(metin: String, boyut: int, renk: Color) -> Label:
 	var etiket := Label.new()
 	etiket.text = metin
+	etiket.add_theme_font_override("font", FONT)
 	etiket.add_theme_font_size_override("font_size", boyut)
 	etiket.add_theme_color_override("font_color", renk)
+	etiket.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	etiket.add_theme_constant_override("shadow_offset_x", 2)
+	etiket.add_theme_constant_override("shadow_offset_y", 2)
 	return etiket
 
 
-func _dugme(metin: String) -> Button:
+func _doku_stil(doku_yolu: String, ton: Color, _kenar: Color) -> StyleBoxTexture:
+	var stil := StyleBoxTexture.new()
+	stil.texture = load(doku_yolu)
+	stil.modulate_color = ton
+	# Yazı kenardan boşluk alır.
+	stil.content_margin_left = 22.0
+	stil.content_margin_right = 22.0
+	stil.content_margin_top = 12.0
+	stil.content_margin_bottom = 12.0
+	return stil
+
+
+func _dugme(metin: String, ahsap: bool) -> Button:
 	var dugme := Button.new()
 	dugme.text = metin
-	dugme.custom_minimum_size = DUGME_BOYUT
-	dugme.add_theme_font_size_override("font_size", 34)
-	dugme.add_theme_color_override("font_color", RENK_ALTIN)
+	dugme.custom_minimum_size = Vector2(DUGME_GENISLIK, DUGME_YUKSEKLIK)
+	dugme.add_theme_font_override("font", FONT)
+	dugme.add_theme_font_size_override("font_size", 30)
+	dugme.add_theme_color_override("font_color", RENK_YAZI_DUGME)
 	dugme.add_theme_color_override("font_hover_color", Color.WHITE)
-	dugme.add_theme_color_override("font_pressed_color", Color.WHITE)
+	dugme.add_theme_color_override("font_pressed_color", Color(1.0, 0.92, 0.7))
+	dugme.add_theme_color_override("font_disabled_color", Color(0.55, 0.55, 0.58))
+	dugme.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+	dugme.add_theme_constant_override("shadow_offset_x", 2)
+	dugme.add_theme_constant_override("shadow_offset_y", 2)
 
-	# Düğmeye koyu, sade bir yüzey ver.
-	var stil := StyleBoxFlat.new()
-	stil.bg_color = RENK_DUGME
-	stil.border_color = RENK_ALTIN
-	stil.set_border_width_all(2)
-	stil.set_corner_radius_all(10)
-	dugme.add_theme_stylebox_override("normal", stil)
-	dugme.add_theme_stylebox_override("hover", stil)
-	dugme.add_theme_stylebox_override("pressed", stil)
+	# Taş ya da ahşap doku; ton koyu, yazı okunur.
+	var doku := AHSAP_DOKU if ahsap else TAS_DOKU
+	var normal_ton := Color(0.55, 0.45, 0.34) if ahsap else Color(0.5, 0.52, 0.58)
+	var kenar := Color(0.75, 0.62, 0.32) if ahsap else RENK_CIZGI
+	dugme.add_theme_stylebox_override("normal", _doku_stil(doku, normal_ton, kenar))
+	dugme.add_theme_stylebox_override("hover",
+		_doku_stil(doku, normal_ton.lightened(0.18), RENK_ALTIN))
+	dugme.add_theme_stylebox_override("pressed",
+		_doku_stil(doku, normal_ton.darkened(0.2), RENK_ALTIN))
+	dugme.add_theme_stylebox_override("disabled",
+		_doku_stil(doku, Color(0.25, 0.25, 0.27), Color(0.35, 0.35, 0.4)))
 	dugme.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return dugme
 
 
-# --- FAZ 4: seçenek listesi (OptionButton) ---
 func _secim(adlar: Array, secili: int) -> OptionButton:
 	var secim := OptionButton.new()
-	secim.custom_minimum_size = Vector2(440.0, 58.0)
+	secim.custom_minimum_size = Vector2(DUGME_GENISLIK, 58.0)
+	secim.add_theme_font_override("font", FONT)
 	secim.add_theme_font_size_override("font_size", 24)
 	for ad in adlar:
 		secim.add_item(str(ad))
@@ -267,17 +395,42 @@ func _secim(adlar: Array, secili: int) -> OptionButton:
 	return secim
 
 
-func _kucuk_dugme(metin: String) -> Button:
-	var dugme := _dugme(metin)
-	dugme.custom_minimum_size = Vector2(210.0, 66.0)
-	dugme.add_theme_font_size_override("font_size", 26)
-	return dugme
-
-
 func _bosluk(yukseklik: float) -> Control:
 	var bos := Control.new()
 	bos.custom_minimum_size = Vector2(0.0, yukseklik)
 	return bos
+
+
+# ============================================================
+# PANEL / DURUM
+# ============================================================
+func _panel_goster(ad: String) -> void:
+	_acik_panel = ad
+	for anahtar in _paneller:
+		var dugum: Control = _paneller[anahtar]
+		dugum.visible = (anahtar == ad)
+
+
+# Menüyü aç. devam = true ise "DEVAM ET" düğmesi görünür.
+func menuyu_ac(devam: bool) -> void:
+	visible = true
+	arka_plani_baslat()
+	_devam_dugmesi.visible = devam
+	_alt_baslik.text = "Duraklatıldı" if devam else "Kılıç ve kule macerası"
+	_panel_goster("ana")
+
+
+# --- Kayıt slotlarını güncelle ---
+# mod: "hikaye" veya "sandbox"
+# metinler: üç slotun yazısı, dolu: üç slot dolu mu, kaydedilebilir: oyun başladı mı?
+func kayitlari_goster(mod: String, metinler: Array, dolu: Array,
+		kaydedilebilir: bool) -> void:
+	if not _slot_dugmeleri.has(mod):
+		return
+	for i in SLOT_SAYISI:
+		if i < metinler.size():
+			_slot_dugmeleri[mod][i].text = str(metinler[i])
+		_slot_kaydet_dugmeleri[mod][i].disabled = not kaydedilebilir
 
 
 # --- Kenardaki değer yazılarını güncelle ---
@@ -289,7 +442,7 @@ func _deger_yazilari() -> void:
 # --- Dışarıdan ayar yükleme (kayıtlı değerler) ---
 func ayarlari_yukle(kamera: float, crt: float, onayar: int, golge: int,
 		msaa: int, olcek: float, retro: bool) -> void:
-	_sessiz = true   # yükleme sırasında sinyal yollama
+	_sessiz = true
 	_kamera_kaydirici.value = kamera
 	_crt_kaydirici.value = crt
 	_onayar_secim.selected = clampi(onayar, 0, 2)
@@ -305,7 +458,9 @@ func ayarlari_yukle(kamera: float, crt: float, onayar: int, golge: int,
 	_deger_yazilari()
 
 
-# --- Kaydırıcı / seçim olayları ---
+# ============================================================
+# OLAYLAR
+# ============================================================
 func _kamera_degisti(yeni_deger: float) -> void:
 	_deger_yazilari()
 	if not _sessiz:
@@ -318,13 +473,11 @@ func _crt_degisti(yeni_deger: float) -> void:
 		ayar_degisti.emit("tarama_gucu", yeni_deger)
 
 
-# --- FAZ 4: ön ayar değişti. Gölge, MSAA ve ölçeği de ayarla. ---
 func _onayar_degisti(sira: int) -> void:
 	if _sessiz:
 		return
 	ayar_degisti.emit("grafik_onayar", float(sira))
 	var degerler: Array = ON_AYAR_DEGERLERI[sira]
-	# Menüdeki diğer seçimleri de güncelle.
 	_golge_secim.selected = int(degerler[0])
 	_msaa_secim.selected = int(degerler[1])
 	var sira_olcek := OLCEK_DEGERLERI.find(degerler[2])
@@ -354,58 +507,17 @@ func _retro_degisti(acik: bool) -> void:
 		ayar_degisti.emit("retro", 1.0 if acik else 0.0)
 
 
-# --- Menüyü tekrar aç (duraklat düğmesinden) ---
-# devam = true ise oyun zaten başlamıştır, düğme "DEVAM" yazar.
-func menuyu_ac(devam: bool) -> void:
-	visible = true
-	_ayar_kutusu.visible = false
-	_kayit_kutusu.visible = false
-	_ana_kutu.visible = true
-	_basla_dugmesi.text = "DEVAM" if devam else "BAŞLA"
+func _slot_bas(mod: String, slot: int) -> void:
+	oyun_istendi.emit(mod, slot)
 
 
-# --- Kayıt slotlarını güncelle ---
-# metinler: her slot için gösterilecek yazı (3 tane)
-# dolu    : her slotta kayıt var mı (3 tane)
-# kaydedilebilir: oyun başladı mı? Başlamadıysa KAYDET kapalı.
-func kayitlari_goster(metinler: Array, dolu: Array, kaydedilebilir: bool) -> void:
-	for i in _slot_yazilari.size():
-		if i < metinler.size():
-			_slot_yazilari[i].text = str(metinler[i])
-		if i < dolu.size():
-			_slot_yukle_dugmeleri[i].disabled = not bool(dolu[i])
-		_slot_kaydet_dugmeleri[i].disabled = not kaydedilebilir
+func _kaydet_bas(mod: String, slot: int) -> void:
+	kaydet_istendi.emit(mod, slot)
 
 
-# --- Düğme olayları ---
-func _basla_bas() -> void:
-	visible = false
-	basla_basildi.emit()
+func _devam_bas() -> void:
+	devam_istendi.emit()
 
 
-func _ayarlari_ac() -> void:
-	_ana_kutu.visible = false
-	_ayar_kutusu.visible = true
-
-
-func _ayarlari_kapat() -> void:
-	_ayar_kutusu.visible = false
-	_ana_kutu.visible = true
-
-
-func _kayitlari_ac() -> void:
-	_ana_kutu.visible = false
-	_kayit_kutusu.visible = true
-
-
-func _kayitlari_kapat() -> void:
-	_kayit_kutusu.visible = false
-	_ana_kutu.visible = true
-
-
-func _kaydet_bas(slot: int) -> void:
-	kaydet_istendi.emit(slot)
-
-
-func _yukle_bas(slot: int) -> void:
-	yukle_istendi.emit(slot)
+func _cikis_bas() -> void:
+	cikis_istendi.emit()

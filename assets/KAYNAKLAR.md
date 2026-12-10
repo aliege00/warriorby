@@ -25,7 +25,11 @@ Tum dokular [ambientCG](https://ambientcg.com) sitesinden indirildi.
 
 ## Fontlar
 
-Henuz dis font yok. Arayuz Godot'nun varsayilan fontunu kullaniyor.
+- `assets/fonts/Cinzel.ttf`: Cinzel (degisken agirlikli). FAZ 5'te ana
+  menu basligi ve dugmelerinde kullanilir.
+  - Kaynak: https://github.com/google/fonts/tree/main/ofl/cinzel
+  - Lisans: **SIL Open Font License 1.1**. Metin: `assets/fonts/OFL.txt`.
+  - Ticari kullanim serbesttir. Font dosyasi tek basina satilamaz.
 
 ## Ses
 
@@ -34,6 +38,6 @@ sentezlenir (`scripts/efekt/efektler.gd`).
 
 ## Modeller
 
-Dis 3B model yok. Butun karakterler, kiliclar ve kuleler kodla uretilir.
-`assets/models/` klasoru ileride .glb/.fbx model eklemek icindir;
-model varsa kod once onu yuklemeyi dener.
+Dis 3B model yok. Butun karakterler, kiliclar, kuleler ve menu
+sahnesi kodla uretilir. `assets/models/` klasoru ileride .glb/.fbx model
+eklemek icindir; model varsa kod once onu yuklemeyi dener.
