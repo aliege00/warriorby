@@ -77,6 +77,8 @@ const EGITIM_GOREVLERI := [
 	"Joystick'i sonuna kadar it ve koş.",
 	"EĞİL düğmesine bas ve çömel.",
 	"KILIÇ düğmesine bas ve kılıcını savur.",
+	"SİPER düğmesine basılı tut; kılıç kalkıp blok yapsın.",
+	"Koş ya da blok tut; dayanıklılık barı azalsın.",
 ]
 const CAN_BARI_GENISLIK := 260.0
 const CAN_BARI_YUKSEKLIK := 44.0
@@ -133,6 +135,8 @@ var egitim_bekleme := 0.0          # Her görev en az bu kadar görünür
 var egitim_baslangic_konum := Vector3.ZERO
 var egitim_baslangic_yaw := 0.0
 var egitim_baslangic_saldiri := 0
+var egitim_baslangic_dayaniklilik := 100.0
+var egitim_siper_sure := 0.0        # SİPER görevinde blok kaç saniye tutuldu
 var saldiri_sayisi := 0            # Kaç kez vuruldu (eğitim için)
 
 # --- Kule durumu ---
@@ -713,6 +717,8 @@ func _egitim_adimini_goster() -> void:
 	egitim_baslangic_konum = oyuncu.global_position
 	egitim_baslangic_yaw = kamera_mentesesi.rotation.y
 	egitim_baslangic_saldiri = saldiri_sayisi
+	egitim_baslangic_dayaniklilik = float(oyuncu.get("dayaniklilik"))
+	egitim_siper_sure = 0.0
 	egitim_bekleme = 1.0          # yazı en az 1 saniye kalsın
 	egitim.visible = true
 
@@ -747,6 +753,10 @@ func _process(delta: float) -> void:
 		egitim_bekleme -= delta
 		return
 
+	# SİPER görevi: blok bu kadar süre basılı kalsın.
+	if egitim_adimi == 5 and siper_dugmesi != null and siper_dugmesi.siper:
+		egitim_siper_sure += delta
+
 	# Görev tamamlandıysa bir sonrakine geç.
 	if _egitim_gorevi_tamam():
 		egitim_adimi += 1
@@ -772,6 +782,10 @@ func _egitim_gorevi_tamam() -> bool:
 			return egil_dugmesi.egik
 		4:  # Vur
 			return saldiri_sayisi > egitim_baslangic_saldiri
+		5:  # SİPER: 0.4 saniye blok tut
+			return egitim_siper_sure >= 0.4
+		6:  # Dayanıklılık: bar en az 15 puan azalsın
+			return float(oyuncu.get("dayaniklilik")) <= egitim_baslangic_dayaniklilik - 15.0
 	return true
 
 
