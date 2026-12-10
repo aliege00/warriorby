@@ -332,6 +332,14 @@ func _yeniden_dog() -> void:
 	dayaniklilik_degisti.emit(dayaniklilik, MAKS_DAYANIKLILIK)
 
 
+# --- FAZ 7: iksir can verir ---
+func can_artir(miktar: float) -> void:
+	if _olu or miktar <= 0.0:
+		return
+	can = minf(can + miktar, MAKS_CAN)
+	can_degisti.emit(can, MAKS_CAN)
+
+
 # --- Kayıttan yükleme: yeri ve canı geri getir (7. Adım) ---
 func durumu_yukle(konum: Vector3, yeni_can: float) -> void:
 	_olu = false

@@ -20,6 +20,7 @@ var _calma: AudioStreamGeneratorPlayback = null
 var _kalan := 0                 # üretilecek kare sayısı
 var _t := 0.0                   # ses zamanı (saniye)
 var _hitstop_bitis := 0        # hit-stop bitiş anı (milisaniye, gerçek zaman)
+var _hitstop_orani := HITSTOP_ORANI   # FAZ 7: yavaşlık oranı
 
 
 func _ready() -> void:
@@ -132,6 +133,7 @@ func _process(_delta: float) -> void:
 	# Hit-stop bitişi gerçek saatle ölçülür (oyun yavaşken de doğru çalışır).
 	if _hitstop_bitis > 0 and Time.get_ticks_msec() >= _hitstop_bitis:
 		_hitstop_bitis = 0
+		_hitstop_orani = HITSTOP_ORANI
 		Engine.time_scale = 1.0
 
 	if _calma == null or _kalan <= 0:
@@ -162,7 +164,20 @@ func _process(_delta: float) -> void:
 # HIT-STOP: kısa süre zamanı yavaşlat
 # ============================================================
 func hitstop(sure: float = 0.06) -> void:
-	Engine.time_scale = HITSTOP_ORANI
+	_hitstop_orani = HITSTOP_ORANI
+	Engine.time_scale = _hitstop_orani
+	var bitis := Time.get_ticks_msec() + int(sure * 1000.0)
+	if bitis > _hitstop_bitis:
+		_hitstop_bitis = bitis
+
+
+# ============================================================
+# FAZ 7: YAVAŞLAT (parry ağır çekimi)
+# hitstop'un daha yumuşak hâli; aynı sayacı kullanır.
+# ============================================================
+func yavaslat(oran: float = 0.25, sure: float = 0.3) -> void:
+	_hitstop_orani = clampf(oran, 0.05, 1.0)
+	Engine.time_scale = _hitstop_orani
 	var bitis := Time.get_ticks_msec() + int(sure * 1000.0)
 	if bitis > _hitstop_bitis:
 		_hitstop_bitis = bitis

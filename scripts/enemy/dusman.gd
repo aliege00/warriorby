@@ -33,6 +33,9 @@ extends CharacterBody3D
 #    mizrakci: uzun menzil, saplama, üçlü kombo
 # ============================================================
 
+# FAZ 7: düşman ölünce main.gd'ye haber ver (altın / iksir düşürür).
+signal olduruldu(konum: Vector3, tip: String)
+
 # --- FAZ 1/2: ayni serbest kilic kontrolcusu ---
 const KILIC_SCRIPT := preload("res://scripts/player/kilic.gd")
 
@@ -1222,6 +1225,8 @@ func _goz_rengi(renk: Color) -> void:
 func _ol() -> void:
 	_olu = true
 	_olu_sayac = 0.0
+	# FAZ 7: öldüğü yeri bildir.
+	olduruldu.emit(global_position, tip)
 	_saldiri_hakki = false
 	_kombo_kalan = 0
 	_itme = Vector3.ZERO

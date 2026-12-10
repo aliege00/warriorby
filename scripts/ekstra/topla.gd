@@ -1,0 +1,104 @@
+extends Area3D
+# ============================================================
+# FAZ 7: TOPLANABİLİR EŞYA (altın ve can iksiri)
+#
+# Düşman ölünce dünyaya düşer. Oyuncu üstüne gelince toplanır.
+#   tur = "altin"  -> altın sayısı artar
+#   tur = "iksir"  -> oyuncunun canı artar
+# main.gd "toplandi" sinyalini dinler.
+# ============================================================
+
+signal toplandi(tur: String, deger: float)
+
+var tur := "altin"
+var deger := 1.0
+
+var _mesh: MeshInstance3D
+var _zaman := 0.0
+var _alindi := false
+
+
+func _ready() -> void:
+	collision_layer = 0
+	collision_mask = 1                  # yalnızca oyuncu gövdesi
+	monitoring = true
+
+	var sekil := SphereShape3D.new()
+	sekil.radius = 0.75
+	var carpisma := CollisionShape3D.new()
+	carpisma.shape = sekil
+	add_child(carpisma)
+
+	_model_olustur()
+	body_entered.connect(_giris)
+
+
+# --- Görsel: altın = altın para, iksir = kırmızı şişe ---
+func _model_olustur() -> void:
+	_mesh = MeshInstance3D.new()
+	_mesh.name = "Model"
+	add_child(_mesh)
+
+	if tur == "iksir":
+		var sis := CapsuleMesh.new()
+		sis.radius = 0.13
+		sis.height = 0.34
+		_mesh.mesh = sis
+		_mesh.material_override = _malzeme(Color(0.85, 0.12, 0.12), 0.5)
+		var boyun := CylinderMesh.new()
+		boyun.top_radius = 0.05
+		boyun.bottom_radius = 0.07
+		boyun.height = 0.10
+		var boyun_mesh := MeshInstance3D.new()
+		boyun_mesh.mesh = boyun
+		boyun_mesh.position = Vector3(0.0, 0.2, 0.0)
+		boyun_mesh.material_override = _malzeme(Color(0.92, 0.85, 0.7), 0.9)
+		_mesh.add_child(boyun_mesh)
+		_mesh.position = Vector3(0.0, 0.75, 0.0)
+	else:
+		var para := CylinderMesh.new()
+		para.top_radius = 0.16
+		para.bottom_radius = 0.16
+		para.height = 0.035
+		para.radial_segments = 12
+		_mesh.mesh = para
+		_mesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		_mesh.material_override = _malzeme(Color(1.0, 0.82, 0.25), 0.3)
+		_mesh.position = Vector3(0.0, 0.75, 0.0)
+
+
+func _malzeme(renk: Color, puruzluluk: float) -> StandardMaterial3D:
+	var malzeme := StandardMaterial3D.new()
+	malzeme.albedo_color = renk
+	malzeme.metallic = 0.85
+	malzeme.roughness = puruzluluk
+	malzeme.emission_enabled = true
+	malzeme.emission = renk
+	malzeme.emission_energy_multiplier = 0.6
+	return malzeme
+
+
+func _process(delta: float) -> void:
+	_zaman += delta
+	if _mesh == null:
+		return
+	# Hafif dönme ve yukarı-aşağı yüzme: eşya göze çarpsın.
+	if tur == "iksir":
+		_mesh.rotation.y += delta * 1.6
+	else:
+		_mesh.rotation.y += delta * 2.4
+	_mesh.position.y = 0.75 + sin(_zaman * 2.5) * 0.08
+
+
+# --- Oyuncu alana girdi ---
+func _giris(govde: Node3D) -> void:
+	if _alindi:
+		return
+	if not govde.has_method("can_artir") and not govde.has_method("hasar_al"):
+		return
+	# Yalnızca oyuncu toplar (düşmanlar değil).
+	if not govde.has_method("egik_orani"):
+		return
+	_alindi = true
+	toplandi.emit(tur, deger)
+	queue_free()

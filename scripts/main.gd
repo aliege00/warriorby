@@ -12,6 +12,11 @@ extends Node3D
 #       1 = Kaydırma (sağ yarıyı sürükle, kılıç parmağı izler)
 #       2 = Düğme (KILIÇ savurur, SİPER blok yapar)
 #   - Joystick ve kamera dosyaları DEĞİŞMEDİ.
+# FAZ 7: EKSTRALAR
+#   - Kule çevresinde dört meşale (titreyen ışık ve alev).
+#   - Düşman ölünce altın ve bazen can iksiri düşürür.
+#   - Altın sayacı, kombo sayacı ve parry'de kısa ağır çekim.
+#   - Altın kayıt dosyasına eklenir; eski kayıtlar bozulmaz.
 # FAZ 5:
 #   - Ana menü baştan yazıldı: arkada canlı 3D kale (taş duvar,
 #     kuleler, meşaleler, sis, çok yavaş dönen kamera).
@@ -80,6 +85,8 @@ const KOSMA_DUGMESI_SCRIPT := preload("res://scripts/ui/kosma_dugmesi.gd")
 const EKRAN_FLASI_SCRIPT := preload("res://scripts/ui/ekran_flasi.gd")
 const EFEKTLER_SCRIPT := preload("res://scripts/efekt/efektler.gd")
 const KILIC_ALANI_SCRIPT := preload("res://scripts/ui/kilic_alani.gd")
+const TOPLA_SCRIPT := preload("res://scripts/ekstra/topla.gd")
+const MESALE_SCRIPT := preload("res://scripts/ekstra/mesale.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 60.0        # Zeminin bir kenarının uzunluğu (metre)
@@ -114,6 +121,17 @@ const SALDIRI_BUTON_BOYU := 150.0   # KILIÇ düğmesinin kenarı (piksel)
 const SIPER_BUTON_BOYU := 122.0     # SİPER düğmesinin kenarı (piksel)
 const KOSMA_BUTON_BOYU := 110.0     # KOŞ düğmesinin kenarı (piksel)
 const SIPER_KUCUK_BOYU := 122.0     # FAZ 6: SİPER düğmesi (düğmeli kontrol)
+
+# --- FAZ 7: ekstralar ---
+const MESALE_KONUMLARI := [
+	Vector3(6.8, 0.0, -22.0),
+	Vector3(-6.8, 0.0, -22.0),
+	Vector3(0.0, 0.0, -13.6),
+	Vector3(0.0, 0.0, -30.4),
+]
+const KOMBO_SURESI := 1.8          # bu kadar saniye vuruş gelmezse kombo biter
+const IKSIR_SANSI := 0.35          # ölen düşmanın iksir düşürme şansı
+const IKSIR_CANI := 25.0           # iksirin verdiği can
 const DURAKLAT_BUTON_BOYU := 96.0   # Duraklat düğmesinin kenarı (piksel)
 const EGITIM_GENISLIK := 600.0      # Eğitim kutusunun genişliği (piksel)
 const EGITIM_YUKSEKLIK := 160.0     # Eğitim kutusunun yüksekliği (piksel)
@@ -170,6 +188,14 @@ var dunya: SubViewport            # 3B dünyanın çizildiği küçük ekran
 var goruntu_kaplama: TextureRect  # O küçük ekranı büyüterek gösteren katman
 var crt_malzeme: ShaderMaterial   # CRT shader'ın ayarları (gücü değişir)
 var ana_menu: Control             # Açılıştaki menü
+# --- FAZ 7: ekstralar ---
+var altin := 0                     # toplanan altın
+var toplamalar: Array = []          # yerdeki altın / iksir düğümleri
+var _kombo := 0                    # arka arkaya vuruş sayısı
+var _kombo_kalan := 0.0            # kombo bitiş sayacı
+var _kombo_yazisi: Label
+var _altin_yazisi: Label
+var _son_can := 100.0
 var ortam: Environment            # FAZ 4: gökyüzü, sis, tonemap
 var gunes: DirectionalLight3D     # FAZ 4: gölge ve ışık ayarları
 
@@ -234,6 +260,7 @@ func _ready() -> void:
 	kilic = _kilic_olustur(kamera_egik)
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
 	_kule_olustur()               # 9. adım: 3 katlı kule + rampalar + hedef
+	_mesaleleri_olustur()         # FAZ 7: kule çevresinde meşaleler
 	# FAZ 4: rüzgarda sallanan çim ve ağaçlar.
 	Bitkiler.olustur(dunya)
 	_dusmanlari_olustur()         # Eğitim alanı + kule katlarındaki düşmanlar
@@ -244,7 +271,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_gorunum_guncelle)
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
-	print("FAZ 6 hazır: ayarlar, üç kılıç kontrolü, kılıç ağırlığı")
+	print("FAZ 7 hazır: meşaleler, altın, iksir, kombo, parry ağır çekim")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -785,6 +812,44 @@ func _arayuz_olustur() -> void:
 	dayaniklilik_bari.offset_bottom = 20.0 + CAN_BARI_YUKSEKLIK * 2.0 + 8.0
 	katman.add_child(dayaniklilik_bari)
 
+	# 5c) FAZ 7: altın göstergesi (barların altında).
+	_altin_yazisi = Label.new()
+	_altin_yazisi.name = "AltinYazisi"
+	_altin_yazisi.text = "ALTIN 0"
+	_altin_yazisi.add_theme_font_size_override("font_size", 24)
+	_altin_yazisi.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
+	_altin_yazisi.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+	_altin_yazisi.add_theme_constant_override("shadow_offset_x", 2)
+	_altin_yazisi.add_theme_constant_override("shadow_offset_y", 2)
+	_altin_yazisi.anchor_left = 0.0
+	_altin_yazisi.anchor_top = 0.0
+	_altin_yazisi.offset_left = 20.0
+	_altin_yazisi.offset_top = 20.0 + CAN_BARI_YUKSEKLIK * 2.0 + 18.0
+	_altin_yazisi.offset_right = 20.0 + CAN_BARI_GENISLIK
+	_altin_yazisi.offset_bottom = _altin_yazisi.offset_top + 34.0
+	_altin_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	katman.add_child(_altin_yazisi)
+
+	# 5d) FAZ 7: kombo yazısı (üst orta).
+	_kombo_yazisi = Label.new()
+	_kombo_yazisi.name = "KomboYazisi"
+	_kombo_yazisi.text = ""
+	_kombo_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_kombo_yazisi.add_theme_font_size_override("font_size", 46)
+	_kombo_yazisi.add_theme_color_override("font_color", Color(1.0, 0.86, 0.4))
+	_kombo_yazisi.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+	_kombo_yazisi.add_theme_constant_override("shadow_offset_x", 3)
+	_kombo_yazisi.add_theme_constant_override("shadow_offset_y", 3)
+	_kombo_yazisi.anchor_left = 0.5
+	_kombo_yazisi.anchor_right = 0.5
+	_kombo_yazisi.offset_left = -260.0
+	_kombo_yazisi.offset_right = 260.0
+	_kombo_yazisi.offset_top = 30.0
+	_kombo_yazisi.offset_bottom = 90.0
+	_kombo_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_kombo_yazisi.visible = false
+	katman.add_child(_kombo_yazisi)
+
 	# 6) Sağ üst köşe: duraklat düğmesi.
 	#    Kamera alanından sonra eklendiği için dokunmayı bu alır.
 	duraklat_dugmesi = DURAKLAT_DUGMESI_SCRIPT.new()
@@ -887,9 +952,14 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 		return
 	if bool(veri["dolu"]):
 		oyuncu.call("durumu_yukle", veri["konum"], float(veri["can"]))
+		altin = int(veri.get("altin", 0))
 	else:
 		# Yeni oyun: eğitim alanının başlangıcı, can dolu.
 		oyuncu.call("durumu_yukle", Vector3(0.0, 0.1, 0.0), 100.0)
+		altin = 0
+	_altin_guncelle()
+	_kombo_sifirla()
+	_son_can = 100.0
 	# Sandbox'ta eğitim gösterilmez.
 	if mod == "sandbox":
 		egitim_goruldu = true
@@ -984,6 +1054,18 @@ func _etiket_ekle(katman: CanvasLayer, metin: String, ax: float, ay: float,
 
 # --- Her karede: görev tamamlandı mı? ---
 func _process(delta: float) -> void:
+	# FAZ 7: kombo süresi dolunca sayacı sıfırla.
+	if _kombo > 0:
+		_kombo_kalan -= delta
+		if _kombo_kalan <= 0.0:
+			_kombo_sifirla()
+	# FAZ 7: can düşünce kombo bozulur.
+	if oyuncu != null:
+		var simdiki_can := float(oyuncu.get("can"))
+		if simdiki_can < _son_can - 0.01:
+			_kombo_sifirla()
+		_son_can = simdiki_can
+
 	# FAZ 6: seçili kılıç kontrolüne göre kilici sür.
 	if kilic != null:
 		match kilic_kontrol:
@@ -1131,6 +1213,7 @@ func _slot_oku(mod: String, slot: int) -> Dictionary:
 			float(dosya.get_value("oyun", "z", 0.0))
 		),
 		"can": float(dosya.get_value("oyun", "can", 100.0)),
+		"altin": int(dosya.get_value("oyun", "altin", 0)),
 	}
 
 
@@ -1145,9 +1228,9 @@ func _kayitlari_yenile() -> void:
 		for slot in KAYIT_SLOT_SAYISI:
 			var veri := _slot_oku(mod, slot)
 			if bool(veri["dolu"]):
-				var konum: Vector3 = veri["konum"]
-				metinler.append("SLOT %d\nCan %d — yer (%.1f, %.1f)" % [
-					slot + 1, int(round(float(veri["can"]))), konum.x, konum.z
+				metinler.append("SLOT %d\nCan %d — Altın %d" % [
+					slot + 1, int(round(float(veri["can"]))),
+					int(veri.get("altin", 0))
 				])
 				dolu_listesi.append(true)
 			else:
@@ -1171,6 +1254,8 @@ func _oyunu_kaydet(mod: String, slot: int) -> void:
 	dosya.set_value("oyun", "y", konum.y)
 	dosya.set_value("oyun", "z", konum.z)
 	dosya.set_value("oyun", "can", float(oyuncu.get("can")))
+	# FAZ 7: altın da kayda girer. Eski kayıtlarda bu değer yoksa 0 okunur.
+	dosya.set_value("oyun", "altin", altin)
 	dosya.save(_kayit_yolu(mod, slot))
 	oyun_slot = slot
 	_kayitlari_yenile()
@@ -1263,6 +1348,11 @@ func _baglantilari_kur() -> void:
 
 	# Can değişince can barını güncelle.
 	oyuncu.can_degisti.connect(_can_guncelle)
+
+	# FAZ 7: düşman ölünce altın / iksir düşür.
+	for d in dusmanlar:
+		if d != null and d.has_signal("olduruldu"):
+			d.olduruldu.connect(_dusman_oldu)
 	# Dayanıklılık değişince alt barı güncelle.
 	oyuncu.dayaniklilik_degisti.connect(_dayaniklilik_guncelle)
 
@@ -1290,6 +1380,10 @@ func _kilic_temasi(konum: Vector3, tur: String) -> void:
 
 # --- Kılıç bir gövdeye vurdu: toz (kan yok) ---
 func _govde_isabet(konum: Vector3, agir: bool) -> void:
+	# FAZ 7: arka arkaya vuruşları say.
+	_kombo += 1
+	_kombo_kalan = KOMBO_SURESI
+	_kombo_goster()
 	if efektler == null:
 		return
 	efektler.call("toz", konum)
@@ -1309,7 +1403,8 @@ func _savunma_efekti(tur: String, konum: Vector3) -> void:
 		"parry":
 			efektler.call("kivilcim", nokta)
 			efektler.call("cinlama")
-			efektler.call("hitstop", 0.08)
+			# FAZ 7: parry'de kısa ağır çekim.
+			efektler.call("yavaslat", 0.25, 0.3)
 			_kamera_sarsintisi(0.9)
 			if ekran_flasi != null:
 				ekran_flasi.call("parla", 0.7)
@@ -1425,6 +1520,79 @@ func _siper_degisti(aktif: bool) -> void:
 # --- Eğitim sayacı: kaç kez vuruldu ---
 func _saldiri_say() -> void:
 	saldiri_sayisi += 1
+
+
+# ============================================================
+# FAZ 7: EKSTRALAR (meşale, altın, iksir, kombo)
+# ============================================================
+# --- Kule çevresindeki meşaleler ---
+func _mesaleleri_olustur() -> void:
+	for konum in MESALE_KONUMLARI:
+		var mesale := MESALE_SCRIPT.new()
+		mesale.name = "Mesale"
+		mesale.position = konum
+		mesale.add_to_group("mesaleler")
+		_dunyaya_ekle(mesale)
+
+
+# --- Düşman öldü: altın ve belki iksir düşür ---
+func _dusman_oldu(konum: Vector3, _tip: String) -> void:
+	var adet := randi_range(1, 3)
+	for i in adet:
+		var kayma := Vector3(randf_range(-0.5, 0.5), 0.0, randf_range(-0.5, 0.5))
+		_topla_olustur(konum + kayma, "altin", 1.0)
+	if randf() < IKSIR_SANSI:
+		_topla_olustur(konum + Vector3(0.35, 0.0, 0.35), "iksir", IKSIR_CANI)
+
+
+# --- Tek bir toplanabilir eşya üret ---
+func _topla_olustur(konum: Vector3, tur: String, deger: float) -> void:
+	var esya := TOPLA_SCRIPT.new()
+	esya.name = "Topla_" + tur
+	esya.set("tur", tur)
+	esya.set("deger", deger)
+	esya.position = Vector3(konum.x, maxf(konum.y, 0.0), konum.z)
+	esya.toplandi.connect(_toplandi)
+	_dunyaya_ekle(esya)
+	toplamalar.append(esya)
+
+
+# --- Oyuncu bir eşya topladı ---
+func _toplandi(tur: String, deger: float) -> void:
+	if tur == "altin":
+		altin += int(deger)
+		_altin_guncelle()
+	elif tur == "iksir" and oyuncu != null:
+		oyuncu.call("can_artir", deger)
+
+
+# --- Altın yazısını yenile ---
+func _altin_guncelle() -> void:
+	if _altin_yazisi != null:
+		_altin_yazisi.text = "ALTIN %d" % altin
+
+
+# --- Kombo yazısını büyüterek göster ---
+func _kombo_goster() -> void:
+	if _kombo_yazisi == null:
+		return
+	if _kombo < 2:
+		_kombo_yazisi.visible = false
+		return
+	_kombo_yazisi.text = "x%d KOMBO" % _kombo
+	_kombo_yazisi.visible = true
+	_kombo_yazisi.pivot_offset = _kombo_yazisi.size * 0.5
+	_kombo_yazisi.scale = Vector2(1.25, 1.25)
+	var hareket := create_tween()
+	hareket.tween_property(_kombo_yazisi, "scale", Vector2.ONE, 0.15)
+
+
+# --- Kombo sıfırla ---
+func _kombo_sifirla() -> void:
+	_kombo = 0
+	_kombo_kalan = 0.0
+	if _kombo_yazisi != null:
+		_kombo_yazisi.visible = false
 
 
 # --- Kamera sarsıntısını başlat ---
