@@ -109,7 +109,9 @@ const DUSEY_MENZIL := 2.2         # kat farkı fazlaysa bekle (kule)
 const KENAR_BAKIS := 0.95         # önüne bu kadar ileride zemin arar
 const KENAR_DERINLIK := 1.5
 const KENAR_ADIM := 0.45          # zemin bundan fazla alçaksa adım atmaz
-const ITME_GUCU := 4.5            # vuruş alınca geri itilme
+# FAZ A: geri itme çok küçük. Hafif vuruş ~0.5 m, ağır vuruş ~1 m.
+const ITME_GUCU := 4.0             # hafif vuruşta geri itme
+const AGIR_ITME_GUCU := 8.0        # ağır vuruşta en fazla 1 metre
 const ITME_SONUM := 8.0
 const PARLAMA_SURESI := 0.12      # vuruşta beyaz parlama
 const OLU_SURESI := 3.0           # ölümden sonra kaybolma süresi
@@ -1066,7 +1068,7 @@ func hasar_al(miktar: float, kaynak_konum: Vector3,
 		_parlama = PARLAMA_SURESI
 		_uyum = minf(1.0, _uyum + UYUM_ARTIS * 0.5)
 		_karsi_hazir = true
-		_itme_ver(kaynak_konum, ITME_GUCU * 0.5)
+		_itme_ver(kaynak_konum, ITME_GUCU * 0.4)
 		_efekt_kivilcim(vurus_noktasi)
 		_bar_guncelle()
 		if can <= 0.0:
@@ -1080,7 +1082,9 @@ func hasar_al(miktar: float, kaynak_konum: Vector3,
 	_kombo_kalan = 0
 	# Uyum: düşman vuruş yedikçe daha dikkatli olur.
 	_uyum = minf(1.0, _uyum + UYUM_ARTIS)
-	_itme_ver(kaynak_konum, ITME_GUCU)
+	# FAZ A: ağır vuruş en fazla 1 m, hafif vuruş yarım metre kaydırır.
+	var itme := AGIR_ITME_GUCU if miktar >= AGIR_ESIK else ITME_GUCU
+	_itme_ver(kaynak_konum, itme)
 
 	# 4) Bacak vuruşu: bir süre topallar.
 	if carpan < 1.0:

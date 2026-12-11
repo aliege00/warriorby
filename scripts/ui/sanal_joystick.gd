@@ -32,17 +32,17 @@ func _olculeri_guncelle() -> void:
 	queue_redraw()
 
 
-# --- Çizim: iki daire ---
+# --- Çizim: iki daire (mat, koyu, doğal) ---
 func _draw() -> void:
 	var merkez := size * 0.5
 
-	# Taban: yarı saydam dolgu + kenar çizgisi
-	draw_circle(merkez, _taban_yaricap, Color(1.0, 1.0, 1.0, 0.15))
-	draw_arc(merkez, _taban_yaricap, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.55), 3.0, true)
+	# Taban: yarı saydam koyu daire + ince taş grisi kenar
+	draw_circle(merkez, _taban_yaricap, Color(0.09, 0.09, 0.10, 0.38))
+	draw_arc(merkez, _taban_yaricap, 0.0, TAU, 48, Color(0.55, 0.52, 0.46, 0.6), 3.0, true)
 
-	# Topuz
-	draw_circle(merkez + _topuz, _topuz_yaricap, Color(1.0, 1.0, 1.0, 0.45))
-	draw_arc(merkez + _topuz, _topuz_yaricap, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.9), 3.0, true)
+	# Topuz: koyu kahve-gri, parlamasız
+	draw_circle(merkez + _topuz, _topuz_yaricap, Color(0.30, 0.27, 0.23, 0.55))
+	draw_arc(merkez + _topuz, _topuz_yaricap, 0.0, TAU, 48, Color(0.72, 0.68, 0.6, 0.7), 2.0, true)
 
 
 # --- Dokunma olayları ---

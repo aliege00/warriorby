@@ -18,10 +18,10 @@ func _draw() -> void:
 	var merkez := size * 0.5
 	var yaricap: float = minf(size.x, size.y) * 0.5 - 2.0
 
-	# Eğikken düğme sarı olur, böylece durumu görürsün.
-	var dolgu := Color(1.0, 0.85, 0.25, 0.55) if egik else Color(1.0, 1.0, 1.0, 0.2)
+	# FAZ A: mat doğal renkler. Eğikken sadece koyu kahve tonu.
+	var dolgu := Color(0.34, 0.27, 0.19, 0.6) if egik else Color(0.09, 0.09, 0.10, 0.4)
 	draw_circle(merkez, yaricap, dolgu)
-	draw_arc(merkez, yaricap, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.85), 3.0, true)
+	draw_arc(merkez, yaricap, 0.0, TAU, 48, Color(0.6, 0.56, 0.48, 0.65), 2.0, true)
 
 	# Yazı: duruma göre "EĞİL" veya "KALK"
 	var yazi := "KALK" if egik else "EĞİL"
@@ -29,7 +29,8 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var genislik := font.get_string_size(yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boyu).x
 	var yeri := Vector2(merkez.x - genislik * 0.5, merkez.y + yazi_boyu * 0.35)
-	draw_string(font, yeri, yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boyu, Color(1.0, 1.0, 1.0))
+	draw_string(font, yeri, yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boyu,
+		Color(0.92, 0.9, 0.84, 0.95))
 
 
 # --- Dokunma: eğik/ayakta durumunu değiştir ---

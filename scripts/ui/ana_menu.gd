@@ -51,11 +51,19 @@ const OLCEK_DEGERLERI := [0.5, 0.6, 0.75, 1.0]
 const OLCEK_ADLARI := ["%50", "%60", "%75", "%100"]
 
 # --- FAZ 6: kılıç kontrolü ve arayüz seçenekleri ---
-const KILIC_KONTROL_ADLARI := ["Joystick", "Kaydırma", "Düğme"]
+const KILIC_KONTROL_ADLARI := [
+	"Joystick",
+	"Kaydırma",
+	"Düğme",
+	"Joystick + Düğme",
+	"Tek joystick: bakma + kılıç",
+]
 const KILIC_KONTROL_ACIKLAMA := [
 	"Sağ joystick kılıcı serbestçe gezdirir.",
 	"Sağ yarıyı sürükle: kılıç parmağını izler.",
 	"KILIÇ düğmesi savurur, SİPER düğmesi blok yapar.",
+	"Sağ joystick kılıcı tutar; KILIÇ düğmesi savurur.",
+	"Sağ joystick kafayı ve kılıcı çevirir. Boş ekranı kaydır: sadece bak.",
 ]
 
 # --- Düğüm referansları ---
@@ -552,7 +560,7 @@ func ayarlari_yukle(ayarlar: Dictionary) -> void:
 			sira = i
 	_olcek_secim.selected = sira
 	_retro_dugmesi.button_pressed = bool(ayarlar.get("retro", false))
-	_kilic_secim.selected = clampi(int(ayarlar.get("kilic_kontrol", 0)), 0, 2)
+	_kilic_secim.selected = clampi(int(ayarlar.get("kilic_kontrol", 0)), 0, 4)
 	_kilic_aciklama.text = str(KILIC_KONTROL_ACIKLAMA[_kilic_secim.selected])
 	_menzil_kaydirici.value = float(ayarlar.get("kilic_menzil", 1.0))
 	_agirlik_kaydirici.value = float(ayarlar.get("kilic_agirlik", 0.0))

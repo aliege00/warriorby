@@ -26,25 +26,19 @@ func _draw() -> void:
 	var merkez := size * 0.5
 	var yaricap: float = minf(size.x, size.y) * 0.5 - 2.0
 
-	# Koşma açıkken düğme yeşil olur.
-	var dolgu := Color(0.3, 0.85, 0.45, 0.6) if acik else Color(1.0, 1.0, 1.0, 0.2)
+	# FAZ A: parlak/neon yok. Açıkken sadece mat kahve tonu.
+	var dolgu := Color(0.34, 0.27, 0.19, 0.6) if acik else Color(0.09, 0.09, 0.10, 0.4)
 	draw_circle(merkez, yaricap, dolgu)
-	draw_arc(merkez, yaricap, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.85), 3.0, true)
+	draw_arc(merkez, yaricap, 0.0, TAU, 48, Color(0.6, 0.56, 0.48, 0.65), 2.0, true)
 
-	# Koşan figür: iki çizgi bacak
-	var g := yaricap * 0.42
-	draw_line(merkez + Vector2(-g * 0.7, -g), merkez + Vector2(g * 0.2, g),
-		Color(1.0, 1.0, 1.0, 0.9), 4.0, true)
-	draw_line(merkez + Vector2(g * 0.2, g), merkez + Vector2(-g * 0.1, g * 0.2),
-		Color(1.0, 1.0, 1.0, 0.9), 4.0, true)
-
+	# Kısa, net yazı
 	var yazi := "DUR" if acik else "KOŞ"
 	var yazi_boyu := 22
 	var font := ThemeDB.fallback_font
 	var genislik := font.get_string_size(yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boyu).x
 	var yeri := Vector2(merkez.x - genislik * 0.5, merkez.y + yazi_boyu * 0.35)
 	draw_string(font, yeri, yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boyu,
-		Color(1.0, 1.0, 1.0))
+		Color(0.92, 0.9, 0.84, 0.95))
 
 
 # --- Dokunma: aç/kapat ---

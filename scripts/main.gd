@@ -98,6 +98,8 @@ const KILIC_ALANI_SCRIPT := preload("res://scripts/ui/kilic_alani.gd")
 const TOPLA_SCRIPT := preload("res://scripts/ekstra/topla.gd")
 const MESALE_SCRIPT := preload("res://scripts/ekstra/mesale.gd")
 const HARITA_SCRIPT := preload("res://scripts/ui/harita.gd")
+const MINI_HARITA_SCRIPT := preload("res://scripts/ui/mini_harita.gd")
+const KAPI_SCRIPT := preload("res://scripts/dunya/kapi.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 120.0       # Zeminin bir kenarının uzunluğu (metre), FAZ 8: büyüdü
@@ -144,6 +146,9 @@ const KAMERA_EGIM := -6.0                      # başlangıçta kaç derece aşa
 const KAMERA_MIN_ACI := -70.0                  # en fazla bu kadar aşağı bakabilir
 const KAMERA_MAX_ACI := 35.0                   # en fazla bu kadar yukarı bakabilir
 const KAMERA_HASSASIYET := 0.22                # parmak 1 piksel = kaç derece
+# FAZ A: "Tek joystick" modunda joystick kamerayı bu hızda döndürür.
+const TEK_JOYSTICK_HIZ := 150.0                # derece / saniye
+const MINI_HARITA_BOYU := 200.0                # sağ üstteki mini haritanın boyu
 
 # --- Arayüz ayarları ---
 const JOYSTICK_BOYU := 220.0    # Sol (yürüme) joystick'inin kenarı
@@ -181,7 +186,7 @@ const EGITIM_GOREVLERI := [
 	"KOŞ düğmesine bas ve koş.",
 	"EĞİL düğmesine bas ve çömel.",
 	"Sağdaki kılıç kontrolüyle kılıcı hızla savur.",
-	"Koş ya da savur; dayanıklılık barı azalsın.",
+	"KOŞ düğmesiyle koş; Stamina çubuğu azalsın.",
 ]
 const CAN_BARI_GENISLIK := 260.0
 const CAN_BARI_YUKSEKLIK := 44.0
@@ -281,6 +286,8 @@ var harita_acik := false           # harita paneli açık mı?
 var harita_dugmesi: Control       # HARİTA düğmesi
 var harita_katmani: CanvasLayer   # harita katmanı
 var harita: Control              # harita paneli
+var mini_harita: Control         # FAZ A: sağ üstteki mini harita
+var kapilar: Array = []          # FAZ A: animasyonlu kapılar
 
 # --- FAZ 9: görev ve kız karakter ---
 var cinsiyet := 0                 # 0 erkek, 1 kız
@@ -321,6 +328,7 @@ func _ready() -> void:
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
 	_yollari_olustur()            # FAZ 8: kuleleri bağlayan taş yollar
 	_kuleleri_olustur()           # FAZ 8: üç kule + rampalar + hedefler
+	_kapilari_olustur()           # FAZ A: animasyonlu, çarpışmalı kapılar
 	_mesaleleri_olustur()         # FAZ 7/8: her kulenin çevresinde meşaleler
 	# FAZ 4: rüzgarda sallanan çim ve ağaçlar.
 	Bitkiler.olustur(dunya)
@@ -335,7 +343,7 @@ func _ready() -> void:
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
 	_gorev_guncelle()
-	print("FAZ 10 hazır: harita")
+	print("FAZ A hazır: düzeltmeler")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -1005,8 +1013,9 @@ func _arayuz_olustur() -> void:
 	# 5b) Can barının hemen altı: dayanıklılık (stamina) barı.
 	dayaniklilik_bari = CAN_BARI_SCRIPT.new()
 	dayaniklilik_bari.name = "DayaniklilikBari"
-	dayaniklilik_bari.set("baslik", "DAYANIKLILIK")
-	dayaniklilik_bari.set("renk", Color(0.25, 0.78, 0.38))
+	# FAZ A: adı "STAMINA". Sadece koşmayı etkiler.
+	dayaniklilik_bari.set("baslik", "STAMINA")
+	dayaniklilik_bari.set("renk", Color(0.44, 0.6, 0.36))
 	dayaniklilik_bari.anchor_left = 0.0
 	dayaniklilik_bari.anchor_top = 0.0
 	dayaniklilik_bari.anchor_right = 0.0
@@ -1140,6 +1149,21 @@ func _arayuz_olustur() -> void:
 	harita_dugmesi.offset_bottom = 20.0 + DURAKLAT_BUTON_BOYU
 	harita_dugmesi.pressed.connect(_haritayi_ac_kapat)
 	katman.add_child(harita_dugmesi)
+
+	# 9b) FAZ A: sağ üstte mini harita (duraklat/harita düğmelerinin altında).
+	mini_harita = MINI_HARITA_SCRIPT.new()
+	mini_harita.name = "MiniHarita"
+	mini_harita.set("ana", self)
+	mini_harita.anchor_left = 1.0
+	mini_harita.anchor_top = 0.0
+	mini_harita.anchor_right = 1.0
+	mini_harita.anchor_bottom = 0.0
+	mini_harita.offset_left = -(MINI_HARITA_BOYU + 20.0)
+	mini_harita.offset_top = 20.0 + DURAKLAT_BUTON_BOYU + 14.0
+	mini_harita.offset_right = -20.0
+	mini_harita.offset_bottom = 20.0 + DURAKLAT_BUTON_BOYU + 14.0 + MINI_HARITA_BOYU
+	katman.add_child(mini_harita)
+	mini_harita.call("kur", dunya)
 
 	# 10) FAZ 10: harita katmanı ve paneli (menünün altında kalır).
 	harita_katmani = CanvasLayer.new()
@@ -1344,6 +1368,11 @@ func _process(delta: float) -> void:
 					kilic.set("yon", kilic_alani.yon)
 			2:  # Düğme: KILIÇ ve SİPER düğmeleri
 				kilic.set("yon", _dugme_yonu(delta))
+			3:  # Joystick + düğme
+				if kilic_joystick != null:
+					kilic.set("yon", kilic_joystick.yon)
+			4:  # FAZ A: tek joystick hem kafayı hem kılıcı çevirir
+				_tek_joystick_guncelle(delta)
 			_:  # Joystick (varsayılan)
 				if kilic_joystick != null:
 					kilic.set("yon", kilic_joystick.yon)
@@ -1449,7 +1478,7 @@ func _ayar_degisti(anahtar: String, deger: float) -> void:
 			retro_acik = deger > 0.5
 		# FAZ 6: kılıç ve arayüz ayarları
 		"kilic_kontrol":
-			kilic_kontrol = clampi(int(deger), 0, 2)
+			kilic_kontrol = clampi(int(deger), 0, 4)
 			_kilic_kontrol_uygula()
 		"kilic_menzil":
 			kilic_menzil = clampf(deger, 0.6, 1.4)
@@ -1582,7 +1611,7 @@ func _ayarlari_yukle() -> void:
 	cozunurluk_olcegi = clampf(float(dosya.get_value("oyun", "cozunurluk_olcegi", 0.8)), 0.4, 1.0)
 	retro_acik = bool(dosya.get_value("oyun", "retro", false))
 	# FAZ 6
-	kilic_kontrol = clampi(int(dosya.get_value("oyun", "kilic_kontrol", 0)), 0, 2)
+	kilic_kontrol = clampi(int(dosya.get_value("oyun", "kilic_kontrol", 0)), 0, 4)
 	kilic_menzil = clampf(float(dosya.get_value("oyun", "kilic_menzil", 1.0)), 0.6, 1.4)
 	kilic_agirlik = clampf(float(dosya.get_value("oyun", "kilic_agirlik", 0.0)), 0.0, 0.8)
 	arayuz_saydamligi = clampf(float(dosya.get_value("oyun", "arayuz_saydamligi", 1.0)), 0.35, 1.0)
@@ -1613,6 +1642,11 @@ func _baglantilari_kur() -> void:
 		var s = d.get("_silahl")
 		if s != null:
 			s.set("rakip", oyuncu)
+
+	# FAZ A: kapılar oyuncuyu tanır (yaklaşınca açılır).
+	for kapi in kapilar:
+		if kapi != null and is_instance_valid(kapi):
+			kapi.set("hedef", oyuncu)
 
 	# FAZ 1: kılıç joystick'i ana döngüde kilice aktarılır.
 	# FAZ 2: kılıç teması, gövde vuruşu ve savunma efektleri.
@@ -1712,20 +1746,41 @@ func _savunma_efekti(tur: String, konum: Vector3) -> void:
 # ============================================================
 # --- Seçili kontrolü göster / gizle ---
 func _kilic_kontrol_uygula() -> void:
+	# 0 joystick, 1 kaydırma, 2 düğme, 3 joystick+düğme, 4 tek joystick
+	var joystick_acik: bool = kilic_kontrol == 0 or kilic_kontrol == 3 or kilic_kontrol == 4
 	if kilic_joystick != null:
-		kilic_joystick.visible = (kilic_kontrol == 0)
-		if kilic_kontrol != 0:
+		kilic_joystick.visible = joystick_acik
+		if not joystick_acik:
 			kilic_joystick._sifirla()
 	if kilic_alani != null:
 		kilic_alani.visible = (kilic_kontrol == 1)
 		if kilic_kontrol != 1:
 			kilic_alani.call("_sifirla")
+	var dugme_acik: bool = kilic_kontrol == 2 or kilic_kontrol == 3
 	if saldiri_dugmesi != null:
-		saldiri_dugmesi.visible = (kilic_kontrol == 2)
+		saldiri_dugmesi.visible = dugme_acik
 	if siper_dugmesi != null:
-		siper_dugmesi.visible = (kilic_kontrol == 2)
+		siper_dugmesi.visible = dugme_acik
 	_vurus_asama = 0
 	_siper_acik = false
+
+
+# --- FAZ A: "Tek joystick: bakma + kılıç" ---
+# Sağ joystick kamayı döndürür, kılıç da aynı yöne gider.
+# Boş ekranı kaydırmak yine sadece bakmak için çalışır.
+func _tek_joystick_guncelle(delta: float) -> void:
+	if kilic_joystick == null or kilic == null:
+		return
+	var giris: Vector2 = kilic_joystick.yon
+	kilic.set("yon", giris)
+	if giris.length() < 0.12:
+		return
+	# Yatay: kamera sağa/sola döner.
+	kamera_mentesesi.rotation.y -= giris.x * deg_to_rad(TEK_JOYSTICK_HIZ * delta)
+	# Dikey: kamera yukarı/aşağı bakar.
+	kamera_aci -= giris.y * TEK_JOYSTICK_HIZ * delta
+	kamera_aci = clampf(kamera_aci, KAMERA_MIN_ACI, KAMERA_MAX_ACI)
+	kamera_egik.rotation.x = deg_to_rad(kamera_aci)
 
 
 # --- Kılıç hareket alanı ve ağırlığını uygula ---
@@ -1955,6 +2010,36 @@ func _kamera_kaydir(fark: Vector2) -> void:
 	kamera_aci -= fark.y * kamera_hassasiyeti
 	kamera_aci = clampf(kamera_aci, KAMERA_MIN_ACI, KAMERA_MAX_ACI)
 	kamera_egik.rotation.x = deg_to_rad(kamera_aci)
+
+
+# ============================================================
+# FAZ A: KAPILAR VE HARİTA VERİSİ
+# ============================================================
+# --- Her kulenin önüne animasyonlu, çarpışmalı bir kapı ---
+func _kapilari_olustur() -> void:
+	kapilar.clear()
+	for kule in KULELER:
+		var merkez: Vector2 = kule["konum"]
+		var kapi := KAPI_SCRIPT.new()
+		kapi.name = "Kapi"
+		kapi.position = Vector3(merkez.x, 0.0,
+			merkez.y + KULE_TABAN_BOY * 0.5 + 0.6)
+		kapi.add_to_group("kapilar")
+		_dunyaya_ekle(kapi)
+		kapilar.append(kapi)
+
+
+# --- Harita bu fonksiyonlardan veri okur (sabitler get() ile okunamaz) ---
+func harita_kuleler() -> Array:
+	return KULELER
+
+
+func harita_yollar() -> Array:
+	return YOLLAR
+
+
+func harita_dunya_boyu() -> float:
+	return ZEMIN_BOYU
 
 
 # ============================================================

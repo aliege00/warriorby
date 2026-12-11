@@ -50,23 +50,24 @@ func _draw() -> void:
 	var merkez := size * 0.5
 	var yaricap: float = minf(size.x, size.y) * 0.5 - 2.0
 
-	var dolgu := Color(1.0, 0.35, 0.2, 0.65) if _basili else Color(1.0, 0.35, 0.2, 0.35)
+	# FAZ A: koyu, mat daire. Parlak turuncu yok.
+	var dolgu := Color(0.28, 0.24, 0.20, 0.62) if _basili else Color(0.09, 0.09, 0.10, 0.4)
 	draw_circle(merkez, yaricap, dolgu)
-	draw_arc(merkez, yaricap, 0.0, TAU, 48, Color(1.0, 0.85, 0.8, 0.9), 3.0, true)
+	draw_arc(merkez, yaricap, 0.0, TAU, 48, Color(0.6, 0.56, 0.48, 0.65), 2.0, true)
 
-	# Basılı tutma ilerlemesi: ince yay
+	# Basılı tutma ilerlemesi: ince taş grisi yay
 	if _aktif_dokunma != -1 and not _agir_gonderildi:
 		var gecen := (Time.get_ticks_msec() - _baslama) / 1000.0
 		var oran: float = clampf(gecen / AGIR_ESIK, 0.0, 1.0)
 		draw_arc(merkez, yaricap - 6.0, -PI * 0.5, -PI * 0.5 + TAU * oran,
-			32, Color(1.0, 0.95, 0.6, 0.95), 4.0, true)
+			32, Color(0.78, 0.7, 0.55, 0.8), 3.0, true)
 
-	# Kılıç simgesi: yukarı bakan ince çelik çizgi + siper
+	# Kılıç simgesi: ince çelik çizgi + siper
 	var boy := yaricap * 0.75
-	draw_line(merkez + Vector2(0.0, boy * 0.55), merkez - Vector2(0.0, boy * 0.5),
-		Color(0.9, 0.93, 1.0, 0.95), 4.0, true)
-	draw_line(merkez + Vector2(-boy * 0.28, boy * 0.18),
-		merkez + Vector2(boy * 0.28, boy * 0.18), Color(0.95, 0.8, 0.35), 4.0, true)
+	draw_line(merkez + Vector2(0.0, boy * 0.45), merkez - Vector2(0.0, boy * 0.5),
+		Color(0.82, 0.82, 0.8, 0.9), 3.0, true)
+	draw_line(merkez + Vector2(-boy * 0.24, boy * 0.12),
+		merkez + Vector2(boy * 0.24, boy * 0.12), Color(0.65, 0.58, 0.45, 0.95), 3.0, true)
 
 	var yazi := "KILIÇ"
 	var yazi_boyu := 24
@@ -74,7 +75,7 @@ func _draw() -> void:
 	var genislik := font.get_string_size(yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boyu).x
 	var yeri := Vector2(merkez.x - genislik * 0.5, merkez.y + yaricap * 0.72)
 	draw_string(font, yeri, yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, yazi_boyu,
-		Color(1.0, 1.0, 1.0))
+		Color(0.92, 0.9, 0.84, 0.95))
 
 
 # --- Dokunma olayları ---

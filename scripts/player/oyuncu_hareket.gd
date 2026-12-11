@@ -26,6 +26,21 @@ const YURUME_HIZI := 3.2           # metre / saniye (joystick tam itiş dahil)
 const KOSMA_HIZI := 6.2            # yalnızca KOŞ düğmesiyle
 const EGIK_HIZ := 1.3              # eğikken
 
+# --- FAZ A: ivme ve yavaşlama (anında durma / anında hızlanma yok) ---
+const ACCELERATION := 11.0         # m/s²: hedef hıza çıkma ivmesi
+const DECELERATION := 14.0         # m/s²: dururken yavaşlama
+const HAVADA_IVME_ORANI := 0.35    # havadayken daha az yön kontrolü
+
+# --- FAZ A: adım ve kamera sarsıntısı (hızla uyumlu) ---
+const ADIM_UZUNLUGU := 1.15        # bir adımda alınan yol (metre)
+const KAMERA_BOB := 0.035          # baş sarsıntısı yüksekliği (metre)
+const KAMERA_YAN_SALINIM := 0.018  # yan salınım (metre)
+
+# --- FAZ A: ayak IK (zemine raycast) ---
+const AYAK_IK_ACIK := true         # zemine göre ayak/kamera yüksekliği
+const AYAK_ARALIGI := 0.22         # iki ayağın yan açıklığı (metre)
+const AYAK_IK_YUMUSATMA := 12.0    # yumuşatma hızı
+
 # --- Diğer ayarlar ---
 const DONUS_HIZI := 12.0           # gövde görselinin dönme hızı
 const YERCEKIMI := 9.8             # aşağı çekim
@@ -41,24 +56,21 @@ const EGILME_HIZI := 8.0           # eğilip kalkma hızı (saniyedeki oran)
 # --- Can ve hasar ayarları ---
 const MAKS_CAN := 100.0
 const DOKUNULMAZLIK_SURESI := 1.0  # vuruştan sonra dokunulmazlık (saniye)
-const ITME_GUCU := 5.0             # vuruşta geri itilme
-const ITME_SONUM := 6.0            # itmenin sönme hızı
+# --- FAZ A: geri itme çok küçük. En fazla yarım metre kaydırır. ---
+const KNOCKBACK_GUCU := 5.0        # güç / sönüm = yaklaşık 0.5 m
+const ITME_SONUM := 10.0           # itmenin sönme hızı
+const BLOK_ITME := 1.2             # blokta çok küçük geri itilme
 const PARLAMA_SURESI := 0.12       # beyaz parlamanın süresi (saniye)
 const OLU_BEKLEME := 1.2           # ölünce yeniden doğma süresi (saniye)
 
-# --- Dayanıklılık (stamina) ayarları ---
+# --- FAZ A: STAMINA (dayanıklılık) ayarları ---
+# Stamina SADECE koşmayı etkiler. Kılıç savurma ve blok harcamaz.
 const MAKS_DAYANIKLILIK := 100.0
-const KOSMA_HARCAMA := 9.0         # koşarken saniyede harcanan (yavaş biter)
-const SIPER_HARCAMA := 6.0         # blok tutarken saniyede harcanan
+const KOSMA_HARCAMA := 9.0         # koşarken saniyede harcanan
 const DAYANIKLILIK_DOLMA := 16.0   # durunca saniyede dolan
 const DOLMA_GECIKME := 0.5         # harcamadan sonra dolma gecikmesi (saniye)
-const SIPER_HIZ_ORANI := 0.55      # blok tutarken hız çarpanı
-
-# --- FAZ 2: gelen vuruşu karşılama ---
+const KOSMA_YENIDEN_GECIKME := 0.6 # stamina bitince koşma ne kadar kilitli
 const BLOK_HASAR_ORANI := 0.25     # blokta hasarın ne kadarı geçer
-const BLOK_MALIYET := 10.0         # blok başına dayanıklılık
-const PARRY_MALIYET := 6.0         # parry başına dayanıklılık
-const BLOK_ITME := 2.6             # blokta geri itilme
 
 # --- main.gd bu referansları doldurur ---
 var joystick = null                # yon özelliği olan düğüm
@@ -83,6 +95,15 @@ var _olu_sayac := 0.0
 var _baslangic_konum := Vector3.ZERO
 var _govde_rengi := Color(0.75, 0.2, 0.2)
 var _govde_malzemesi: StandardMaterial3D = null
+
+# --- FAZ A: yumuşak hareket, adım ve zemin durumu ---
+var _hiz_vektor := Vector3.ZERO    # yumuşatılmış yatay hız
+var _adinim_faz := 0.0             # adım salınımı (radyan)
+var _bob_y := 0.0                  # baş sarsıntısı (metre)
+var _bob_x := 0.0                  # yan salınım (metre)
+var _kamera_taban_y := KAMERA_Y_AYAKTA
+var _zemin_farki := 0.0            # ayakların altındaki zemin farkı
+var _kosma_kilidi := 0.0           # stamina bitince kısa kilit
 
 
 func _ready() -> void:
@@ -141,7 +162,12 @@ func _physics_process(delta: float) -> void:
 	var kosma_acik := false
 	if kosma_dugmesi != null:
 		kosma_acik = kosma_dugmesi.acik
-	var kosuyor: bool = kosma_acik and dayaniklilik > 0.0
+	# Stamina bitince koşma kısa süre kapalı kalır.
+	if _kosma_kilidi > 0.0:
+		_kosma_kilidi = maxf(_kosma_kilidi - delta, 0.0)
+	var kosuyor: bool = kosma_acik and dayaniklilik > 0.0 and _kosma_kilidi <= 0.0
+	if kosma_acik and dayaniklilik <= 0.0 and _kosma_kilidi <= 0.0:
+		_kosma_kilidi = KOSMA_YENIDEN_GECIKME
 
 	# 5c) Hız seç: eğik > koşma > yürüme.
 	var hiz := YURUME_HIZI
@@ -163,15 +189,26 @@ func _physics_process(delta: float) -> void:
 	var sag := Vector3(cos(yaw), 0.0, -sin(yaw))      # kameranın sağı
 	var yon3 := (ileri * giris.y + sag * giris.x).normalized()
 
-	# 7) Hızı yaz ve hareket ettir (geri itme de eklenir).
+	# 7) Hız: hedef hıza ivmeyle yaklaş (anında durma / anında hızlanma yok).
 	#    Yürürken hız SADECE YURUME_HIZI'dir; joystick itişi bunu artırmaz.
-	velocity.x = yon3.x * hiz * guc + _itme.x
-	velocity.z = yon3.z * hiz * guc + _itme.z
+	var hedef_hiz := yon3 * hiz * guc
+	var ivme := ACCELERATION
+	if hedef_hiz.length() < 0.01:
+		ivme = DECELERATION            # giriş yok: yumuşak dur
+	elif not is_on_floor():
+		ivme = ACCELERATION * HAVADA_IVME_ORANI
+	_hiz_vektor.x = move_toward(_hiz_vektor.x, hedef_hiz.x, ivme * delta)
+	_hiz_vektor.z = move_toward(_hiz_vektor.z, hedef_hiz.z, ivme * delta)
+	velocity.x = _hiz_vektor.x + _itme.x
+	velocity.z = _hiz_vektor.z + _itme.z
 	_itme = _itme.move_toward(Vector3.ZERO, ITME_SONUM * delta)
 	move_and_slide()
 
-	# 7b) Dayanıklılık: koşma ve blok harcar, durunca dolar.
+	# 7b) Stamina: SADECE koşma harcar, durunca dolar.
 	_dayaniklilik_guncelle(delta, giris, egilmek, siperde, kosuyor)
+
+	# 7c) Adım salınımı (hızla uyumlu) ve ayak IK.
+	_adim_guncelle(delta)
 
 	# 8) SADECE görsel gövde yürüyüş yönüne dönsün.
 	#    Kamera KameraMentesesi'nin altında olduğu için ondan etkilenmez.
@@ -184,23 +221,17 @@ func _physics_process(delta: float) -> void:
 		)
 
 
-# --- Dayanıklılık: harcama ve dolma ---
+# --- FAZ A: Stamina sadece koşarken azalır, durunca dolar. ---
 func _dayaniklilik_guncelle(delta: float, giris: Vector2, egilmek: bool,
-		siperde: bool, kosuyor: bool) -> void:
-	var harcama := 0.0
+		_siperde: bool, kosuyor: bool) -> void:
 	var hareket := giris.length() > OLU_BOLGE
 	if kosuyor and hareket and not egilmek:
-		harcama += KOSMA_HARCAMA
-	if siperde:
-		harcama += SIPER_HARCAMA
-
-	if harcama > 0.0:
-		dayaniklilik = maxf(dayaniklilik - harcama * delta, 0.0)
+		dayaniklilik = maxf(dayaniklilik - KOSMA_HARCAMA * delta, 0.0)
 		_dolma_bekleme = DOLMA_GECIKME
 		dayaniklilik_degisti.emit(dayaniklilik, MAKS_DAYANIKLILIK)
 		return
 
-	# Harcama yok: kısa gecikmeden sonra doldur.
+	# Koşma yok: kısa gecikmeden sonra doldur.
 	if _dolma_bekleme > 0.0:
 		_dolma_bekleme = maxf(_dolma_bekleme - delta, 0.0)
 		return
@@ -210,19 +241,63 @@ func _dayaniklilik_guncelle(delta: float, giris: Vector2, egilmek: bool,
 		dayaniklilik_degisti.emit(dayaniklilik, MAKS_DAYANIKLILIK)
 
 
-# --- Kılıç vuruşu dayanıklılık harcar. Yetmezse false döner. ---
-func dayaniklilik_harca(miktar: float) -> bool:
-	if dayaniklilik < miktar:
-		return false
-	dayaniklilik = maxf(dayaniklilik - miktar, 0.0)
-	_dolma_bekleme = DOLMA_GECIKME
-	dayaniklilik_degisti.emit(dayaniklilik, MAKS_DAYANIKLILIK)
+# --- FAZ A: kılıç ve blok artık stamina harcamaz. ---
+# Fonksiyon eski çağrılar bozulmasın diye duruyor; her zaman true döner.
+func dayaniklilik_harca(_miktar: float = 0.0) -> bool:
 	return true
 
 
 # --- Kılıç bu oranı okur (0 = ayakta, 1 = tamamen eğik) ---
 func egik_orani() -> float:
 	return _egik_oran
+
+
+# --- FAZ A: adım salınımı ve ayak IK ---
+# Adım uzunluğu hıza bağlıdır. Ayaklar zemine raycast ile oturur;
+# eğimde ve merdivende kamera havada kalmaz, zemine girmez.
+func _adim_guncelle(delta: float) -> void:
+	var yatay := Vector2(velocity.x - _itme.x, velocity.z - _itme.z).length()
+	var yuruyor := yatay > 0.35 and is_on_floor()
+
+	# 1) Adım fazı: bir tam salınım = iki adım.
+	if yuruyor:
+		var saniyedeki_adim := yatay / ADIM_UZUNLUGU
+		_adinim_faz = fmod(_adinim_faz + saniyedeki_adim * TAU * delta, TAU)
+		var siddet := clampf(yatay / YURUME_HIZI, 0.35, 1.7)
+		_bob_y = -absf(sin(_adinim_faz)) * KAMERA_BOB * siddet   # adımda hafif iner
+		_bob_x = cos(_adinim_faz * 0.5) * KAMERA_YAN_SALINIM * siddet
+	else:
+		_bob_y = move_toward(_bob_y, 0.0, delta * 0.12)
+		_bob_x = move_toward(_bob_x, 0.0, delta * 0.08)
+
+	# 2) Ayak IK: iki ayağın altındaki zemin yüksekliğini bul.
+	var hedef_fark := 0.0
+	if AYAK_IK_ACIK and is_on_floor():
+		var sag_y := _zemin_yuksekligi(AYAK_ARALIGI)
+		var sol_y := _zemin_yuksekligi(-AYAK_ARALIGI)
+		if not is_nan(sag_y) and not is_nan(sol_y):
+			hedef_fark = (sag_y + sol_y) * 0.5 - global_position.y
+	_zemin_farki = lerpf(_zemin_farki, clampf(hedef_fark, -0.45, 0.45),
+		clampf(AYAK_IK_YUMUSATMA * delta, 0.0, 1.0))
+
+	# 3) Kamerayı uygula.
+	if kamera_mentesesi != null:
+		kamera_mentesesi.position.y = _kamera_taban_y + _zemin_farki + _bob_y
+		kamera_mentesesi.position.x = _bob_x
+
+
+# --- Bir ayağın altındaki zemin yüksekliği (yoksa NAN) ---
+func _zemin_yuksekligi(yan_kayma: float) -> float:
+	var uzay := get_world_3d().direct_space_state
+	var bas := global_position + Vector3(yan_kayma, 1.1, 0.0)
+	var son := global_position + Vector3(yan_kayma, -0.8, 0.0)
+	var sorgu := PhysicsRayQueryParameters3D.create(bas, son, 1)
+	var haric: Array[RID] = [get_rid()]
+	sorgu.exclude = haric
+	var sonuc := uzay.intersect_ray(sorgu)
+	if sonuc.is_empty():
+		return NAN
+	return float(sonuc["position"].y)
 
 
 # --- Serbest kılıç yorgunluğu okur (0 = bitti, 1 = dolu) ---
@@ -242,21 +317,14 @@ func saldiri_geldi(hasar: float, kaynak_konum: Vector3) -> String:
 	if kilic != null:
 		karar = str(kilic.call("savunma_karari", kaynak_konum))
 
-	# Parry: siper hemen önce basıldı, düşman sendeler.
+	# Parry: kılıç doğru yerdeyse düşman sendeler. Stamina harcamaz.
 	if karar == "parry":
-		if not dayaniklilik_harca(PARRY_MALIYET):
-			hasar_al(hasar, kaynak_konum)
-			return "kirildi"
 		_geri_it(kaynak_konum)
 		savunma.emit("parry", kaynak_konum)
 		return "parry"
 
-	# Blok: hasarın çoğu engellenir, dayanıklılık düşer.
+	# Blok: hasarın çoğu engellenir. Stamina harcamaz.
 	if karar == "blok":
-		if not dayaniklilik_harca(BLOK_MALIYET):
-			hasar_al(hasar, kaynak_konum)
-			savunma.emit("kirildi", kaynak_konum)
-			return "kirildi"
 		hasar_al(hasar * BLOK_HASAR_ORANI, kaynak_konum)
 		savunma.emit("blok", kaynak_konum)
 		return "blok"
@@ -285,12 +353,12 @@ func hasar_al(miktar: float, kaynak_konum: Vector3) -> void:
 	_parlama = PARLAMA_SURESI
 	can_degisti.emit(can, MAKS_CAN)
 
-	# Kaynaktan uzağa it
+	# Kaynaktan uzağa it (çok küçük, fırlama yok)
 	var yon := global_position - kaynak_konum
 	yon.y = 0.0
 	if yon.length() < 0.01:
 		yon = Vector3.BACK
-	_itme = yon.normalized() * ITME_GUCU
+	_itme = yon.normalized() * KNOCKBACK_GUCU
 
 	if can <= 0.0:
 		_ol()
@@ -312,6 +380,7 @@ func _ol() -> void:
 	_olu = true
 	_olu_sayac = OLU_BEKLEME
 	_itme = Vector3.ZERO
+	_hiz_vektor = Vector3.ZERO
 	velocity = Vector3.ZERO
 	if govde_mesh != null and not BIRINCI_SAHIS:
 		govde_mesh.visible = false
@@ -323,6 +392,7 @@ func _yeniden_dog() -> void:
 	_dokunulmazlik = 1.5
 	global_position = _baslangic_konum
 	_itme = Vector3.ZERO
+	_hiz_vektor = Vector3.ZERO
 	velocity = Vector3.ZERO
 	dayaniklilik = MAKS_DAYANIKLILIK
 	_dolma_bekleme = 0.0
@@ -346,6 +416,7 @@ func durumu_yukle(konum: Vector3, yeni_can: float) -> void:
 	_olu_sayac = 0.0
 	_dokunulmazlik = 1.0              # yükler yüklemez vurulma
 	_itme = Vector3.ZERO
+	_hiz_vektor = Vector3.ZERO
 	velocity = Vector3.ZERO
 	global_position = konum
 	can = clampf(yeni_can, 1.0, MAKS_CAN)   # can 0 kalmasın
@@ -373,6 +444,7 @@ func _boyu_guncelle() -> void:
 		govde_mesh.scale = Vector3(1.0, oran, 1.0)
 		govde_mesh.position.y = BOY_AYAKTA * 0.5 * oran
 
-	# 3) Kamera menteşesi alçalır.
+	# 3) Kamera menteşesi alçalır; bob ve ayak IK sonra eklenir.
+	_kamera_taban_y = lerpf(KAMERA_Y_AYAKTA, KAMERA_Y_EGIK, _egik_oran)
 	if kamera_mentesesi != null:
-		kamera_mentesesi.position.y = lerpf(KAMERA_Y_AYAKTA, KAMERA_Y_EGIK, _egik_oran)
+		kamera_mentesesi.position.y = _kamera_taban_y + _zemin_farki + _bob_y
