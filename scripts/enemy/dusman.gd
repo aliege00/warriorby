@@ -38,6 +38,7 @@ signal olduruldu(konum: Vector3, tip: String)
 
 # --- FAZ 1/2: ayni serbest kilic kontrolcusu ---
 const KILIC_SCRIPT := preload("res://scripts/player/kilic.gd")
+const INSAN_MODELI := preload("res://scripts/karakter/insan_modeli.gd")
 
 # --- Tipler ve ayarları. Buradaki sayıları değiştirebilirsin. ---
 const TIP_ASKER := "asker"
@@ -235,152 +236,82 @@ func _ready() -> void:
 # Boy 1.7 m. Orijin ayak hizasında.
 # ============================================================
 func _model_olustur() -> void:
-	# FAZ 3: gercek PBR dokular (ambientCG) + triplanar
-	var tunik := Dokular.kumas(Color(0.34, 0.28, 0.52))
-	var zirh := Dokular.zirh(Color(0.55, 0.57, 0.63))
-	var deri := Dokular.deri()
-	var ten := Dokular.kumas(Color(0.22, 0.18, 0.14))   # kapüşonlu başlık
-	if _ayar.has("renk"):
-		tunik.albedo_color = _ayar["renk"]
-	if _ayar.has("zirh"):
-		zirh.albedo_color = _ayar["zirh"]
-	_parlayanlar.append(tunik)
-	_parlayan_renkler.append(tunik.albedo_color)
-	_parlayanlar.append(zirh)
-	_parlayan_renkler.append(zirh.albedo_color)
+	# FAZ B: yumuşak, doğru oranlı ortak insan modeli.
+	var zirhli: bool = tip != TIP_MIZRAKCI
+	var sonuc: Dictionary = INSAN_MODELI.olustur(self, {
+		"zirhli": zirhli,
+		"kask": true,
+		"pelerin": tip == TIP_AGIR,
+		"elbise": _ayar.get("renk", Color(0.34, 0.28, 0.52)),
+		"zirh": _ayar.get("zirh", Color(0.55, 0.57, 0.63)),
+		"ten": Color(0.55, 0.40, 0.30),
+	})
+	_koken = sonuc["koken"]
+	_govde = sonuc["govde"]
+	_bas = sonuc["bas"]
+	_omuz_sag = sonuc["omuz_sag"]
+	_dirsek_sag = sonuc["dirsek_sag"]
+	_el_sag = sonuc["el_sag"]
+	_omuz_sol = sonuc["omuz_sol"]
+	_dirsek_sol = sonuc["dirsek_sol"]
+	_kalca_sag = sonuc["kalca_sag"]
+	_diz_sag = sonuc["diz_sag"]
+	_kalca_sol = sonuc["kalca_sol"]
+	_diz_sol = sonuc["diz_sol"]
 
-	_koken = Node3D.new()
-	_koken.name = "Koken"
-	add_child(_koken)
+	# Vuruşta parlayacak malzemeler. Her düşmanın kendi kopyası var.
+	var mallar: Array = sonuc["malzemeler"]
+	for i in mini(2, mallar.size()):
+		var m := mallar[i] as StandardMaterial3D
+		if m != null:
+			_parlayanlar.append(m)
+			_parlayan_renkler.append(m.albedo_color)
 
-	# --- Gövde: kalça hizasından başlar ---
-	_govde = Node3D.new()
-	_govde.name = "Govde"
-	_govde.position = Vector3(0.0, 0.92, 0.0)
-	_koken.add_child(_govde)
-
-	# Göğüs kafesi (zırh) ve tunik eteği
-	_kutu(_govde, Vector3(0.46, 0.56, 0.30), Vector3(0.0, 0.30, 0.0), zirh)
-	_kutu(_govde, Vector3(0.42, 0.34, 0.06), Vector3(0.0, 0.32, -0.16), zirh)
-	_kutu(_govde, Vector3(0.48, 0.24, 0.32), Vector3(0.0, 0.02, 0.0), tunik)
-	# Omuz zırhı
-	_kutu(_govde, Vector3(0.17, 0.13, 0.22), Vector3(0.27, 0.53, 0.0), zirh)
-	_kutu(_govde, Vector3(0.17, 0.13, 0.22), Vector3(-0.27, 0.53, 0.0), zirh)
-
-	# --- Baş ve miğfer ---
-	_bas = Node3D.new()
-	_bas.name = "Bas"
-	_bas.position = Vector3(0.0, 0.68, 0.0)
-	_govde.add_child(_bas)
-	_kure(_bas, 0.145, Vector3(0.0, 0.07, 0.0), ten)
-	_kutu(_bas, Vector3(0.33, 0.20, 0.33), Vector3(0.0, 0.16, 0.0), zirh)   # miğfer
-	_kutu(_bas, Vector3(0.30, 0.05, 0.34), Vector3(0.0, 0.055, 0.0), zirh)  # siperlik
-
-	# Gözler: kızgın sarı. Fark edince kırmızıya döner.
+	# Gözler: sakin sarı; oyuncuyu fark edince kırmızıya döner.
 	_goz_malzeme = StandardMaterial3D.new()
 	_goz_malzeme.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_goz_malzeme.albedo_color = Color(1.0, 0.9, 0.2)
-	for x: float in [-0.075, 0.075]:
-		_kutu(_bas, Vector3(0.07, 0.045, 0.03),
-			Vector3(x, 0.08, -0.145), _goz_malzeme)
+	for x: float in [-0.045, 0.045]:
+		_kure(_bas, 0.016, Vector3(x, 0.075, -0.098), _goz_malzeme)
 
-	# --- Kollar: omuz -> dirsek -> el ---
-	_omuz_sag = Node3D.new()
-	_omuz_sag.name = "OmuzSag"
-	_omuz_sag.position = Vector3(0.30, 0.50, 0.0)
-	_govde.add_child(_omuz_sag)
-	_kutu(_omuz_sag, Vector3(0.15, 0.32, 0.16), Vector3(0.0, -0.16, 0.0), zirh)
-	_dirsek_sag = Node3D.new()
-	_dirsek_sag.position = Vector3(0.0, -0.32, 0.0)
-	_omuz_sag.add_child(_dirsek_sag)
-	_kutu(_dirsek_sag, Vector3(0.13, 0.30, 0.14), Vector3(0.0, -0.15, 0.0), tunik)
-	_el_sag = Node3D.new()
-	_el_sag.name = "ElSag"
-	_el_sag.position = Vector3(0.0, -0.30, 0.0)
-	_dirsek_sag.add_child(_el_sag)
-	_kutu(_el_sag, Vector3(0.12, 0.13, 0.13), Vector3(0.0, -0.04, 0.0), deri)
-
-	_omuz_sol = Node3D.new()
-	_omuz_sol.name = "OmuzSol"
-	_omuz_sol.position = Vector3(-0.30, 0.50, 0.0)
-	_govde.add_child(_omuz_sol)
-	_kutu(_omuz_sol, Vector3(0.15, 0.32, 0.16), Vector3(0.0, -0.16, 0.0), zirh)
-	_dirsek_sol = Node3D.new()
-	_dirsek_sol.position = Vector3(0.0, -0.32, 0.0)
-	_omuz_sol.add_child(_dirsek_sol)
-	_kutu(_dirsek_sol, Vector3(0.13, 0.30, 0.14), Vector3(0.0, -0.15, 0.0), tunik)
-	_kutu(_dirsek_sol, Vector3(0.12, 0.13, 0.13), Vector3(0.0, -0.32, 0.0), deri)
-
-	# --- Bacaklar: kalça -> diz -> ayak ---
-	_kalca_sag = Node3D.new()
-	_kalca_sag.name = "KalcaSag"
-	_kalca_sag.position = Vector3(0.13, 0.0, 0.0)
-	_govde.add_child(_kalca_sag)
-	_kutu(_kalca_sag, Vector3(0.17, 0.42, 0.19), Vector3(0.0, -0.21, 0.0), tunik)
-	_diz_sag = Node3D.new()
-	_diz_sag.position = Vector3(0.0, -0.42, 0.0)
-	_kalca_sag.add_child(_diz_sag)
-	_kutu(_diz_sag, Vector3(0.15, 0.40, 0.17), Vector3(0.0, -0.20, 0.0), zirh)
-	_kutu(_diz_sag, Vector3(0.17, 0.10, 0.30), Vector3(0.0, -0.42, -0.06), deri)
-
-	_kalca_sol = Node3D.new()
-	_kalca_sol.name = "KalcaSol"
-	_kalca_sol.position = Vector3(-0.13, 0.0, 0.0)
-	_govde.add_child(_kalca_sol)
-	_kutu(_kalca_sol, Vector3(0.17, 0.42, 0.19), Vector3(0.0, -0.21, 0.0), tunik)
-	_diz_sol = Node3D.new()
-	_diz_sol.position = Vector3(0.0, -0.42, 0.0)
-	_kalca_sol.add_child(_diz_sol)
-	_kutu(_diz_sol, Vector3(0.15, 0.40, 0.17), Vector3(0.0, -0.20, 0.0), zirh)
-	_kutu(_diz_sol, Vector3(0.17, 0.10, 0.30), Vector3(0.0, -0.42, -0.06), deri)
-
-	# --- FAZ 3: eklemler, kemer, pelerin, botlar ---
-	# Boyun
-	_silindir(_bas, 0.06, 0.07, 0.10, Vector3(0.0, -0.02, 0.0), deri)
-	# Karın ve leğen kemiği
-	_kutu(_govde, Vector3(0.40, 0.20, 0.28), Vector3(0.0, 0.10, 0.0), zirh)
-	_kutu(_govde, Vector3(0.42, 0.16, 0.30), Vector3(0.0, -0.12, 0.0), tunik)
-	# Kemer + toka
-	_kutu(_govde, Vector3(0.44, 0.07, 0.31), Vector3(0.0, -0.02, 0.0), deri)
-	_kutu(_govde, Vector3(0.08, 0.09, 0.03), Vector3(0.0, -0.02, -0.17), zirh)
-	# Pelerin (arkada, kumaş)
-	var pelerin := _kutu(_govde, Vector3(0.44, 0.62, 0.03),
-		Vector3(0.0, 0.10, 0.19), tunik)
-	pelerin.rotation_degrees.x = -6.0
-
-	# Kapalı kask: yüz plakası, burun siperi ve ince göz yarığı
-	_kutu(_bas, Vector3(0.28, 0.13, 0.04), Vector3(0.0, 0.045, -0.145), zirh)
-	_kutu(_bas, Vector3(0.045, 0.14, 0.05), Vector3(0.0, 0.075, -0.165), zirh)
-
-	# --- Eller: parmaklar ---
-	for i in 3:
-		_kutu(_el_sag, Vector3(0.025, 0.055, 0.03),
-			Vector3(-0.03 + float(i) * 0.03, -0.10, -0.02), deri)
-
-	# --- Botlar ---
-	_kutu(_diz_sag, Vector3(0.17, 0.12, 0.26), Vector3(0.0, -0.38, -0.04), deri)
-	_kutu(_diz_sol, Vector3(0.17, 0.12, 0.26), Vector3(0.0, -0.38, -0.04), deri)
-
-	# --- Kalkan (asker ve agir zırhlı) ---
+	# Kalkan yalnızca kılıç kullanan tiplerde.
 	if tip != TIP_MIZRAKCI:
-		_kalkan_olustur(deri, zirh)
-
-	# --- Serbest kılıç kontrolcusu (oyuncuyla AYNI kod) ---
+		_kalkan_olustur()
+	# Serbest kılıç kontrolcusu (oyuncuyla AYNI kod).
 	_silah_olustur()
 
 
 # --- Sol koldaki kalkan: tahta + demir kenar + göbek ---
-func _kalkan_olustur(deri: StandardMaterial3D, zirh: StandardMaterial3D) -> void:
-	_kalkan = _kutu(_dirsek_sol, Vector3(0.52, 0.62, 0.06),
-		Vector3(-0.12, -0.42, -0.10), Dokular.ahsap())
-	_kalkan.rotation_degrees = Vector3(0.0, 0.0, 8.0)
-	_kutu(_dirsek_sol, Vector3(0.54, 0.05, 0.07), Vector3(-0.12, -0.13, -0.10), zirh)
-	_kutu(_dirsek_sol, Vector3(0.54, 0.05, 0.07), Vector3(-0.12, -0.71, -0.10), zirh)
-	_kutu(_dirsek_sol, Vector3(0.05, 0.62, 0.07), Vector3(-0.38, -0.42, -0.10), zirh)
-	_kutu(_dirsek_sol, Vector3(0.05, 0.62, 0.07), Vector3(0.14, -0.42, -0.10), zirh)
-	var gobek := _kure(_dirsek_sol, 0.09, Vector3(-0.12, -0.42, -0.15), zirh)
-	gobek.scale = Vector3(1.0, 1.0, 0.5)
-	_kutu(_dirsek_sol, Vector3(0.06, 0.30, 0.04), Vector3(-0.02, -0.42, -0.12), deri)
+func _kalkan_olustur() -> void:
+	# FAZ B: yuvarlak ahşap kalkan, demir çember ve göbek.
+	var tahta := Dokular.ahsap().duplicate() as StandardMaterial3D
+	var demir := Dokular.zirh(Color(0.5, 0.51, 0.55)).duplicate() as StandardMaterial3D
+	var deri := Dokular.deri().duplicate() as StandardMaterial3D
+
+	var disk := _silindir(_dirsek_sol, 0.30, 0.30, 0.05,
+		Vector3(-0.05, -0.38, -0.10), tahta)
+	disk.rotation_degrees.x = 90.0
+	_kalkan = disk
+
+	# Demir çember (torus).
+	var halka_mesh := TorusMesh.new()
+	halka_mesh.outer_radius = 0.30
+	halka_mesh.inner_radius = 0.265
+	halka_mesh.rings = 24
+	halka_mesh.ring_segments = 8
+	var halka := MeshInstance3D.new()
+	halka.mesh = halka_mesh
+	halka.position = Vector3(-0.05, -0.38, -0.115)
+	halka.rotation_degrees.x = 90.0
+	halka.material_override = demir
+	_dirsek_sol.add_child(halka)
+
+	# Göbek: kubbe.
+	var gobek := _kure(_dirsek_sol, 0.085, Vector3(-0.05, -0.38, -0.145), demir)
+	gobek.scale = Vector3(1.0, 1.0, 0.55)
+	# Kayışlar.
+	_kutu(_dirsek_sol, Vector3(0.06, 0.34, 0.02),
+		Vector3(-0.05, -0.38, -0.13), deri)
 
 
 # ============================================================

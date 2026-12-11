@@ -100,6 +100,8 @@ const MESALE_SCRIPT := preload("res://scripts/ekstra/mesale.gd")
 const HARITA_SCRIPT := preload("res://scripts/ui/harita.gd")
 const MINI_HARITA_SCRIPT := preload("res://scripts/ui/mini_harita.gd")
 const KAPI_SCRIPT := preload("res://scripts/dunya/kapi.gd")
+const KOYLU_SCRIPT := preload("res://scripts/karakter/koylu.gd")
+const BAYRAK_SHADER := preload("res://shaders/bayrak.gdshader")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const ZEMIN_BOYU := 120.0       # Zeminin bir kenarının uzunluğu (metre), FAZ 8: büyüdü
@@ -127,6 +129,22 @@ const YOLLAR := [
 	[Vector3(0.0, 0.0, 2.0), Vector3(0.0, 0.0, -15.0)],
 	[Vector3(0.0, 0.0, -31.0), Vector3(-30.0, 0.0, -37.0)],
 	[Vector3(0.0, 0.0, -31.0), Vector3(30.0, 0.0, -37.0)],
+]
+
+# --- FAZ B: köylüler ---
+# Beş yetişkin köylü. Farklı cinsiyet, yaş ve kıyafet.
+# Şimdilik sadece dolaşırlar; konuşma FAZ D'de gelir.
+const KOYLULER := [
+	{"ad": "Cem", "konum": Vector3(6.0, 0.1, 4.0), "cinsiyet": 0, "yas": 0,
+		"elbise": Color(0.30, 0.38, 0.52), "ten": Color(0.62, 0.47, 0.35)},
+	{"ad": "Elif", "konum": Vector3(-6.0, 0.1, 5.0), "cinsiyet": 1, "yas": 0,
+		"elbise": Color(0.44, 0.42, 0.26), "ten": Color(0.66, 0.52, 0.40)},
+	{"ad": "Durmuş", "konum": Vector3(9.0, 0.1, 8.5), "cinsiyet": 0, "yas": 2,
+		"elbise": Color(0.33, 0.27, 0.20), "ten": Color(0.55, 0.42, 0.32)},
+	{"ad": "Hatice", "konum": Vector3(-9.0, 0.1, 8.0), "cinsiyet": 1, "yas": 1,
+		"elbise": Color(0.46, 0.28, 0.26), "ten": Color(0.60, 0.45, 0.34)},
+	{"ad": "Ali", "konum": Vector3(4.0, 0.1, 11.0), "cinsiyet": 0, "yas": 1,
+		"elbise": Color(0.40, 0.34, 0.22), "ten": Color(0.58, 0.43, 0.31)},
 ]
 
 # FAZ 8: dünyayı dolduran kayalar (x, z). Yolların dışında durur.
@@ -245,10 +263,10 @@ var gunes: DirectionalLight3D     # FAZ 4: gölge ve ışık ayarları
 # --- Kullanıcının ayarları (menüden değişir, dosyaya yazılır) ---
 var kamera_hassasiyeti := KAMERA_HASSASIYET   # boş alandan kaydırma hızı
 var tarama_gucu := 0.22                       # CRT tarama çizgisi koyuluğu
-var grafik_onayar := 1                        # 0 düşük, 1 orta, 2 yüksek
+var grafik_onayar := 2                        # 0 düşük, 1 orta, 2 yüksek (FAZ B varsayılanı)
 var golge_kalitesi := 2                       # 0 kapalı, 1 düşük, 2 orta, 3 yüksek
 var msaa := 1                                 # 0 kapalı, 1 = 2x, 2 = 4x
-var cozunurluk_olcegi := 0.8                  # 0.4 - 1.0
+var cozunurluk_olcegi := 0.85                 # 0.4 - 1.0
 var retro_acik := false                       # PS1 görünümü (varsayılan kapalı)
 # --- FAZ 6: kılıç kontrolü ve arayüz ayarları ---
 var kilic_kontrol := 0                        # 0 joystick, 1 kaydırma, 2 düğme
@@ -288,6 +306,7 @@ var harita_katmani: CanvasLayer   # harita katmanı
 var harita: Control              # harita paneli
 var mini_harita: Control         # FAZ A: sağ üstteki mini harita
 var kapilar: Array = []          # FAZ A: animasyonlu kapılar
+var koyluler: Array = []         # FAZ B: köylüler
 
 # --- FAZ 9: görev ve kız karakter ---
 var cinsiyet := 0                 # 0 erkek, 1 kız
@@ -329,6 +348,7 @@ func _ready() -> void:
 	_yollari_olustur()            # FAZ 8: kuleleri bağlayan taş yollar
 	_kuleleri_olustur()           # FAZ 8: üç kule + rampalar + hedefler
 	_kapilari_olustur()           # FAZ A: animasyonlu, çarpışmalı kapılar
+	_koyluleri_olustur()          # FAZ B: yumuşak modelli köylüler
 	_mesaleleri_olustur()         # FAZ 7/8: her kulenin çevresinde meşaleler
 	# FAZ 4: rüzgarda sallanan çim ve ağaçlar.
 	Bitkiler.olustur(dunya)
@@ -343,7 +363,7 @@ func _ready() -> void:
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
 	_gorev_guncelle()
-	print("FAZ A hazır: düzeltmeler")
+	print("FAZ B hazır: grafik ve modeller")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -635,6 +655,28 @@ func _kutu_olustur(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 	_dunyaya_ekle(kutu)
 
 
+# --- Fizikli kutu, hazır malzeme ile (FAZ B: taş sıraları, payanda) ---
+func _kutu_olustur_malzeme(konum: Vector3, boyut: Vector3,
+		malzeme: Material) -> void:
+	var kutu := StaticBody3D.new()
+	kutu.position = konum
+
+	var sekil := BoxShape3D.new()
+	sekil.size = boyut
+	var carpisma_kutu := CollisionShape3D.new()
+	carpisma_kutu.shape = sekil
+	kutu.add_child(carpisma_kutu)
+
+	var kutu_mesh := BoxMesh.new()
+	kutu_mesh.size = boyut
+	var yuzey := MeshInstance3D.new()
+	yuzey.mesh = kutu_mesh
+	yuzey.material_override = malzeme
+	kutu.add_child(yuzey)
+
+	_dunyaya_ekle(kutu)
+
+
 # --- Sadece görünen kutu: çarpışması yok (süs) ---
 func _sus_kutusu(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 	var kutu_mesh := BoxMesh.new()
@@ -705,18 +747,34 @@ func _kayalari_olustur() -> void:
 		kaya.position = Vector3(yer.x, boy.y * 0.5 - 0.15, yer.y)
 		kaya.rotation_degrees = Vector3(0.0, rastgele.randf_range(0.0, 360.0), 0.0)
 
-		var sekil := BoxShape3D.new()
-		sekil.size = boy
+		# FAZ B: kutu kaya yerine yumuşak, yuvarlak kaya.
+		var sekil := SphereShape3D.new()
+		sekil.radius = 1.0
 		var carpisma_kaya := CollisionShape3D.new()
 		carpisma_kaya.shape = sekil
+		carpisma_kaya.scale = boy * 0.5
 		kaya.add_child(carpisma_kaya)
 
-		var kutu := BoxMesh.new()
-		kutu.size = boy
+		# İki yuvarlak kütle: tek küre yerine doğal taş görünümü.
+		var kaya_mesh := SphereMesh.new()
+		kaya_mesh.radius = 1.0
+		kaya_mesh.height = 2.0
+		kaya_mesh.radial_segments = 7
+		kaya_mesh.rings = 4
 		var yuzey := MeshInstance3D.new()
-		yuzey.mesh = kutu
+		yuzey.mesh = kaya_mesh
+		yuzey.scale = boy * 0.5
+		yuzey.rotation_degrees.z = rastgele.randf_range(-12.0, 12.0)
 		yuzey.material_override = tas_malzeme
 		kaya.add_child(yuzey)
+
+		var ikinci := MeshInstance3D.new()
+		ikinci.mesh = kaya_mesh
+		ikinci.scale = boy * Vector3(0.30, 0.26, 0.32)
+		ikinci.position = Vector3(boy.x * 0.22, boy.y * 0.18, -boy.z * 0.2)
+		ikinci.rotation_degrees = Vector3(8.0, 20.0, -14.0)
+		ikinci.material_override = tas_malzeme
+		kaya.add_child(ikinci)
 
 		_dunyaya_ekle(kaya)
 
@@ -789,12 +847,190 @@ func _kule_olustur(kule: Dictionary, indeks: int) -> void:
 	_kutu_olustur(Vector3(mx + 5.6, adim * 3.0 - 0.15, mz - 5.6),
 		Vector3(2.2, 0.3, 2.2), tas_koyu)   # kuzeydoğu
 
-	# 5) Zirvedeki altın taç. Sadece süs; çarpması yok ki yürümeyi engellemesin.
-	_sus_kutusu(Vector3(mx, yukseklik + 0.35, mz),
-		Vector3(1.2, 0.7, 1.2), Color(0.95, 0.8, 0.3))
+	# 5) FAZ B: kule yüzeyi (taş sıraları, payandalar, pencereler,
+	#    mazgallar, sarmaşık, bayrak ve yuvarlak taç).
+	_kule_susle(kule, indeks)
 
 	# 6) Zirvedeki hedef alanı. Oyuncu içine girince kule sayılır.
 	_kule_hedef_olustur(kule, indeks)
+
+
+# ============================================================
+# FAZ B: KULE SÜSLEME
+# ============================================================
+func _kule_susle(kule: Dictionary, indeks: int) -> void:
+	var merkez: Vector2 = kule["konum"]
+	var mx := merkez.x
+	var mz := merkez.y
+	var h: float = kule["yukseklik"]
+	var kenar := KULE_TABAN_BOY * 0.5
+	var tas := Dokular.tas(false)
+	var tas_koyu := Dokular.tas(true)
+
+	# 1) Yatay taş sıraları: gövde düz kutu gibi görünmesin.
+	var y := 1.6
+	while y < h - 0.6:
+		_kutu_olustur_malzeme(Vector3(mx, y, mz),
+			Vector3(KULE_TABAN_BOY + 0.14, 0.14, KULE_TABAN_BOY + 0.14),
+			tas_koyu)
+		y += 1.6
+
+	# 2) Köşe payandaları: kalın taban, ince gövde.
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var x: float = mx + sx * (kenar - 0.18)
+			var z: float = mz + sz * (kenar - 0.18)
+			_kutu_olustur_malzeme(Vector3(x, h * 0.5, z),
+				Vector3(0.62, h, 0.62), tas)
+			_kutu_olustur_malzeme(Vector3(x, 0.55, z),
+				Vector3(0.9, 1.1, 0.9), tas_koyu)
+
+	# 3) Kemerli pencereler (her yüzde, kat kat).
+	var kat := 2.3
+	while kat < h - 1.2:
+		_pencere(Vector3(mx, kat, mz - kenar - 0.02), Vector3(0.0, 0.0, -1.0))
+		_pencere(Vector3(mx, kat, mz + kenar + 0.02), Vector3(0.0, 0.0, 1.0))
+		_pencere(Vector3(mx - kenar - 0.02, kat, mz), Vector3(-1.0, 0.0, 0.0))
+		_pencere(Vector3(mx + kenar + 0.02, kat, mz), Vector3(1.0, 0.0, 0.0))
+		kat += 3.0
+
+	# 4) Siper duvarı. Doğu tarafı açık: rampa oradan gelir.
+	var ph := 0.8
+	var orta_y := h + ph * 0.5
+	_kutu_olustur_malzeme(Vector3(mx, orta_y, mz - kenar + 0.16),
+		Vector3(KULE_TABAN_BOY, ph, 0.32), tas)
+	_kutu_olustur_malzeme(Vector3(mx, orta_y, mz + kenar - 0.16),
+		Vector3(KULE_TABAN_BOY, ph, 0.32), tas)
+	_kutu_olustur_malzeme(Vector3(mx - kenar + 0.16, orta_y, mz),
+		Vector3(0.32, ph, KULE_TABAN_BOY), tas)
+
+	# 5) Mazgallar (süs, çarpışmasız).
+	var mazgal_y := h + 1.2
+	for i in 5:
+		var kayma := -3.2 + float(i) * 1.6
+		_mazgal(Vector3(mx + kayma, mazgal_y, mz - kenar + 0.08),
+			Vector3(0.85, 0.62, 0.42), tas)
+		_mazgal(Vector3(mx + kayma, mazgal_y, mz + kenar - 0.08),
+			Vector3(0.85, 0.62, 0.42), tas)
+		_mazgal(Vector3(mx - kenar + 0.08, mazgal_y, mz + kayma),
+			Vector3(0.42, 0.62, 0.85), tas)
+		_mazgal(Vector3(mx + kenar - 0.08, mazgal_y, mz + kayma),
+			Vector3(0.42, 0.62, 0.85), tas)
+
+	# 6) Sarmaşık: tabana yakın yeşil kümeler.
+	var rastgele := RandomNumberGenerator.new()
+	rastgele.seed = 9000 + indeks * 71
+	var sarmasik := Dokular.kumas(Color(0.20, 0.31, 0.15))
+	for i in 7:
+		var yuz := rastgele.randi() % 4
+		var kayma := rastgele.randf_range(-2.6, 2.6)
+		var sy := rastgele.randf_range(0.6, minf(3.2, h * 0.55))
+		var konum := Vector3.ZERO
+		match yuz:
+			0: konum = Vector3(mx + kayma, sy, mz - kenar - 0.03)
+			1: konum = Vector3(mx + kayma, sy, mz + kenar + 0.03)
+			2: konum = Vector3(mx - kenar - 0.03, sy, mz + kayma)
+			_: konum = Vector3(mx + kenar + 0.03, sy, mz + kayma)
+		var yaprak := SphereMesh.new()
+		yaprak.radius = rastgele.randf_range(0.22, 0.40)
+		yaprak.height = yaprak.radius * 2.0
+		yaprak.radial_segments = 8
+		yaprak.rings = 4
+		var parca := _sus_mesh(yaprak, konum, sarmasik)
+		parca.scale = Vector3(1.0, 0.7, 0.45)
+
+	# 7) Yuvarlak altın taç (eski kutu yerine).
+	var tac_mesh := TorusMesh.new()
+	tac_mesh.outer_radius = 0.62
+	tac_mesh.inner_radius = 0.46
+	tac_mesh.rings = 20
+	tac_mesh.ring_segments = 8
+	var altin := _renkli_malzeme(Color(0.88, 0.72, 0.30))
+	altin.metallic = 0.7
+	altin.roughness = 0.35
+	_sus_mesh(tac_mesh, Vector3(mx, h + 0.25, mz), altin)
+	for i in 5:
+		var aci := TAU * float(i) / 5.0
+		var sivri := BoxMesh.new()
+		sivri.size = Vector3(0.09, 0.30, 0.09)
+		_sus_mesh(sivri, Vector3(mx + cos(aci) * 0.55, h + 0.45,
+			mz + sin(aci) * 0.55), altin)
+
+	# 8) Bayrak: direk + rüzgarda dalgalanan kumaş.
+	var direk_mesh := CylinderMesh.new()
+	direk_mesh.top_radius = 0.045
+	direk_mesh.bottom_radius = 0.06
+	direk_mesh.height = 2.6
+	direk_mesh.radial_segments = 8
+	var demir := _renkli_malzeme(Color(0.25, 0.25, 0.27))
+	demir.metallic = 0.6
+	demir.roughness = 0.5
+	var direk_konum := Vector3(mx + kenar - 0.35, h + 0.9, mz - kenar + 0.35)
+	_sus_mesh(direk_mesh, direk_konum, demir)
+
+	var bayrak_mesh := PlaneMesh.new()
+	bayrak_mesh.size = Vector2(1.7, 0.9)
+	bayrak_mesh.subdivide_width = 12
+	bayrak_mesh.subdivide_depth = 4
+	var bayrak_malzeme := ShaderMaterial.new()
+	bayrak_malzeme.shader = BAYRAK_SHADER
+	var renkler := [Color(0.45, 0.10, 0.10), Color(0.18, 0.24, 0.42),
+		Color(0.36, 0.30, 0.12)]
+	bayrak_malzeme.set_shader_parameter("renk", renkler[indeks % 3])
+	var bayrak := _sus_mesh(bayrak_mesh,
+		Vector3(direk_konum.x + 0.85, direk_konum.y + 0.75, direk_konum.z),
+		bayrak_malzeme)
+	bayrak.name = "Bayrak"
+	bayrak.add_to_group("bayraklar")
+
+
+# --- Bir kemerli pencere: karanlık oyuk, kemer, denizlik ---
+func _pencere(konum: Vector3, dis: Vector3) -> void:
+	var koyu := _renkli_malzeme(Color(0.045, 0.05, 0.055))
+	var tas := Dokular.tas(true)
+
+	var oyuk := BoxMesh.new()
+	oyuk.size = Vector3(0.72, 1.25, 0.10)
+	_sus_mesh(oyuk, konum, koyu)
+
+	# Kemer: yarım silindir. Ekseni dışarı bakar.
+	var kemer := CylinderMesh.new()
+	kemer.top_radius = 0.36
+	kemer.bottom_radius = 0.36
+	kemer.height = 0.12
+	kemer.radial_segments = 16
+	var kemer_parca := MeshInstance3D.new()
+	kemer_parca.mesh = kemer
+	kemer_parca.material_override = tas
+	_dunyaya_ekle(kemer_parca)
+	var y := dis.normalized()
+	var ref := Vector3.UP if absf(y.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+	var x := y.cross(ref).normalized()
+	var z := x.cross(y).normalized()
+	kemer_parca.global_transform = Transform3D(Basis(x, y, z),
+		konum + Vector3(0.0, 0.62, 0.0))
+
+	# Denizlik.
+	var denizlik := BoxMesh.new()
+	denizlik.size = Vector3(1.05, 0.12, 0.24)
+	_sus_mesh(denizlik, konum - Vector3(0.0, 0.70, 0.0) + dis * 0.04, tas)
+
+
+# --- Mazgal (süs) ---
+func _mazgal(konum: Vector3, boyut: Vector3, malzeme: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = boyut
+	_sus_mesh(mesh, konum, malzeme)
+
+
+# --- Sadece görünen parça (çarpışmasız), malzemeli ---
+func _sus_mesh(mesh: Mesh, konum: Vector3, malzeme: Material) -> MeshInstance3D:
+	var parca := MeshInstance3D.new()
+	parca.mesh = mesh
+	parca.position = konum
+	parca.material_override = malzeme
+	_dunyaya_ekle(parca)
+	return parca
 
 
 # --- Bir rampa: başlangıçtan bitişe eğik taş kutu ---
@@ -1608,7 +1844,7 @@ func _ayarlari_yukle() -> void:
 	grafik_onayar = clampi(int(dosya.get_value("oyun", "grafik_onayar", 1)), 0, 2)
 	golge_kalitesi = clampi(int(dosya.get_value("oyun", "golge_kalitesi", 2)), 0, 3)
 	msaa = clampi(int(dosya.get_value("oyun", "msaa", 1)), 0, 2)
-	cozunurluk_olcegi = clampf(float(dosya.get_value("oyun", "cozunurluk_olcegi", 0.8)), 0.4, 1.0)
+	cozunurluk_olcegi = clampf(float(dosya.get_value("oyun", "cozunurluk_olcegi", 0.85)), 0.4, 1.0)
 	retro_acik = bool(dosya.get_value("oyun", "retro", false))
 	# FAZ 6
 	kilic_kontrol = clampi(int(dosya.get_value("oyun", "kilic_kontrol", 0)), 0, 4)
@@ -1647,6 +1883,10 @@ func _baglantilari_kur() -> void:
 	for kapi in kapilar:
 		if kapi != null and is_instance_valid(kapi):
 			kapi.set("hedef", oyuncu)
+	# FAZ B: köylüler oyuncuya döner.
+	for koylu in koyluler:
+		if koylu != null and is_instance_valid(koylu):
+			koylu.set("hedef", oyuncu)
 
 	# FAZ 1: kılıç joystick'i ana döngüde kilice aktarılır.
 	# FAZ 2: kılıç teması, gövde vuruşu ve savunma efektleri.
@@ -2027,6 +2267,25 @@ func _kapilari_olustur() -> void:
 		kapi.add_to_group("kapilar")
 		_dunyaya_ekle(kapi)
 		kapilar.append(kapi)
+
+
+# --- FAZ B: köylüleri yerleştir ---
+# Hepsi yetişkin. Erkek, kadın, genç ve yaşlı çeşitleri var.
+# Şimdilik dolaşırlar; konuşma FAZ D'de eklenecek.
+func _koyluleri_olustur() -> void:
+	koyluler.clear()
+	for veri in KOYLULER:
+		var koylu := KOYLU_SCRIPT.new()
+		koylu.name = "Koylu_" + str(veri.get("ad", "x"))
+		koylu.set("cinsiyet", int(veri.get("cinsiyet", 0)))
+		koylu.set("yas", int(veri.get("yas", 1)))
+		koylu.set("elbise", veri.get("elbise", Color(0.32, 0.27, 0.48)))
+		koylu.set("ten", veri.get("ten", Color(0.58, 0.43, 0.32)))
+		koylu.set("boy", 0.97 if int(veri.get("yas", 1)) == 2 else 1.0)
+		var konum: Vector3 = veri.get("konum", Vector3.ZERO)
+		koylu.position = konum
+		_dunyaya_ekle(koylu)
+		koyluler.append(koylu)
 
 
 # --- Harita bu fonksiyonlardan veri okur (sabitler get() ile okunamaz) ---

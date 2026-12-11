@@ -1,0 +1,200 @@
+extends CharacterBody3D
+# ============================================================
+# FAZ B: KÖYLÜ
+# Yumuşak, doğru oranlı insan modeli kullanır (InsanModeli).
+# Şimdilik sadece görünür ve kendi çevresinde yavaşça dolaşır.
+# Konuşma ve ilişkiler FAZ D'de eklenecek.
+#
+# Hepsi yetişkindir. Erkek, kadın, genç ve yaşlı çeşitleri vardır.
+# Yürüme, nefes ve baş çevirme animasyonları kodla üretilir.
+# ============================================================
+
+const INSAN_MODELI := preload("res://scripts/karakter/insan_modeli.gd")
+
+const YERCEKIMI := 9.8
+const YURUME_HIZI := 1.15          # köylü yavaş yürür (m/s)
+const IVME := 6.0
+const DONUS_HIZI := 5.0
+const GEZME_YARICAP := 6.0          # evinin çevresinde ne kadar dolaşır
+const BEKLEME_SURESI := 3.5         # kaç saniyede yeni hedef seçer
+const BAKIS_MENZILI := 4.0          # oyuncuya bu mesafede döner
+
+# --- Ayarlar: main.gd doldurur ---
+var cinsiyet := 0                   # 0 erkek, 1 kadın
+var yas := 1                        # 0 genç, 1 yetişkin, 2 yaşlı
+var elbise := Color(0.32, 0.27, 0.48)
+var ten := Color(0.58, 0.43, 0.32)
+var sac := Color(0.14, 0.10, 0.07)
+var boy := 1.0                      # 0.95 - 1.05 arası boy çarpanı
+var hedef: Node3D = null            # oyuncu (yakınsa yüzünü döner)
+
+# --- Model düğümleri ---
+var _koken: Node3D
+var _govde: Node3D
+var _bas: Node3D
+var _omuz_sag: Node3D
+var _omuz_sol: Node3D
+var _dirsek_sag: Node3D
+var _dirsek_sol: Node3D
+var _kalca_sag: Node3D
+var _kalca_sol: Node3D
+var _diz_sag: Node3D
+var _diz_sol: Node3D
+
+# --- Durum ---
+var _ev := Vector3.ZERO
+var _hedef_konum := Vector3.ZERO
+var _bekleme := 0.0
+var _faz := 0.0
+var _zaman := 0.0
+var _yuruyor := false
+
+
+func _ready() -> void:
+	add_to_group("koyluler")
+	_ev = global_position
+	_hedef_konum = _ev
+	_bekleme = randf_range(0.0, BEKLEME_SURESI)
+
+	# 1) Fizik: kapsül gövde (oyuncu içinden geçemez).
+	var sekil := CapsuleShape3D.new()
+	sekil.radius = 0.32
+	sekil.height = 1.7 * boy
+	var carpisma := CollisionShape3D.new()
+	carpisma.shape = sekil
+	carpisma.position = Vector3(0.0, 0.85 * boy, 0.0)
+	add_child(carpisma)
+
+	# 2) Yumuşak insan modeli.
+	var sonuc: Dictionary = INSAN_MODELI.olustur(self, {
+		"zirhli": false,
+		"kask": false,
+		"pelerin": false,
+		"cinsiyet": cinsiyet,
+		"yas": yas,
+		"elbise": elbise,
+		"ten": ten,
+		"sac": sac,
+	})
+	_koken = sonuc["koken"]
+	_govde = sonuc["govde"]
+	_bas = sonuc["bas"]
+	_omuz_sag = sonuc["omuz_sag"]
+	_omuz_sol = sonuc["omuz_sol"]
+	_dirsek_sag = sonuc["dirsek_sag"]
+	_dirsek_sol = sonuc["dirsek_sol"]
+	_kalca_sag = sonuc["kalca_sag"]
+	_kalca_sol = sonuc["kalca_sol"]
+	_diz_sag = sonuc["diz_sag"]
+	_diz_sol = sonuc["diz_sol"]
+	_koken.scale = Vector3(boy, boy, boy)
+	_koken.rotation.y = randf_range(0.0, TAU)
+
+	# 3) Gözler: küçük koyu noktalar.
+	var goz := StandardMaterial3D.new()
+	goz.albedo_color = Color(0.08, 0.07, 0.06)
+	goz.roughness = 0.4
+	for x: float in [-0.042, 0.042]:
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.012
+		mesh.height = 0.024
+		mesh.radial_segments = 8
+		mesh.rings = 4
+		var parca := MeshInstance3D.new()
+		parca.mesh = mesh
+		parca.position = Vector3(x, 0.075, -0.096)
+		parca.material_override = goz
+		_bas.add_child(parca)
+
+
+func _physics_process(delta: float) -> void:
+	_zaman += delta
+
+	# 1) Yerçekimi.
+	if is_on_floor():
+		velocity.y = 0.0
+	else:
+		velocity.y -= YERCEKIMI * delta
+
+	# 2) Gezinme: ara ara evinin çevresinde yeni bir nokta seç.
+	_bekleme -= delta
+	if _bekleme <= 0.0:
+		_bekleme = BEKLEME_SURESI + randf_range(0.0, 3.0)
+		var aci := randf_range(0.0, TAU)
+		var uzak := randf_range(1.5, GEZME_YARICAP)
+		_hedef_konum = _ev + Vector3(cos(aci) * uzak, 0.0, sin(aci) * uzak)
+
+	var fark := _hedef_konum - global_position
+	fark.y = 0.0
+	var mesafe := fark.length()
+	var istek := Vector3.ZERO
+	if mesafe > 0.4:
+		istek = fark.normalized() * YURUME_HIZI
+	velocity.x = move_toward(velocity.x, istek.x, IVME * delta)
+	velocity.z = move_toward(velocity.z, istek.z, IVME * delta)
+	move_and_slide()
+
+	_yuruyor = Vector2(velocity.x, velocity.z).length() > 0.2
+
+	# 3) Yön: yürürken gittiği yöne, dururken oyuncuya bakar.
+	if _yuruyor:
+		_yuzle(global_position + Vector3(velocity.x, 0.0, velocity.z), delta)
+	elif hedef != null and is_instance_valid(hedef):
+		var oyuncu_fark := hedef.global_position - global_position
+		oyuncu_fark.y = 0.0
+		if oyuncu_fark.length() < BAKIS_MENZILI:
+			_yuzle(hedef.global_position, delta)
+
+	_animasyon(delta)
+
+
+# --- Gövdeyi bir noktaya yavaşça çevir ---
+func _yuzle(konum: Vector3, delta: float) -> void:
+	var fark := konum - global_position
+	fark.y = 0.0
+	if fark.length() < 0.05:
+		return
+	var aci := atan2(-fark.x, -fark.z)
+	_koken.rotation.y = lerp_angle(_koken.rotation.y, aci,
+		minf(1.0, DONUS_HIZI * delta))
+
+
+# --- Yürüme, nefes ve baş hareketi ---
+func _animasyon(delta: float) -> void:
+	if _koken == null:
+		return
+	var hiz := Vector2(velocity.x, velocity.z).length()
+	var oran: float = clampf(hiz / YURUME_HIZI, 0.0, 1.0)
+	if hiz > 0.1:
+		_faz += delta * (4.2 + hiz * 1.8)
+
+	var bacak: float = sin(_faz) * 26.0 * oran
+	var kol: float = -bacak * 0.55
+	var k: float = minf(1.0, 9.0 * delta)
+
+	_kalca_sag.rotation_degrees.x = lerpf(_kalca_sag.rotation_degrees.x,
+		bacak, k)
+	_kalca_sol.rotation_degrees.x = lerpf(_kalca_sol.rotation_degrees.x,
+		-bacak, k)
+	_diz_sag.rotation_degrees.x = lerpf(_diz_sag.rotation_degrees.x,
+		maxf(0.0, sin(_faz + 0.6)) * 20.0 * oran, k)
+	_diz_sol.rotation_degrees.x = lerpf(_diz_sol.rotation_degrees.x,
+		maxf(0.0, sin(_faz + 3.7)) * 20.0 * oran, k)
+
+	# Kollar karşı salınır; dururken hafifçe önde durur.
+	var omuz_sag := Vector3(-10.0 + kol, 0.0, -6.0)
+	var omuz_sol := Vector3(-10.0 - kol, 0.0, 6.0)
+	_omuz_sag.rotation_degrees = _omuz_sag.rotation_degrees.lerp(omuz_sag, k)
+	_omuz_sol.rotation_degrees = _omuz_sol.rotation_degrees.lerp(omuz_sol, k)
+	_dirsek_sag.rotation_degrees.x = lerpf(_dirsek_sag.rotation_degrees.x,
+		-18.0, k)
+	_dirsek_sol.rotation_degrees.x = lerpf(_dirsek_sol.rotation_degrees.x,
+		-18.0, k)
+
+	# Gövde: adımda hafif iner, dururken nefes alır.
+	var nefes := sin(_zaman * 1.6) * 0.004
+	var adim := absf(sin(_faz)) * 0.025 * oran
+	_govde.position.y = 0.92 + nefes - adim
+	# Yaşlı köylü biraz öne eğik durur.
+	_govde.rotation_degrees.x = lerpf(_govde.rotation_degrees.x,
+		(6.0 if yas == 2 else 1.0), k)

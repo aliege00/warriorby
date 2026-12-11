@@ -40,4 +40,29 @@ sentezlenir (`scripts/efekt/efektler.gd`).
 
 Dis 3B model yok. Butun karakterler, kiliclar, kuleler ve menu
 sahnesi kodla uretilir. `assets/models/` klasoru ileride .glb/.fbx model
-eklemek icindir; model varsa kod once onu yuklemeyi dener.
+eklemek icindir.
+
+FAZ B'de insan modeli bastan yazildi
+(`scripts/karakter/insan_modeli.gd`): boyun, omuz, gogus, karin,
+kalca, uyluk, kaval, ayak, kol, el, zırh plakalari ve migfer ayri
+parcalardir. Kutu gorunumu yerine kapsul, silindir ve kure kullanilir.
+Model tamamen kodla uretilir; dis lisans gerekmez.
+
+Koyluler (`scripts/karakter/koylu.gd`) ayni modeli farkli yas,
+cinsiyet ve kiyafet rengiyle kullanir. Hepsi yetiskindir.
+
+## Shader'lar
+
+- `shaders/bayrak.gdshader`: ruzgarda dalgalanan bayrak. Sadece
+  vertex kaydirma kullanir; Compatibility renderer ile uyumludur.
+- `shaders/ruzgar.gdshader`: cim ve agac yapraklari (FAZ 4).
+
+## Grafik
+
+Compatibility renderer kullanilir. PBR malzemeler, yumusak golge,
+filmic/ACES tonemap, derinlik sisi, MSAA ve renk ayari aciktir.
+Glow, SSAO, SSR, SDFGI ve hacimsel sis kullanilmaz; bunlar
+Compatibility'de yoktur ya da guvenilir degildir.
+
+Retro (PS1) gorunumu varsayilan olarak KAPALIDIR. Ayarlar >
+"PS1 retro gorunumu" ile acilir.
