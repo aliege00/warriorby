@@ -112,6 +112,7 @@ const MINI_HARITA_SCRIPT := preload("res://scripts/ui/mini_harita.gd")
 const KAPI_SCRIPT := preload("res://scripts/dunya/kapi.gd")
 const KOYLU_SCRIPT := preload("res://scripts/karakter/koylu.gd")
 const KOY_SCRIPT := preload("res://scripts/dunya/koy.gd")
+const KONUSMA_SCRIPT := preload("res://scripts/ui/konusma.gd")
 const BAYRAK_SHADER := preload("res://shaders/bayrak.gdshader")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
@@ -134,6 +135,13 @@ const KULE_HEDEF_YARICAP := 2.2
 const KULE_CAN_BEKLEME := 4.0                   # haber kutusu kaç saniye kalsın
 const KULE_RAMPA_ADIM := 16                     # rampa parçası (dört tur)
 const KULE_RAMPA_YARIM := 10.5                  # rampanın merkezden uzaklığı
+
+# --- FAZ D: köylülerle konuşma ve dostluk ---
+const KONUSMA_MENZIL := 3.0        # bu kadar yakındaki köylüyle konuşulur (metre)
+const DOSTLUK_KONUSMA := 6         # her konuşmada kazanılan dostluk puanı
+const DOSTLUK_SEVIYELERI := ["Yabancı", "Tanıdık", "Dost", "Can dostu"]
+const KONUSMA_BUTON_GENISLIK := 260.0
+const KONUSMA_BUTON_YUKSEKLIK := 84.0
 
 # FAZ C: başlangıçtan köyün içinden büyük kuleye uzanan patika.
 # Her parça: [başlangıç, bitiş]. Parçalar uç uca eklenir.
@@ -164,6 +172,52 @@ const KOYLULER := [
 ]
 
 # FAZ 8: dünyayı dolduran kayalar (x, z). Yolların dışında durur.
+# --- FAZ D: köylülerin konuşmaları ---
+# Her köylünün üç hikâye aşaması var:
+#   0 = kuleye çıkılmadı, 1 = kule tamam, 2 = kule tamam + 50 altın.
+const KOYLU_KONUSMALARI := [
+	[
+		["Kuleye tırmanan kimse geri dönmedi. Ama sen güçlü görünüyorsun.",
+			"Basamaklar dört kez dolanır. Yorulursan köşede dur."],
+		["Kuleye çıktın! Bunu bütün köy konuşuyor.",
+			"Büyük kule artık bize korku vermiyor."],
+		["Altınların da birikmiş. Bir gün bize bir han yaparsın.",
+			"Seninle gurur duyuyoruz, şövalye."],
+	],
+	[
+		["Kulenin taşları eski bir büyü taşır derler.",
+			"Dikkatli ol. Karanlık çökmeden dön."],
+		["Zirvenin rüzgârı nasıldı? Bize anlat.",
+			"Artık köyde herkes seni kahraman diye çağırıyor."],
+		["Altın kesen dolmuş. Cömert bir kahraman ol.",
+			"Bir gün kulenin ardındaki diyarı da görürüz belki."],
+	],
+	[
+		["Ben çocukken bu kule yoktu... ya da vardı, hatırlamıyorum.",
+			"Yaşlılar der ki zirvede bir bayrak dalgalanırmış."],
+		["Bu yaşımda bir kahraman gördüm. Sağ ol evlat.",
+			"Kule artık sessiz. İyi ki çıktın."],
+		["Altın iyidir ama dostluk daha iyidir. Bunu unutma.",
+			"Köyün kapısı sana hep açık."],
+	],
+	[
+		["Hanın ateşi sıcak. Otur, bir çorba iç.",
+			"Kuleye çıkacaksan yanına iksir al."],
+		["Kuleye çıkan kahraman buraya otursun! Çorba benden.",
+			"Köyün adını yükseklere taşıdın."],
+		["Kesesinde altın, yüreğinde cesaret... Maşallah.",
+			"Yeni bir yolculuk mu düşünüyorsun?"],
+	],
+	[
+		["Şu kuleye bak. Dört tur rampa! Merdiven yapmak zor olmuş.",
+			"Ben olsam çıkmam. Ama sen çıkarsın."],
+		["Zirveden aşağı baktın mı? Ben hâlâ cesaret edemem.",
+			"Kahraman sensin, ben sadece Ali."],
+		["Altınla ne yapacaksın? Bana bir kılıç alır mısın?",
+			"Şaka şaka... belki."],
+	],
+]
+
 const KAYA_KONUMLARI := [
 	Vector2(24.0, 8.0), Vector2(-26.0, 4.0), Vector2(30.0, -18.0),
 	Vector2(-30.0, -16.0), Vector2(22.0, -58.0), Vector2(-24.0, -60.0),
@@ -331,6 +385,12 @@ var harita: Control              # harita paneli
 var mini_harita: Control         # FAZ A: sağ üstteki mini harita
 var kapilar: Array = []          # FAZ A: animasyonlu kapılar
 var koyluler: Array = []         # FAZ B: köylüler
+
+# --- FAZ D: konuşma, dostluk ve hikâye ---
+var sohbetler: Array = []         # her köylüyle kaç kez konuşuldu
+var konusma: Control              # konuşma paneli
+var konus_dugmesi: Button        # yakında köylü varsa görünen düğme
+var _konusan_koylu = null         # şu an konuşulan köylü
 
 # --- FAZ 9: görev ve kız karakter ---
 var cinsiyet := 0                 # 0 erkek, 1 kız
@@ -882,11 +942,13 @@ func _kule_olustur(kule: Dictionary, indeks: int) -> void:
 		_kutu_olustur(Vector3(mx + b.x, y1 - 0.15, mz + b.y),
 			Vector3(2.8, 0.3, 2.8), tas_koyu)
 
-	# 2b) Son sahanlıktan çatı köşesine düz köprü.
+	# 2b) Son sahanlıktan çatıya düz köprü.
 	#     Üst yüz tam y = yukseklik; oyuncu çatıya yürür.
+	#     Köprü çatının 0.6 m içine girer; böylece köşede
+	#     köprünün iki yanında boşluk kalmaz.
 	_rampa_olustur(Vector3(mx - KULE_RAMPA_YARIM, yukseklik,
 		mz + KULE_RAMPA_YARIM),
-		Vector3(mx - 7.0, yukseklik, mz + 7.0), KULE_RAMPA_BOY)
+		Vector3(mx - 6.4, yukseklik, mz + 6.4), KULE_RAMPA_BOY)
 
 	# 5) FAZ B: kule yüzeyi (taş sıraları, payandalar, pencereler,
 	#    mazgallar, sarmaşık, bayrak ve yuvarlak taç).
@@ -1165,7 +1227,7 @@ func _kule_zirve(govde: Node3D, indeks: int) -> void:
 	if kule_sayisi >= KULELER.size():
 		kule_bitti = true
 		kule_mesaji.call("goster", "BÜYÜK KULE",
-			"Zirveye ulaştın. Tebrikler!", KULE_CAN_BEKLEME)
+			"Zirveye ulaştın. Köydekilere anlat!", KULE_CAN_BEKLEME)
 	else:
 		var kule: Dictionary = KULELER[indeks]
 		kule_mesaji.call("goster", str(kule["ad"]),
@@ -1468,6 +1530,40 @@ func _arayuz_olustur() -> void:
 	harita.set("dunya_boyu", ZEMIN_BOYU)
 	harita_katmani.add_child(harita)
 
+	# 11) FAZ D: KONUŞ düğmesi (alt orta). Yakında köylü varsa görünür.
+	konus_dugmesi = Button.new()
+	konus_dugmesi.name = "KonusDugmesi"
+	konus_dugmesi.text = "KONUŞ"
+	konus_dugmesi.focus_mode = Control.FOCUS_NONE
+	konus_dugmesi.add_theme_font_size_override("font_size", 24)
+	var konus_stil := StyleBoxFlat.new()
+	konus_stil.bg_color = Color(0.09, 0.08, 0.06, 0.92)
+	konus_stil.border_color = Color(0.95, 0.80, 0.35)
+	konus_stil.set_border_width_all(2)
+	konus_stil.set_corner_radius_all(10)
+	konus_dugmesi.add_theme_stylebox_override("normal", konus_stil)
+	konus_dugmesi.anchor_left = 0.5
+	konus_dugmesi.anchor_right = 0.5
+	konus_dugmesi.anchor_top = 1.0
+	konus_dugmesi.anchor_bottom = 1.0
+	konus_dugmesi.offset_left = -KONUSMA_BUTON_GENISLIK * 0.5
+	konus_dugmesi.offset_right = KONUSMA_BUTON_GENISLIK * 0.5
+	konus_dugmesi.offset_top = -(KONUSMA_BUTON_YUKSEKLIK + 26.0)
+	konus_dugmesi.offset_bottom = -26.0
+	konus_dugmesi.visible = false
+	konus_dugmesi.pressed.connect(_konusmayi_baslat)
+	katman.add_child(konus_dugmesi)
+
+	# 12) FAZ D: konuşma paneli. En üstte durur, dokunmayı alır.
+	konusma = KONUSMA_SCRIPT.new()
+	konusma.name = "Konusma"
+	konusma.anchor_left = 0.0
+	konusma.anchor_top = 0.0
+	konusma.anchor_right = 1.0
+	konusma.anchor_bottom = 1.0
+	konusma.process_mode = Node.PROCESS_MODE_ALWAYS
+	katman.add_child(konusma)
+
 
 # --- Ana menü: en üst katman. Oyun durmuşken de çalışır. ---
 func _menu_olustur() -> void:
@@ -1524,6 +1620,10 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 		oyuncu.call("durumu_yukle", veri["konum"], float(veri["can"]))
 		altin = int(veri.get("altin", 0))
 		_kuleler_yukle(int(veri.get("kule", 0)))
+		# FAZ D: dostluk ilerlemesini geri yükle.
+		var sohbet_listesi: Array = veri.get("sohbet", [])
+		sohbetler = sohbet_listesi.duplicate()
+		_sohbetleri_uygula()
 		# FAZ 9: görev ve kız karakter ilerlemesini yükle.
 		cinsiyet = int(veri.get("cinsiyet", cinsiyet))
 		gorev_indeks = int(veri.get("gorev_indeks", 0))
@@ -1534,6 +1634,11 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 		oyuncu.call("durumu_yukle", Vector3(0.0, 0.1, 0.0), 100.0)
 		altin = 0
 		_kuleler_yukle(0)
+		# FAZ D: yeni oyunda dostluk sıfırdan başlar.
+		sohbetler.clear()
+		for i in KOYLULER.size():
+			sohbetler.append(0)
+		_sohbetleri_uygula()
 		gorev_indeks = 0
 		dusman_oldurulen = 0
 		gorev_bitti = false
@@ -1638,6 +1743,9 @@ func _etiket_ekle(katman: CanvasLayer, metin: String, ax: float, ay: float,
 
 # --- Her karede: görev tamamlandı mı? ---
 func _process(delta: float) -> void:
+	# FAZ D: yakında köylü varsa KONUŞ düğmesini göster.
+	_konus_dugmesi_guncelle()
+
 	# FAZ 7: kombo süresi dolunca sayacı sıfırla.
 	if _kombo > 0:
 		_kombo_kalan -= delta
@@ -1811,6 +1919,8 @@ func _slot_oku(mod: String, slot: int) -> Dictionary:
 		"altin": int(dosya.get_value("oyun", "altin", 0)),
 		# FAZ 8: eski kayıtta "kule" yoksa 0 okunur.
 		"kule": int(dosya.get_value("oyun", "kule", 0)),
+		# FAZ D: köylülerle konuşma sayıları. Eski kayıtta yoksa hepsi 0.
+		"sohbet": _sohbet_coz(str(dosya.get_value("oyun", "sohbet", "")), KOYLULER.size()),
 		# FAZ 9: görev ve kız karakter. Eski kayıtlarda yoksa varsayılan.
 		"cinsiyet": int(dosya.get_value("oyun", "cinsiyet", 0)),
 		"gorev_indeks": int(dosya.get_value("oyun", "gorev_indeks", 0)),
@@ -1863,6 +1973,8 @@ func _oyunu_kaydet(mod: String, slot: int) -> void:
 	dosya.set_value("oyun", "cinsiyet", cinsiyet)
 	dosya.set_value("oyun", "gorev_indeks", gorev_indeks)
 	dosya.set_value("oyun", "dusman_oldurulen", dusman_oldurulen)
+	# FAZ D: köylülerle konuşma sayıları.
+	dosya.set_value("oyun", "sohbet", _sohbet_metni())
 	dosya.save(_kayit_yolu(mod, slot))
 	oyun_slot = slot
 	_kayitlari_yenile()
@@ -1941,6 +2053,10 @@ func _baglantilari_kur() -> void:
 	for koylu in koyluler:
 		if koylu != null and is_instance_valid(koylu):
 			koylu.set("hedef", oyuncu)
+
+	# FAZ D: konuşma paneli kapanınca oyun devam eder.
+	if konusma != null:
+		konusma.kapandi.connect(_konusma_bitti)
 
 	# FAZ 1: kılıç joystick'i ana döngüde kilice aktarılır.
 	# FAZ 2: kılıç teması, gövde vuruşu ve savunma efektleri.
@@ -2326,11 +2442,141 @@ func _kapilari_olustur() -> void:
 		kapilar.append(kapi)
 
 
+# ============================================================
+# FAZ D: KÖYLÜLERLE KONUŞMA, DOSTLUK VE HİKÂYE
+# ============================================================
+# --- Yakında köylü varsa KONUŞ düğmesini göster ---
+func _konus_dugmesi_guncelle() -> void:
+	if konus_dugmesi == null:
+		return
+	if not oyun_basladi or oyuncu == null or harita_acik:
+		konus_dugmesi.visible = false
+		return
+	if konusma != null and konusma.visible:
+		konus_dugmesi.visible = false
+		return
+	var koylu = _en_yakin_koylu()
+	if koylu == null:
+		konus_dugmesi.visible = false
+		return
+	konus_dugmesi.text = "KONUŞ: %s" % str(koylu.get("ad"))
+	konus_dugmesi.visible = true
+
+
+# --- En yakın köylü (menzil içinde). Yoksa null. ---
+func _en_yakin_koylu():
+	var en_iyi = null
+	var en_kisa := KONUSMA_MENZIL
+	for koylu in koyluler:
+		if koylu == null or not is_instance_valid(koylu):
+			continue
+		var fark: Vector3 = koylu.global_position - oyuncu.global_position
+		fark.y = 0.0
+		var mesafe := fark.length()
+		if mesafe <= en_kisa:
+			en_kisa = mesafe
+			en_iyi = koylu
+	return en_iyi
+
+
+# --- Hikâye aşaması: 0 kule yok, 1 kule bitti, 2 kule + 50 altın ---
+func _hikaye_asamasi() -> int:
+	if kule_sayisi <= 0:
+		return 0
+	if altin >= 50:
+		return 2
+	return 1
+
+
+# --- Köylünün hikâye aşamasına uygun satırları ---
+func _konusma_satirlari(no: int) -> Array:
+	if KOYLU_KONUSMALARI.is_empty():
+		return ["..."]
+	var kisi: Array = KOYLU_KONUSMALARI[no % KOYLU_KONUSMALARI.size()]
+	var asama := clampi(_hikaye_asamasi(), 0, kisi.size() - 1)
+	return kisi[asama]
+
+
+# --- "Dostluk: Tanıdık (12/100)" yazısı ---
+func _dostluk_metni(puan: int) -> String:
+	var seviye := clampi(int(puan / 25.0), 0, DOSTLUK_SEVIYELERI.size() - 1)
+	return "Dostluk: %s (%d/100)" % [DOSTLUK_SEVIYELERI[seviye], puan]
+
+
+# --- KONUŞ düğmesi: paneli aç, oyunu durdur ---
+func _konusmayi_baslat() -> void:
+	if konusma == null or oyuncu == null:
+		return
+	if konusma.visible:
+		return
+	var koylu = _en_yakin_koylu()
+	if koylu == null:
+		return
+	var no := int(koylu.get("no"))
+	while sohbetler.size() <= no:
+		sohbetler.append(0)
+	sohbetler[no] = int(sohbetler[no]) + 1
+	koylu.call("dostluk_ekle", DOSTLUK_KONUSMA)
+	koylu.set("konusuyor", true)
+	_konusan_koylu = koylu
+
+	konusma.call("goster", str(koylu.get("ad")), _konusma_satirlari(no),
+		_dostluk_metni(int(koylu.get("dostluk"))))
+	konus_dugmesi.visible = false
+	# Parmak joystick'te kalmış olabilir; sıfırla.
+	if joystick != null:
+		joystick._sifirla()
+	if kilic_joystick != null:
+		kilic_joystick._sifirla()
+	if kilic_alani != null:
+		kilic_alani.call("_sifirla")
+	if kamera_alani != null:
+		kamera_alani.call("sifirla")
+	get_tree().paused = true
+
+
+# --- Konuşma paneli kapandı: oyunu devam ettir ---
+func _konusma_bitti() -> void:
+	if _konusan_koylu != null and is_instance_valid(_konusan_koylu):
+		_konusan_koylu.set("konusuyor", false)
+	_konusan_koylu = null
+	if (ana_menu == null or not ana_menu.visible) and not harita_acik:
+		get_tree().paused = false
+	_konus_dugmesi_guncelle()
+
+
+# --- Kayıt için konuşma sayılarını tek metne çevir: "2,1,0,0,0" ---
+func _sohbet_metni() -> String:
+	var parcalar: Array = []
+	for i in koyluler.size():
+		parcalar.append(str(int(sohbetler[i]) if i < sohbetler.size() else 0))
+	return ",".join(parcalar)
+
+
+# --- Kayıttaki metni sayı listesine çevir. Eksik değer 0 olur. ---
+func _sohbet_coz(metin: String, adet: int) -> Array:
+	var liste: Array = []
+	var parcalar := metin.split(",", false)
+	for i in adet:
+		liste.append(int(parcalar[i]) if i < parcalar.size() else 0)
+	return liste
+
+
+# --- Konuşma sayılarından dostluk puanlarını geri yükle ---
+func _sohbetleri_uygula() -> void:
+	for i in koyluler.size():
+		var adet := int(sohbetler[i]) if i < sohbetler.size() else 0
+		if koyluler[i] != null and is_instance_valid(koyluler[i]):
+			koyluler[i].set("dostluk", clampi(adet * DOSTLUK_KONUSMA, 0, 100))
+
+
 # --- FAZ B/C: köylüleri yerleştir ---
 # Hepsi yetişkin. Erkek, kadın, genç ve yaşlı çeşitleri var.
 # Köy sokağında dolaşırlar; konuşma FAZ D'de eklenecek.
 func _koyluleri_olustur() -> void:
 	koyluler.clear()
+	sohbetler.clear()
+	var no := 0
 	for veri in KOYLULER:
 		var koylu := KOYLU_SCRIPT.new()
 		koylu.name = "Koylu_" + str(veri.get("ad", "x"))
@@ -2339,6 +2585,12 @@ func _koyluleri_olustur() -> void:
 		koylu.set("elbise", veri.get("elbise", Color(0.32, 0.27, 0.48)))
 		koylu.set("ten", veri.get("ten", Color(0.58, 0.43, 0.32)))
 		koylu.set("boy", 0.97 if int(veri.get("yas", 1)) == 2 else 1.0)
+		# FAZ D: ad, sıra numarası ve dostluk.
+		koylu.set("ad", str(veri.get("ad", "Köylü")))
+		koylu.set("no", no)
+		koylu.set("dostluk", 0)
+		sohbetler.append(0)
+		no += 1
 		var konum: Vector3 = veri.get("konum", Vector3.ZERO)
 		koylu.position = konum
 		_dunyaya_ekle(koylu)

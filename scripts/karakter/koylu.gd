@@ -28,6 +28,12 @@ var sac := Color(0.14, 0.10, 0.07)
 var boy := 1.0                      # 0.95 - 1.05 arası boy çarpanı
 var hedef: Node3D = null            # oyuncu (yakınsa yüzünü döner)
 
+# --- FAZ D: konuşma ve dostluk ---
+var ad := "Köylü"                   # görünen ad
+var no := 0                         # kaçıncı köylü (0..4)
+var dostluk := 0                    # 0 - 100 arası dostluk puanı
+var konusuyor := false              # konuşma açıkken durur
+
 # --- Model düğümleri ---
 var _koken: Node3D
 var _govde: Node3D
@@ -110,6 +116,20 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_zaman += delta
 
+	# 0) FAZ D: konuşma sırasında dur ve oyuncuya dön.
+	if konusuyor:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if not is_on_floor():
+			velocity.y -= YERCEKIMI * delta
+		else:
+			velocity.y = 0.0
+		move_and_slide()
+		if hedef != null and is_instance_valid(hedef):
+			_yuzle(hedef.global_position, delta)
+		_animasyon(delta)
+		return
+
 	# 1) Yerçekimi.
 	if is_on_floor():
 		velocity.y = 0.0
@@ -146,6 +166,11 @@ func _physics_process(delta: float) -> void:
 			_yuzle(hedef.global_position, delta)
 
 	_animasyon(delta)
+
+
+# --- FAZ D: dostluk puanı ekle (0 - 100 arası) ---
+func dostluk_ekle(puan: int) -> void:
+	dostluk = clampi(dostluk + puan, 0, 100)
 
 
 # --- Gövdeyi bir noktaya yavaşça çevir ---
