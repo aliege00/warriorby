@@ -1,0 +1,410 @@
+{
+  "surum": 1,
+  "aciklama": "Kategori ve ilişki seviyesine göre yanıtlar. {isim}, {saat_dilimi}, {son_hediye}, {hava}, {eylem} yer tutucuları doldurulur.",
+  "kategori": {
+    "selamlasma": {
+      "dusuk": [
+        "Merhaba, {isim}. Yeni bir yüz görüyorum.",
+        "Selam. Buralarda pek kimse durmaz.",
+        "İyi {saat_dilimi}. Ne istiyorsun?",
+        "Merhaba. Kuleye mi geldin yoksa?",
+        "Selam. Köy yolunu mu arıyorsun?",
+        "Günaydın. Dikkatli yürü, taşlar kaygandır."
+      ],
+      "orta": [
+        "Merhaba {isim}! Seni görmek güzel.",
+        "Selam dostum. Bugün hava {hava}.",
+        "İyi {saat_dilimi}, buyur gel.",
+        "Merhaba! Yine mi bizim köye düştün?",
+        "Selam. Hanın çorbası hazır, ister misin?",
+        "Hoş geldin. Bugün keyfin yerinde görünüyor."
+      ],
+      "yuksek": [
+        "Merhaba canım {isim}! Seni bekliyordum.",
+        "Selam dostum, yüzün güneş gibi.",
+        "İyi {saat_dilimi} sevgili {isim}. Gel, otur.",
+        "Seni gördüm, günüm güzelleşti.",
+        "Merhaba! {eylem} diye duydum, doğru mu?",
+        "Hoş geldin. Sana bir çay koyayım."
+      ]
+    },
+    "iltifat": {
+      "dusuk": [
+        "Bunu bana mı söyledin? Sağ ol.",
+        "Hmm, teşekkür ederim. Alışık değilim.",
+        "Kibarlık bu devirde zor bulunur.",
+        "Öyle mi dersin? Yüzüm mü kızardı?",
+        "Sağ ol ama beni tanımıyorsun daha.",
+        "Bu sözler beni biraz utandırdı."
+      ],
+      "orta": [
+        "Çok naziksin, teşekkür ederim.",
+        "Bunu duymak hoşuma gitti, sağ ol.",
+        "Sen de iyi bir insansın, belli.",
+        "Gülümsettin beni, sağ ol {isim}.",
+        "Bu sözlerin günümü güzelleştirdi.",
+        "Teşekkürler. Ben de seni sevdim."
+      ],
+      "yuksek": [
+        "Seninle konuşmak kalbimi ısıtıyor.",
+        "Böyle söyleyince sana daha çok güveniyorum.",
+        "Sen benim en değerli misafirimsin.",
+        "Sağ ol canım. Sen de çok özelsin.",
+        "Her sözün beni mutlu ediyor.",
+        "Seninle gurur duyuyorum, biliyor musun?"
+      ]
+    },
+    "flort": {
+      "dusuk": [
+        "Bu kadar hızlı olma, daha tanışıyoruz.",
+        "Bunu ciddi mi söylüyorsun?",
+        "Kalbim kolay açılmaz, yavaş ol.",
+        "Biraz erken değil mi?",
+        "Hoş sözler ama önce güven lazım.",
+        "Beni güldürdün, yine de dikkatli ol."
+      ],
+      "orta": [
+        "Böyle konuşunca içim kıpırdıyor.",
+        "Seninle vakit geçirmek güzel.",
+        "Biraz daha tanıyalım, olur mu?",
+        "Kalbime dokundun, inkar edemem.",
+        "Bana gülümsemen yetiyor.",
+        "Bu akşam yanımda kalır mısın?"
+      ],
+      "yuksek": [
+        "Ben de seni seviyorum, biliyorsun.",
+        "Kalbim senin için atıyor.",
+        "Her gün seni görmek istiyorum.",
+        "Seninle bir gelecek hayal ediyorum.",
+        "Bana yaklaş, uzak durma.",
+        "Sen benim en güzel şansımsın."
+      ]
+    },
+    "hediye_tesekkur": {
+      "dusuk": [
+        "Bana hediye mi? Ne gerek vardı.",
+        "Sağ ol, bunu beklemiyordum.",
+        "Çok naziksin. Teşekkür ederim.",
+        "Bu çiçekler güzel, sağ ol.",
+        "Hediye için teşekkürler, utandım.",
+        "Bunu saklayacağım, sağ ol."
+      ],
+      "orta": [
+        "Çok teşekkürler, çiçekleri çok sevdim.",
+        "Bunu bana aldığın için sağ ol.",
+        "Hediyen günümü güzelleştirdi.",
+        "Ne güzel bir sürpriz, teşekkürler!",
+        "Senin hediyen benim için değerli.",
+        "Sağ ol dostum, tam istediğim şeydi."
+      ],
+      "yuksek": [
+        "Bu hediyeyi ömür boyu saklarım.",
+        "Senin verdiğin her şey kıymetli.",
+        "Çiçeklerin hâlâ masamda duruyor.",
+        "Bana böyle davranman kalbimi eritiyor.",
+        "Seninle her gün bayram gibi.",
+        "Sağ ol canım, seni çok seviyorum."
+      ]
+    },
+    "yardim_teklifi": {
+      "dusuk": [
+        "Yardım mı? Neden bana yardım edesin?",
+        "Sağ ol ama kendi işimi kendim görürüm.",
+        "Bu iş senin için zor olabilir.",
+        "Düşünmen yeter, teşekkürler.",
+        "Yardımını kabul edeyim, sağ ol.",
+        "Bakalım ne kadar yardımcı olacaksın."
+      ],
+      "orta": [
+        "Çok iyi olur, sağ ol!",
+        "Yardımın için teşekkürler, işim kolaylaştı.",
+        "Birlikte yaparsak çabuk biter.",
+        "Bu teklifin beni sevindirdi.",
+        "Sen iyi bir dostsun, sağ ol.",
+        "Evet, bir el atsan sevinirim."
+      ],
+      "yuksek": [
+        "Seninle her iş kolay, sağ ol.",
+        "Yardım etmen beni çok mutlu etti.",
+        "Ben de sana her zaman yardım ederim.",
+        "Sen bana kardeş gibi davranıyorsun.",
+        "Güvenin için sağ ol, yanındayım.",
+        "Birlikte her şeyin üstesinden geliriz."
+      ]
+    },
+    "yardim_isteme": {
+      "dusuk": [
+        "Yardım mı istiyorsun? Bir bakayım.",
+        "Vaktim az ama elimden geleni yaparım.",
+        "Ne lazımsa söyle, bakalım.",
+        "Benden yardım istemen ilginç.",
+        "Tamam, bu seferlik yardım ederim.",
+        "Zor durumdasın galiba, anlat."
+      ],
+      "orta": [
+        "Tabii, neye ihtiyacın var?",
+        "Yardım ederim, merak etme.",
+        "Sen iste yeter, elimden geleni yaparım.",
+        "Birlikte hallederiz, üzülme.",
+        "Her zaman kapım açık, söyle.",
+        "Bu işte sana yardımcı olurum."
+      ],
+      "yuksek": [
+        "Senin için her şeyi yaparım.",
+        "Yardım istemen bile güzel, hemen geliyorum.",
+        "Bana güvenmen beni mutlu etti.",
+        "Sen yeter ki iste, yanındayım.",
+        "Birlikte başarırız, endişelenme.",
+        "Senin derdin benim derdim."
+      ]
+    },
+    "soru_sorma": {
+      "dusuk": [
+        "Bilmem, ben yeni sayılırım.",
+        "Onu han sahibine sor.",
+        "Kule mi? Uzak dur derim.",
+        "Bunu bilemem, kusura bakma.",
+        "Yol şu tarafta, gösteririm.",
+        "Cevabını bilmiyorum ama bakabiliriz."
+      ],
+      "orta": [
+        "İyi soru. Bildiğim kadarıyla anlatayım.",
+        "Kule o tarafta, dikkatli ol.",
+        "Bunu sana seve seve anlatırım.",
+        "Han meydanda, çorbası güzeldir.",
+        "Bilmiyorum ama birlikte öğrenebiliriz.",
+        "Köyde herkes birbirini tanır, sorarım."
+      ],
+      "yuksek": [
+        "Sana her şeyi anlatırım, canım.",
+        "Merak ettiğin ne varsa sor.",
+        "Senin soruların beni mutlu ediyor.",
+        "Gel, sana kuleyi baştan anlatayım.",
+        "Bana güvenip sorman hoşuma gitti.",
+        "Birlikte gidip bakalım, ne dersin?"
+      ]
+    },
+    "ozur": {
+      "dusuk": [
+        "Özrünü duydum ama kalbim hâlâ kırgın.",
+        "Tamam, bu seferlik unutalım.",
+        "Bunu beklemiyordum, sağ ol.",
+        "Özür dilemen bir şeyi değiştirmez.",
+        "Kabul ediyorum ama tekrar olmasın.",
+        "Biraz zaman lazım, anlayış göster."
+      ],
+      "orta": [
+        "Özrünü kabul ediyorum, üzülme.",
+        "Herkes hata yapar, önemli olan bu.",
+        "Sağ ol, aramız düzeldi.",
+        "Bu kadar üzülme, geçti.",
+        "Özür dilemen büyüklük, sağ ol.",
+        "Tamam, yeniden başlayalım."
+      ],
+      "yuksek": [
+        "Seni çoktan affettim, canım.",
+        "Aramızda özür bile gerekmez.",
+        "Sen üzülme diye ben de üzüldüm.",
+        "Kalbim sana kırılamaz ki.",
+        "Hadi barışalım, sarıl bana.",
+        "Özrün beni çok duygulandırdı."
+      ]
+    },
+    "soz_verme": {
+      "dusuk": [
+        "Söz vermek kolay, yapmak zor.",
+        "Sözünü tutarsan görürüz.",
+        "Yine mi söz? Bekleyip göreceğiz.",
+        "Tamam, sana bir şans daha veriyorum.",
+        "Umarım bu sefer ciddisindir.",
+        "Sözünü not aldım."
+      ],
+      "orta": [
+        "Sana güveniyorum, sözünü tutarsın.",
+        "Bu söz beni rahatlattı, sağ ol.",
+        "Tamam, bekliyorum. Yaparsın sen.",
+        "Sözünü duymak güzel.",
+        "Hadi, bu sefer birlikte yapalım.",
+        "Sana inanıyorum."
+      ],
+      "yuksek": [
+        "Senin sözün benim için yeter.",
+        "Sana tam güveniyorum, canım.",
+        "Ne söz verirsen yaparsın, biliyorum.",
+        "Seninle her şeye varım.",
+        "Sözün kalbimde, unutmam.",
+        "Sen bana yalan söylemezsin."
+      ]
+    },
+    "saka": {
+      "dusuk": [
+        "Hmm, pek komik değildi.",
+        "Şakanı anlamadım.",
+        "Gülmemi mi bekliyorsun?",
+        "İlginç bir espri, ne diyeyim.",
+        "Belki biraz daha iyi olabilirdi.",
+        "Yine mi şaka?"
+      ],
+      "orta": [
+        "Haha, iyiydi!",
+        "Güldürdün beni, sağ ol.",
+        "Espriye bak, komikmiş.",
+        "Sen ne şakacısın öyle.",
+        "Gülmekten karnım ağrıdı.",
+        "Bu şaka yerinde oldu."
+      ],
+      "yuksek": [
+        "Seninle gülmek çok güzel.",
+        "Sen ne tatlı şakacısın.",
+        "Sana gülüyorum, kızma.",
+        "Espri anlayışın harika.",
+        "Senin yanında hep gülesim geliyor.",
+        "Haha, beni hep güldürüyorsun."
+      ]
+    },
+    "hakaret": {
+      "dusuk": [
+        "Neden böyle konuşuyorsun?",
+        "Bu sözler beni kırdı.",
+        "Sana bir şey yapmadım ki.",
+        "Böyle konuşman hiç hoş değil.",
+        "Sakin ol, kızmak istemiyorum.",
+        "Bu lafları hak etmedim."
+      ],
+      "orta": [
+        "Bunu duymak beni üzdü.",
+        "Neden bana kızıyorsun?",
+        "Biraz saygı lütfen.",
+        "Seninle böyle konuşmayalım.",
+        "Kalbimi kırdın, biliyor musun?",
+        "Bu sözlere gerek yok."
+      ],
+      "yuksek": [
+        "Sen bana böyle konuşamazsın.",
+        "Bu yaptığın çok ayıp.",
+        "Güvenimi sarstın.",
+        "Seni tanıyamıyorum böyle.",
+        "Bu sözlerden sonra biraz uzaklaş.",
+        "Kırgınım, beni yalnız bırak."
+      ]
+    },
+    "tehdit": {
+      "dusuk": [
+        "Bana tehdit mi savuruyorsun?",
+        "Sakin ol, korkutmuyorsun.",
+        "Böyle konuşman tehlikeli.",
+        "Uzaklaş benden.",
+        "Bunu kimseye söylemem, yürü git.",
+        "Zorbalık burada işe yaramaz."
+      ],
+      "orta": [
+        "Böyle tehditler komik, sakin ol.",
+        "Beni korkutamazsın.",
+        "Bu sözleri ciddiye almıyorum.",
+        "Kavgaya gerek yok, bırak.",
+        "Seni uyarıyorum, dikkatli ol.",
+        "Bu kadar sinir niye?"
+      ],
+      "yuksek": [
+        "Seninle bunca şeyden sonra bunu mu diyorsun?",
+        "Beni gerçekten korkutuyorsun.",
+        "Bu sözler kalbimi yaraladı.",
+        "Güvenim sarsıldı, uzak dur.",
+        "Artık sana güvenmekte zorlanıyorum.",
+        "Beni kaybetmek üzeresin."
+      ]
+    },
+    "kufur_kaba_dil": {
+      "dusuk": [
+        "Ağzını topla lütfen.",
+        "Böyle konuşmayı sevmiyorum.",
+        "Bu dil bize yakışmıyor.",
+        "Sakin, ne oldu?",
+        "Bağırmana gerek yok.",
+        "Biraz nefes al."
+      ],
+      "orta": [
+        "Kaba konuşman hoşuma gitmiyor.",
+        "Sözlerine dikkat et.",
+        "Sinirini benden çıkarma.",
+        "Böyle konuşursan konuşamayız.",
+        "Tamam, biraz sakinleş.",
+        "Küfür etmeden de anlatabilirsin."
+      ],
+      "yuksek": [
+        "Beni kırdın, böyle konuşma.",
+        "Buna alışkın değilim, üzüldüm.",
+        "Seninle konuşmak istemiyorum şimdi.",
+        "Bana bu şekilde davranamazsın.",
+        "Kalbim kırıldı, biraz ara verelim.",
+        "Seni bu halinle görmek istemiyorum."
+      ]
+    },
+    "ilgisiz": {
+      "dusuk": [
+        "Ne demek istedin?",
+        "Pek anlamadım, tekrar söyler misin?",
+        "Konuyu mu değiştirdin?",
+        "Hmm, ilginç.",
+        "Beni şaşırttın.",
+        "Bu konu hakkında bir fikrim yok."
+      ],
+      "orta": [
+        "Anlayamadım, biraz açar mısın?",
+        "Ne demek istediğini çözemedim.",
+        "Başka bir şey konuşalım mı?",
+        "Yine de dinliyorum seni.",
+        "Tamam, sen bilirsin.",
+        "Hmm, peki."
+      ],
+      "yuksek": [
+        "Seni dinliyorum, anlat bakalım.",
+        "Biraz kafam karıştı, tekrar eder misin?",
+        "Ne demek istediğini merak ettim.",
+        "Söylemek istediğin başka bir şey mi var?",
+        "Seninle konuşmak yine de güzel.",
+        "Hadi bana biraz daha anlat."
+      ]
+    }
+  },
+  "kisilik": {
+    "utangac": {
+      "selamlasma": ["Merhaba... ben de seni gördüğüme sevindim.", "Selam, utandım şimdi."],
+      "iltifat": ["Böyle söyleyince yüzüm kızarıyor.", "Sağ ol... gerçekten mi?"],
+      "flort": ["Bunu söylemen beni utandırdı.", "Kalbim hızlı atıyor, yavaş ol."],
+      "hakaret": ["Sesin beni korkutuyor.", "Böyle konuşman beni çok üzdü."],
+      "yardim_isteme": ["Tabii, yardım ederim... hemen.", "Ben de bir işe yararım belki."]
+    },
+    "sert": {
+      "selamlasma": ["Selam. Ne istiyorsun?", "Merhaba, lafı uzatma."],
+      "iltifat": ["Boş laflara karnım tok.", "Hıh, sağ ol."],
+      "flort": ["Bu kadar kolay değilim.", "Önce kendini kanıtla."],
+      "hakaret": ["Bu lafı bana mı söyledin?", "Bana bir daha böyle konuşma."],
+      "ozur": ["Özrünü kabul ettim, konu kapandı.", "Bir daha olmasın."]
+    },
+    "neseli": {
+      "selamlasma": ["Merhaba! Bugün harika bir gün!", "Selam! Seni görmek ne güzel."],
+      "iltifat": ["Ay, teşekkürler! Ben de seni severim.", "Haha, sağ ol canım!"],
+      "flort": ["Ooo, kalbim pır pır!", "Sen ne tatlısın öyle."],
+      "saka": ["Hahaha, çok iyiydi!", "Yine güldürdün beni."],
+      "yardim_teklifi": ["Harika! Birlikte yaparız.", "Tabii ki, koşa koşa gelirim."]
+    }
+  },
+  "ruh": {
+    "mutlu": {
+      "selamlasma": ["Bugün içim kıpır kıpır, hoş geldin!"],
+      "saka": ["Bugün her şeye gülesim var."],
+      "iltifat": ["Bugün her şey daha güzel geliyor."]
+    },
+    "kirgin": {
+      "selamlasma": ["Merhaba... bugün pek keyfim yok."],
+      "hakaret": ["Yeter, canımı yakma."],
+      "ozur": ["Bu sefer affetmek zor."],
+      "flort": ["Şimdi böyle şeyler söyleme."]
+    },
+    "notr": {
+      "selamlasma": ["Merhaba."],
+      "soru_sorma": ["Sor bakalım."]
+    }
+  }
+}

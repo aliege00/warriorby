@@ -1,0 +1,1252 @@
+{
+ "surum": 1,
+ "aciklama": "kategori x kisilik x iliski seviyesi; tek cumlenin temel etkisi",
+ "kategori": {
+  "selamlasma": {
+   "utangac": {
+    "dusuk": {
+     "guven": 0.4,
+     "sevgi": 0.26,
+     "mutluluk": 0.88,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.3,
+     "yakinlik": 0.26
+    },
+    "orta": {
+     "guven": 0.36,
+     "sevgi": 0.24,
+     "mutluluk": 0.8,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.27,
+     "yakinlik": 0.24
+    },
+    "yuksek": {
+     "guven": 0.29,
+     "sevgi": 0.19,
+     "mutluluk": 0.64,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.22,
+     "yakinlik": 0.19
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 0.44,
+     "sevgi": 0.23,
+     "mutluluk": 0.7,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.26,
+     "yakinlik": 0.23
+    },
+    "orta": {
+     "guven": 0.4,
+     "sevgi": 0.21,
+     "mutluluk": 0.64,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.24,
+     "yakinlik": 0.21
+    },
+    "yuksek": {
+     "guven": 0.32,
+     "sevgi": 0.17,
+     "mutluluk": 0.51,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.19,
+     "yakinlik": 0.17
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 0.44,
+     "sevgi": 0.36,
+     "mutluluk": 1.01,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.35,
+     "yakinlik": 0.33
+    },
+    "orta": {
+     "guven": 0.4,
+     "sevgi": 0.33,
+     "mutluluk": 0.92,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.32,
+     "yakinlik": 0.3
+    },
+    "yuksek": {
+     "guven": 0.32,
+     "sevgi": 0.26,
+     "mutluluk": 0.74,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.25,
+     "yakinlik": 0.24
+    }
+   }
+  },
+  "iltifat": {
+   "utangac": {
+    "dusuk": {
+     "guven": 0.59,
+     "sevgi": 0.88,
+     "mutluluk": 1.54,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.79,
+     "yakinlik": 0.53
+    },
+    "orta": {
+     "guven": 0.54,
+     "sevgi": 0.8,
+     "mutluluk": 1.4,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.72,
+     "yakinlik": 0.48
+    },
+    "yuksek": {
+     "guven": 0.43,
+     "sevgi": 0.64,
+     "mutluluk": 1.12,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.58,
+     "yakinlik": 0.38
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 0.66,
+     "sevgi": 0.77,
+     "mutluluk": 1.23,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.7,
+     "yakinlik": 0.46
+    },
+    "orta": {
+     "guven": 0.6,
+     "sevgi": 0.7,
+     "mutluluk": 1.12,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.64,
+     "yakinlik": 0.42
+    },
+    "yuksek": {
+     "guven": 0.48,
+     "sevgi": 0.56,
+     "mutluluk": 0.9,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.51,
+     "yakinlik": 0.34
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 0.66,
+     "sevgi": 1.21,
+     "mutluluk": 1.77,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.92,
+     "yakinlik": 0.66
+    },
+    "orta": {
+     "guven": 0.6,
+     "sevgi": 1.1,
+     "mutluluk": 1.61,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.84,
+     "yakinlik": 0.6
+    },
+    "yuksek": {
+     "guven": 0.48,
+     "sevgi": 0.88,
+     "mutluluk": 1.29,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.67,
+     "yakinlik": 0.48
+    }
+   }
+  },
+  "flort": {
+   "utangac": {
+    "dusuk": {
+     "guven": 0.5,
+     "sevgi": 1.23,
+     "mutluluk": 1.32,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.39,
+     "yakinlik": 0.88
+    },
+    "orta": {
+     "guven": 0.45,
+     "sevgi": 1.12,
+     "mutluluk": 1.2,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.26,
+     "yakinlik": 0.8
+    },
+    "yuksek": {
+     "guven": 0.36,
+     "sevgi": 0.9,
+     "mutluluk": 0.96,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.01,
+     "yakinlik": 0.64
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 0.55,
+     "sevgi": 1.08,
+     "mutluluk": 1.06,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.23,
+     "yakinlik": 0.77
+    },
+    "orta": {
+     "guven": 0.5,
+     "sevgi": 0.98,
+     "mutluluk": 0.96,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.12,
+     "yakinlik": 0.7
+    },
+    "yuksek": {
+     "guven": 0.4,
+     "sevgi": 0.78,
+     "mutluluk": 0.77,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.9,
+     "yakinlik": 0.56
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 0.55,
+     "sevgi": 1.69,
+     "mutluluk": 1.52,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.62,
+     "yakinlik": 1.1
+    },
+    "orta": {
+     "guven": 0.5,
+     "sevgi": 1.54,
+     "mutluluk": 1.38,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.47,
+     "yakinlik": 1.0
+    },
+    "yuksek": {
+     "guven": 0.4,
+     "sevgi": 1.23,
+     "mutluluk": 1.1,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.18,
+     "yakinlik": 0.8
+    }
+   }
+  },
+  "hediye_tesekkur": {
+   "utangac": {
+    "dusuk": {
+     "guven": 0.79,
+     "sevgi": 1.06,
+     "mutluluk": 1.65,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.99,
+     "yakinlik": 0.7
+    },
+    "orta": {
+     "guven": 0.72,
+     "sevgi": 0.96,
+     "mutluluk": 1.5,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.9,
+     "yakinlik": 0.64
+    },
+    "yuksek": {
+     "guven": 0.58,
+     "sevgi": 0.77,
+     "mutluluk": 1.2,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.72,
+     "yakinlik": 0.51
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 0.88,
+     "sevgi": 0.92,
+     "mutluluk": 1.32,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.88,
+     "yakinlik": 0.62
+    },
+    "orta": {
+     "guven": 0.8,
+     "sevgi": 0.84,
+     "mutluluk": 1.2,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.8,
+     "yakinlik": 0.56
+    },
+    "yuksek": {
+     "guven": 0.64,
+     "sevgi": 0.67,
+     "mutluluk": 0.96,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.64,
+     "yakinlik": 0.45
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 0.88,
+     "sevgi": 1.45,
+     "mutluluk": 1.9,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.16,
+     "yakinlik": 0.88
+    },
+    "orta": {
+     "guven": 0.8,
+     "sevgi": 1.32,
+     "mutluluk": 1.72,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 1.05,
+     "yakinlik": 0.8
+    },
+    "yuksek": {
+     "guven": 0.64,
+     "sevgi": 1.06,
+     "mutluluk": 1.38,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.84,
+     "yakinlik": 0.64
+    }
+   }
+  },
+  "yardim_teklifi": {
+   "utangac": {
+    "dusuk": {
+     "guven": 1.19,
+     "sevgi": 0.7,
+     "mutluluk": 1.1,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.5,
+     "yakinlik": 0.62
+    },
+    "orta": {
+     "guven": 1.08,
+     "sevgi": 0.64,
+     "mutluluk": 1.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.45,
+     "yakinlik": 0.56
+    },
+    "yuksek": {
+     "guven": 0.86,
+     "sevgi": 0.51,
+     "mutluluk": 0.8,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.36,
+     "yakinlik": 0.45
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 1.32,
+     "sevgi": 0.62,
+     "mutluluk": 0.88,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.44,
+     "yakinlik": 0.54
+    },
+    "orta": {
+     "guven": 1.2,
+     "sevgi": 0.56,
+     "mutluluk": 0.8,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.4,
+     "yakinlik": 0.49
+    },
+    "yuksek": {
+     "guven": 0.96,
+     "sevgi": 0.45,
+     "mutluluk": 0.64,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.32,
+     "yakinlik": 0.39
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 1.32,
+     "sevgi": 0.97,
+     "mutluluk": 1.26,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.58,
+     "yakinlik": 0.77
+    },
+    "orta": {
+     "guven": 1.2,
+     "sevgi": 0.88,
+     "mutluluk": 1.15,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.53,
+     "yakinlik": 0.7
+    },
+    "yuksek": {
+     "guven": 0.96,
+     "sevgi": 0.7,
+     "mutluluk": 0.92,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.42,
+     "yakinlik": 0.56
+    }
+   }
+  },
+  "yardim_isteme": {
+   "utangac": {
+    "dusuk": {
+     "guven": 0.69,
+     "sevgi": 0.35,
+     "mutluluk": 0.33,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.2,
+     "yakinlik": 0.35
+    },
+    "orta": {
+     "guven": 0.63,
+     "sevgi": 0.32,
+     "mutluluk": 0.3,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.18,
+     "yakinlik": 0.32
+    },
+    "yuksek": {
+     "guven": 0.5,
+     "sevgi": 0.26,
+     "mutluluk": 0.24,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.14,
+     "yakinlik": 0.26
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 0.77,
+     "sevgi": 0.31,
+     "mutluluk": 0.26,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.18,
+     "yakinlik": 0.31
+    },
+    "orta": {
+     "guven": 0.7,
+     "sevgi": 0.28,
+     "mutluluk": 0.24,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.16,
+     "yakinlik": 0.28
+    },
+    "yuksek": {
+     "guven": 0.56,
+     "sevgi": 0.22,
+     "mutluluk": 0.19,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.13,
+     "yakinlik": 0.22
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 0.77,
+     "sevgi": 0.48,
+     "mutluluk": 0.38,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.23,
+     "yakinlik": 0.44
+    },
+    "orta": {
+     "guven": 0.7,
+     "sevgi": 0.44,
+     "mutluluk": 0.34,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.21,
+     "yakinlik": 0.4
+    },
+    "yuksek": {
+     "guven": 0.56,
+     "sevgi": 0.35,
+     "mutluluk": 0.28,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.17,
+     "yakinlik": 0.32
+    }
+   }
+  },
+  "soru_sorma": {
+   "utangac": {
+    "dusuk": {
+     "guven": 0.5,
+     "sevgi": 0.18,
+     "mutluluk": 0.22,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.1,
+     "yakinlik": 0.18
+    },
+    "orta": {
+     "guven": 0.45,
+     "sevgi": 0.16,
+     "mutluluk": 0.2,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.09,
+     "yakinlik": 0.16
+    },
+    "yuksek": {
+     "guven": 0.36,
+     "sevgi": 0.13,
+     "mutluluk": 0.16,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.07,
+     "yakinlik": 0.13
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 0.55,
+     "sevgi": 0.15,
+     "mutluluk": 0.18,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.09,
+     "yakinlik": 0.15
+    },
+    "orta": {
+     "guven": 0.5,
+     "sevgi": 0.14,
+     "mutluluk": 0.16,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.08,
+     "yakinlik": 0.14
+    },
+    "yuksek": {
+     "guven": 0.4,
+     "sevgi": 0.11,
+     "mutluluk": 0.13,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.06,
+     "yakinlik": 0.11
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 0.55,
+     "sevgi": 0.24,
+     "mutluluk": 0.25,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.12,
+     "yakinlik": 0.22
+    },
+    "orta": {
+     "guven": 0.5,
+     "sevgi": 0.22,
+     "mutluluk": 0.23,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.11,
+     "yakinlik": 0.2
+    },
+    "yuksek": {
+     "guven": 0.4,
+     "sevgi": 0.18,
+     "mutluluk": 0.18,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.08,
+     "yakinlik": 0.16
+    }
+   }
+  },
+  "ozur": {
+   "utangac": {
+    "dusuk": {
+     "guven": 0.99,
+     "sevgi": 0.53,
+     "mutluluk": 0.55,
+     "ofke": -2.64,
+     "korku": 0.0,
+     "hoslanma": 0.3,
+     "yakinlik": 0.44
+    },
+    "orta": {
+     "guven": 0.9,
+     "sevgi": 0.48,
+     "mutluluk": 0.5,
+     "ofke": -2.2,
+     "korku": 0.0,
+     "hoslanma": 0.27,
+     "yakinlik": 0.4
+    },
+    "yuksek": {
+     "guven": 0.72,
+     "sevgi": 0.38,
+     "mutluluk": 0.4,
+     "ofke": -2.86,
+     "korku": 0.0,
+     "hoslanma": 0.22,
+     "yakinlik": 0.32
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 1.1,
+     "sevgi": 0.46,
+     "mutluluk": 0.44,
+     "ofke": -2.04,
+     "korku": 0.0,
+     "hoslanma": 0.26,
+     "yakinlik": 0.39
+    },
+    "orta": {
+     "guven": 1.0,
+     "sevgi": 0.42,
+     "mutluluk": 0.4,
+     "ofke": -1.7,
+     "korku": 0.0,
+     "hoslanma": 0.24,
+     "yakinlik": 0.35
+    },
+    "yuksek": {
+     "guven": 0.8,
+     "sevgi": 0.34,
+     "mutluluk": 0.32,
+     "ofke": -2.21,
+     "korku": 0.0,
+     "hoslanma": 0.19,
+     "yakinlik": 0.28
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 1.1,
+     "sevgi": 0.73,
+     "mutluluk": 0.63,
+     "ofke": -1.92,
+     "korku": 0.0,
+     "hoslanma": 0.35,
+     "yakinlik": 0.55
+    },
+    "orta": {
+     "guven": 1.0,
+     "sevgi": 0.66,
+     "mutluluk": 0.57,
+     "ofke": -1.6,
+     "korku": 0.0,
+     "hoslanma": 0.32,
+     "yakinlik": 0.5
+    },
+    "yuksek": {
+     "guven": 0.8,
+     "sevgi": 0.53,
+     "mutluluk": 0.46,
+     "ofke": -2.08,
+     "korku": 0.0,
+     "hoslanma": 0.25,
+     "yakinlik": 0.4
+    }
+   }
+  },
+  "soz_verme": {
+   "utangac": {
+    "dusuk": {
+     "guven": 1.19,
+     "sevgi": 0.53,
+     "mutluluk": 0.66,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.4,
+     "yakinlik": 0.35
+    },
+    "orta": {
+     "guven": 1.08,
+     "sevgi": 0.48,
+     "mutluluk": 0.6,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.36,
+     "yakinlik": 0.32
+    },
+    "yuksek": {
+     "guven": 0.86,
+     "sevgi": 0.38,
+     "mutluluk": 0.48,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.29,
+     "yakinlik": 0.26
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 1.32,
+     "sevgi": 0.46,
+     "mutluluk": 0.53,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.35,
+     "yakinlik": 0.31
+    },
+    "orta": {
+     "guven": 1.2,
+     "sevgi": 0.42,
+     "mutluluk": 0.48,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.32,
+     "yakinlik": 0.28
+    },
+    "yuksek": {
+     "guven": 0.96,
+     "sevgi": 0.34,
+     "mutluluk": 0.38,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.26,
+     "yakinlik": 0.22
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 1.32,
+     "sevgi": 0.73,
+     "mutluluk": 0.76,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.46,
+     "yakinlik": 0.44
+    },
+    "orta": {
+     "guven": 1.2,
+     "sevgi": 0.66,
+     "mutluluk": 0.69,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.42,
+     "yakinlik": 0.4
+    },
+    "yuksek": {
+     "guven": 0.96,
+     "sevgi": 0.53,
+     "mutluluk": 0.55,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.34,
+     "yakinlik": 0.32
+    }
+   }
+  },
+  "saka": {
+   "utangac": {
+    "dusuk": {
+     "guven": 0.3,
+     "sevgi": 0.62,
+     "mutluluk": 1.76,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.59,
+     "yakinlik": 0.35
+    },
+    "orta": {
+     "guven": 0.27,
+     "sevgi": 0.56,
+     "mutluluk": 1.6,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.54,
+     "yakinlik": 0.32
+    },
+    "yuksek": {
+     "guven": 0.22,
+     "sevgi": 0.45,
+     "mutluluk": 1.28,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.43,
+     "yakinlik": 0.26
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 0.33,
+     "sevgi": 0.54,
+     "mutluluk": 1.41,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.53,
+     "yakinlik": 0.31
+    },
+    "orta": {
+     "guven": 0.3,
+     "sevgi": 0.49,
+     "mutluluk": 1.28,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.48,
+     "yakinlik": 0.28
+    },
+    "yuksek": {
+     "guven": 0.24,
+     "sevgi": 0.39,
+     "mutluluk": 1.02,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.38,
+     "yakinlik": 0.22
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 0.33,
+     "sevgi": 0.85,
+     "mutluluk": 2.02,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.69,
+     "yakinlik": 0.44
+    },
+    "orta": {
+     "guven": 0.3,
+     "sevgi": 0.77,
+     "mutluluk": 1.84,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.63,
+     "yakinlik": 0.4
+    },
+    "yuksek": {
+     "guven": 0.24,
+     "sevgi": 0.62,
+     "mutluluk": 1.47,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.5,
+     "yakinlik": 0.32
+    }
+   }
+  },
+  "hakaret": {
+   "utangac": {
+    "dusuk": {
+     "guven": -4.32,
+     "sevgi": -2.4,
+     "mutluluk": -2.4,
+     "ofke": 3.63,
+     "korku": 0.72,
+     "hoslanma": -1.62,
+     "yakinlik": -1.44
+    },
+    "orta": {
+     "guven": -3.6,
+     "sevgi": -2.0,
+     "mutluluk": -2.0,
+     "ofke": 3.3,
+     "korku": 0.65,
+     "hoslanma": -1.35,
+     "yakinlik": -1.2
+    },
+    "yuksek": {
+     "guven": -4.68,
+     "sevgi": -2.6,
+     "mutluluk": -2.6,
+     "ofke": 2.64,
+     "korku": 0.52,
+     "hoslanma": -1.76,
+     "yakinlik": -1.56
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": -4.8,
+     "sevgi": -2.1,
+     "mutluluk": -1.92,
+     "ofke": 2.81,
+     "korku": 0.28,
+     "hoslanma": -1.44,
+     "yakinlik": -1.26
+    },
+    "orta": {
+     "guven": -4.0,
+     "sevgi": -1.75,
+     "mutluluk": -1.6,
+     "ofke": 2.55,
+     "korku": 0.25,
+     "hoslanma": -1.2,
+     "yakinlik": -1.05
+    },
+    "yuksek": {
+     "guven": -5.2,
+     "sevgi": -2.27,
+     "mutluluk": -2.08,
+     "ofke": 2.04,
+     "korku": 0.2,
+     "hoslanma": -1.56,
+     "yakinlik": -1.36
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": -4.8,
+     "sevgi": -3.3,
+     "mutluluk": -2.76,
+     "ofke": 2.64,
+     "korku": 0.39,
+     "hoslanma": -1.89,
+     "yakinlik": -1.8
+    },
+    "orta": {
+     "guven": -4.0,
+     "sevgi": -2.75,
+     "mutluluk": -2.3,
+     "ofke": 2.4,
+     "korku": 0.35,
+     "hoslanma": -1.58,
+     "yakinlik": -1.5
+    },
+    "yuksek": {
+     "guven": -5.2,
+     "sevgi": -3.58,
+     "mutluluk": -2.99,
+     "ofke": 1.92,
+     "korku": 0.28,
+     "hoslanma": -2.05,
+     "yakinlik": -1.95
+    }
+   }
+  },
+  "tehdit": {
+   "utangac": {
+    "dusuk": {
+     "guven": -5.4,
+     "sevgi": -2.88,
+     "mutluluk": -3.0,
+     "ofke": 3.63,
+     "korku": 5.0,
+     "hoslanma": -2.16,
+     "yakinlik": -1.92
+    },
+    "orta": {
+     "guven": -4.5,
+     "sevgi": -2.4,
+     "mutluluk": -2.5,
+     "ofke": 3.3,
+     "korku": 4.55,
+     "hoslanma": -1.8,
+     "yakinlik": -1.6
+    },
+    "yuksek": {
+     "guven": -5.85,
+     "sevgi": -3.12,
+     "mutluluk": -3.25,
+     "ofke": 2.64,
+     "korku": 3.64,
+     "hoslanma": -2.34,
+     "yakinlik": -2.08
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": -6.0,
+     "sevgi": -2.52,
+     "mutluluk": -2.4,
+     "ofke": 2.81,
+     "korku": 1.93,
+     "hoslanma": -1.92,
+     "yakinlik": -1.68
+    },
+    "orta": {
+     "guven": -5.0,
+     "sevgi": -2.1,
+     "mutluluk": -2.0,
+     "ofke": 2.55,
+     "korku": 1.75,
+     "hoslanma": -1.6,
+     "yakinlik": -1.4
+    },
+    "yuksek": {
+     "guven": -6.5,
+     "sevgi": -2.73,
+     "mutluluk": -2.6,
+     "ofke": 2.04,
+     "korku": 1.4,
+     "hoslanma": -2.08,
+     "yakinlik": -1.82
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": -6.0,
+     "sevgi": -3.96,
+     "mutluluk": -3.45,
+     "ofke": 2.64,
+     "korku": 2.69,
+     "hoslanma": -2.52,
+     "yakinlik": -2.4
+    },
+    "orta": {
+     "guven": -5.0,
+     "sevgi": -3.3,
+     "mutluluk": -2.88,
+     "ofke": 2.4,
+     "korku": 2.45,
+     "hoslanma": -2.1,
+     "yakinlik": -2.0
+    },
+    "yuksek": {
+     "guven": -6.5,
+     "sevgi": -4.29,
+     "mutluluk": -3.74,
+     "ofke": 1.92,
+     "korku": 1.96,
+     "hoslanma": -2.73,
+     "yakinlik": -2.6
+    }
+   }
+  },
+  "kufur_kaba_dil": {
+   "utangac": {
+    "dusuk": {
+     "guven": -2.16,
+     "sevgi": -1.15,
+     "mutluluk": -1.2,
+     "ofke": 1.94,
+     "korku": 0.43,
+     "hoslanma": -0.86,
+     "yakinlik": -0.77
+    },
+    "orta": {
+     "guven": -1.8,
+     "sevgi": -0.96,
+     "mutluluk": -1.0,
+     "ofke": 1.76,
+     "korku": 0.39,
+     "hoslanma": -0.72,
+     "yakinlik": -0.64
+    },
+    "yuksek": {
+     "guven": -2.34,
+     "sevgi": -1.25,
+     "mutluluk": -1.3,
+     "ofke": 1.41,
+     "korku": 0.31,
+     "hoslanma": -0.94,
+     "yakinlik": -0.83
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": -2.4,
+     "sevgi": -1.01,
+     "mutluluk": -0.96,
+     "ofke": 1.5,
+     "korku": 0.17,
+     "hoslanma": -0.77,
+     "yakinlik": -0.67
+    },
+    "orta": {
+     "guven": -2.0,
+     "sevgi": -0.84,
+     "mutluluk": -0.8,
+     "ofke": 1.36,
+     "korku": 0.15,
+     "hoslanma": -0.64,
+     "yakinlik": -0.56
+    },
+    "yuksek": {
+     "guven": -2.6,
+     "sevgi": -1.09,
+     "mutluluk": -1.04,
+     "ofke": 1.09,
+     "korku": 0.12,
+     "hoslanma": -0.83,
+     "yakinlik": -0.73
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": -2.4,
+     "sevgi": -1.58,
+     "mutluluk": -1.38,
+     "ofke": 1.41,
+     "korku": 0.23,
+     "hoslanma": -1.01,
+     "yakinlik": -0.96
+    },
+    "orta": {
+     "guven": -2.0,
+     "sevgi": -1.32,
+     "mutluluk": -1.15,
+     "ofke": 1.28,
+     "korku": 0.21,
+     "hoslanma": -0.84,
+     "yakinlik": -0.8
+    },
+    "yuksek": {
+     "guven": -2.6,
+     "sevgi": -1.72,
+     "mutluluk": -1.49,
+     "ofke": 1.02,
+     "korku": 0.17,
+     "hoslanma": -1.09,
+     "yakinlik": -1.04
+    }
+   }
+  },
+  "ilgisiz": {
+   "utangac": {
+    "dusuk": {
+     "guven": 0.0,
+     "sevgi": 0.0,
+     "mutluluk": 0.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.0,
+     "yakinlik": 0.0
+    },
+    "orta": {
+     "guven": 0.0,
+     "sevgi": 0.0,
+     "mutluluk": 0.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.0,
+     "yakinlik": 0.0
+    },
+    "yuksek": {
+     "guven": 0.0,
+     "sevgi": 0.0,
+     "mutluluk": 0.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.0,
+     "yakinlik": 0.0
+    }
+   },
+   "sert": {
+    "dusuk": {
+     "guven": 0.0,
+     "sevgi": 0.0,
+     "mutluluk": 0.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.0,
+     "yakinlik": 0.0
+    },
+    "orta": {
+     "guven": 0.0,
+     "sevgi": 0.0,
+     "mutluluk": 0.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.0,
+     "yakinlik": 0.0
+    },
+    "yuksek": {
+     "guven": 0.0,
+     "sevgi": 0.0,
+     "mutluluk": 0.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.0,
+     "yakinlik": 0.0
+    }
+   },
+   "neseli": {
+    "dusuk": {
+     "guven": 0.0,
+     "sevgi": 0.0,
+     "mutluluk": 0.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.0,
+     "yakinlik": 0.0
+    },
+    "orta": {
+     "guven": 0.0,
+     "sevgi": 0.0,
+     "mutluluk": 0.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.0,
+     "yakinlik": 0.0
+    },
+    "yuksek": {
+     "guven": 0.0,
+     "sevgi": 0.0,
+     "mutluluk": 0.0,
+     "ofke": 0.0,
+     "korku": 0.0,
+     "hoslanma": 0.0,
+     "yakinlik": 0.0
+    }
+   }
+  }
+ }
+}

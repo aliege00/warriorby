@@ -113,6 +113,11 @@ const KAPI_SCRIPT := preload("res://scripts/dunya/kapi.gd")
 const KOYLU_SCRIPT := preload("res://scripts/karakter/koylu.gd")
 const KOY_SCRIPT := preload("res://scripts/dunya/koy.gd")
 const KONUSMA_SCRIPT := preload("res://scripts/ui/konusma.gd")
+# --- FAZ D2: niyet/duygu anlama ---
+const NIYET_MOTORU_SCRIPT := preload("res://scripts/niyet/niyet_motoru.gd")
+const ETKI_MOTORU_SCRIPT := preload("res://scripts/niyet/etki_motoru.gd")
+const YANIT_SECICI_SCRIPT := preload("res://scripts/niyet/yanit_secici.gd")
+const SOHBET_PANELI_SCRIPT := preload("res://scripts/ui/sohbet_paneli.gd")
 const BAYRAK_SHADER := preload("res://shaders/bayrak.gdshader")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
@@ -142,6 +147,25 @@ const DOSTLUK_KONUSMA := 6         # her konuşmada kazanılan dostluk puanı
 const DOSTLUK_SEVIYELERI := ["Yabancı", "Tanıdık", "Dost", "Can dostu"]
 const KONUSMA_BUTON_GENISLIK := 260.0
 const KONUSMA_BUTON_YUKSEKLIK := 84.0
+# FAZ D2: serbest sohbet
+const SOHBET_MENZIL := 3.0          # konuşma menzili (metre)
+const HAFIZA_SANSI := 0.35          # köylü eski bir şeyi hatırlayıp söylesin mi
+const HATIRA_SAYISI := 6            # kaç eski eylem hatırlanır
+const HAVA_DURUMU := "güneşli"      # şimdilik sabit
+const VARSAYILAN_GUVEN := 20.0
+const VARSAYILAN_SEVGI := 10.0
+const VARSAYILAN_MUTLULUK := 50.0
+const VARSAYILAN_HOSLANMA := 10.0
+const KOYLU_DURUMLARI := ["guven", "sevgi", "mutluluk", "ofke", "korku", "hoslanma", "yakinlik"]
+# Köylü eski bir eylemi hatırlayınca söylediği cümle.
+const HATIRA_CUMMLELERI := {
+	"iltifat": "Geçen bana iltifat etmiştin, hâlâ gülümsüyorum.",
+	"hediye_tesekkur": "Bana hediye vermiştin, unutmadım.",
+	"saka": "Benimle şaka yapmıştın, hâlâ gülüyorum.",
+	"yardim_teklifi": "Bana yardım teklif etmiştin, sağ ol.",
+	"flort": "Bana güzel sözler söylemiştin, hatırlıyorum.",
+	"ozur": "Özür dilemiştin, aramız düzelmişti.",
+}
 
 # FAZ C: başlangıçtan köyün içinden büyük kuleye uzanan patika.
 # Her parça: [başlangıç, bitiş]. Parçalar uç uca eklenir.
@@ -159,15 +183,15 @@ const YOLLAR := [
 # Beş yetişkin köylü. Farklı cinsiyet, yaş ve kıyafet.
 # Şimdilik sadece dolaşırlar; konuşma FAZ D'de gelir.
 const KOYLULER := [
-	{"ad": "Cem", "konum": Vector3(4.5, 0.1, -12.0), "cinsiyet": 0, "yas": 0,
+	{"ad": "Cem", "konum": Vector3(4.5, 0.1, -12.0), "cinsiyet": 0, "yas": 0, "kisi": 1,
 		"elbise": Color(0.30, 0.38, 0.52), "ten": Color(0.62, 0.47, 0.35)},
-	{"ad": "Elif", "konum": Vector3(-4.5, 0.1, -18.0), "cinsiyet": 1, "yas": 0,
+	{"ad": "Elif", "konum": Vector3(-4.5, 0.1, -18.0), "cinsiyet": 1, "yas": 0, "kisi": 0,
 		"elbise": Color(0.44, 0.42, 0.26), "ten": Color(0.66, 0.52, 0.40)},
-	{"ad": "Durmuş", "konum": Vector3(6.0, 0.1, -26.0), "cinsiyet": 0, "yas": 2,
+	{"ad": "Durmuş", "konum": Vector3(6.0, 0.1, -26.0), "cinsiyet": 0, "yas": 2, "kisi": 1,
 		"elbise": Color(0.33, 0.27, 0.20), "ten": Color(0.55, 0.42, 0.32)},
-	{"ad": "Hatice", "konum": Vector3(-5.0, 0.1, -33.0), "cinsiyet": 1, "yas": 1,
+	{"ad": "Hatice", "konum": Vector3(-5.0, 0.1, -33.0), "cinsiyet": 1, "yas": 1, "kisi": 2,
 		"elbise": Color(0.46, 0.28, 0.26), "ten": Color(0.60, 0.45, 0.34)},
-	{"ad": "Ali", "konum": Vector3(3.0, 0.1, -42.0), "cinsiyet": 0, "yas": 1,
+	{"ad": "Ali", "konum": Vector3(3.0, 0.1, -42.0), "cinsiyet": 0, "yas": 1, "kisi": 2,
 		"elbise": Color(0.40, 0.34, 0.22), "ten": Color(0.58, 0.43, 0.31)},
 ]
 
@@ -392,6 +416,15 @@ var konusma: Control              # konuşma paneli
 var konus_dugmesi: Button        # yakında köylü varsa görünen düğme
 var _konusan_koylu = null         # şu an konuşulan köylü
 
+# --- FAZ D2: niyet motoru ve serbest sohbet ---
+var niyet_motoru                 # ayrı iplikte çalışan analiz motoru
+var etki_motoru                   # kategori -> puan değişimi
+var yanit_secici                  # şablon havuzundan cevap seçer
+var sohbet_paneli: Control        # serbest yazı paneli
+var sohbet_dugmesi: Button        # yakında köylü varsa görünen SOHBET düğmesi
+var _sohbet_koylu = null          # sohbet edilen köylü
+var _son_hediye := "çiçek"        # en son verilen hediye (yer tutucu)
+
 # --- FAZ 9: görev ve kız karakter ---
 var cinsiyet := 0                 # 0 erkek, 1 kız
 var dusman_oldurulen := 0        # toplam öldürülen düşman
@@ -436,6 +469,7 @@ func _ready() -> void:
 	_kuleleri_olustur()           # FAZ C: tek büyük kule + rampalar + hedef
 	_kapilari_olustur()           # FAZ A: animasyonlu, çarpışmalı kapılar
 	_koyluleri_olustur()          # FAZ B: yumuşak modelli köylüler
+	_niyet_kur()                  # FAZ D2: niyet/duygu motoru
 	_mesaleleri_olustur()         # FAZ 7/8: her kulenin çevresinde meşaleler
 	# FAZ 4: rüzgarda sallanan çim ve ağaçlar.
 	Bitkiler.olustur(dunya)
@@ -1564,6 +1598,38 @@ func _arayuz_olustur() -> void:
 	konusma.process_mode = Node.PROCESS_MODE_ALWAYS
 	katman.add_child(konusma)
 
+	# 13) FAZ D2: SOHBET düğmesi (KONUŞ düğmesinin üstünde).
+	#     Serbest yazı ve hazır cümlelerle sohbet açar.
+	sohbet_dugmesi = Button.new()
+	sohbet_dugmesi.name = "SohbetDugmesi"
+	sohbet_dugmesi.text = "SOHBET"
+	sohbet_dugmesi.focus_mode = Control.FOCUS_NONE
+	sohbet_dugmesi.add_theme_font_size_override("font_size", 24)
+	var sohbet_stil := konus_stil.duplicate()
+	sohbet_stil.border_color = Color(0.55, 0.85, 1.0)
+	sohbet_dugmesi.add_theme_stylebox_override("normal", sohbet_stil)
+	sohbet_dugmesi.anchor_left = 0.5
+	sohbet_dugmesi.anchor_right = 0.5
+	sohbet_dugmesi.anchor_top = 1.0
+	sohbet_dugmesi.anchor_bottom = 1.0
+	sohbet_dugmesi.offset_left = -KONUSMA_BUTON_GENISLIK * 0.5
+	sohbet_dugmesi.offset_right = KONUSMA_BUTON_GENISLIK * 0.5
+	sohbet_dugmesi.offset_top = -(KONUSMA_BUTON_YUKSEKLIK * 2.0 + 36.0)
+	sohbet_dugmesi.offset_bottom = -(KONUSMA_BUTON_YUKSEKLIK + 36.0)
+	sohbet_dugmesi.visible = false
+	sohbet_dugmesi.pressed.connect(_sohbet_ac)
+	katman.add_child(sohbet_dugmesi)
+
+	# 14) FAZ D2: serbest sohbet paneli. En üstte durur.
+	sohbet_paneli = SOHBET_PANELI_SCRIPT.new()
+	sohbet_paneli.name = "SohbetPaneli"
+	sohbet_paneli.anchor_left = 0.0
+	sohbet_paneli.anchor_top = 0.0
+	sohbet_paneli.anchor_right = 1.0
+	sohbet_paneli.anchor_bottom = 1.0
+	sohbet_paneli.process_mode = Node.PROCESS_MODE_ALWAYS
+	katman.add_child(sohbet_paneli)
+
 
 # --- Ana menü: en üst katman. Oyun durmuşken de çalışır. ---
 func _menu_olustur() -> void:
@@ -1624,6 +1690,7 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 		var sohbet_listesi: Array = veri.get("sohbet", [])
 		sohbetler = sohbet_listesi.duplicate()
 		_sohbetleri_uygula()
+		_durumlari_uygula(veri.get("durumlar", {}))
 		# FAZ 9: görev ve kız karakter ilerlemesini yükle.
 		cinsiyet = int(veri.get("cinsiyet", cinsiyet))
 		gorev_indeks = int(veri.get("gorev_indeks", 0))
@@ -1639,6 +1706,7 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 		for i in KOYLULER.size():
 			sohbetler.append(0)
 		_sohbetleri_uygula()
+		_durumlari_sifirla()
 		gorev_indeks = 0
 		dusman_oldurulen = 0
 		gorev_bitti = false
@@ -1908,6 +1976,10 @@ func _slot_oku(mod: String, slot: int) -> Dictionary:
 	var dosya := ConfigFile.new()
 	if dosya.load(_kayit_yolu(mod, slot)) != OK:
 		return {"dolu": false}
+	# FAZ D2: ilişki puanlarını oku. Eksik alan -1 olur, uygulanmaz.
+	var durum: Dictionary = {}
+	for anahtar in KOYLU_DURUMLARI:
+		durum[anahtar] = _sayi_listesi(str(dosya.get_value("oyun", anahtar, "")), KOYLULER.size())
 	return {
 		"dolu": true,
 		"konum": Vector3(
@@ -1921,6 +1993,7 @@ func _slot_oku(mod: String, slot: int) -> Dictionary:
 		"kule": int(dosya.get_value("oyun", "kule", 0)),
 		# FAZ D: köylülerle konuşma sayıları. Eski kayıtta yoksa hepsi 0.
 		"sohbet": _sohbet_coz(str(dosya.get_value("oyun", "sohbet", "")), KOYLULER.size()),
+		"durumlar": durum,
 		# FAZ 9: görev ve kız karakter. Eski kayıtlarda yoksa varsayılan.
 		"cinsiyet": int(dosya.get_value("oyun", "cinsiyet", 0)),
 		"gorev_indeks": int(dosya.get_value("oyun", "gorev_indeks", 0)),
@@ -1975,6 +2048,9 @@ func _oyunu_kaydet(mod: String, slot: int) -> void:
 	dosya.set_value("oyun", "dusman_oldurulen", dusman_oldurulen)
 	# FAZ D: köylülerle konuşma sayıları.
 	dosya.set_value("oyun", "sohbet", _sohbet_metni())
+	# FAZ D2: güven, sevgi ve duygu puanları.
+	for anahtar in KOYLU_DURUMLARI:
+		dosya.set_value("oyun", anahtar, _durum_metni(anahtar))
 	dosya.save(_kayit_yolu(mod, slot))
 	oyun_slot = slot
 	_kayitlari_yenile()
@@ -2057,6 +2133,16 @@ func _baglantilari_kur() -> void:
 	# FAZ D: konuşma paneli kapanınca oyun devam eder.
 	if konusma != null:
 		konusma.kapandi.connect(_konusma_bitti)
+
+	# FAZ D2: niyet motoru ve serbest sohbet bağlantıları.
+	if niyet_motoru != null:
+		niyet_motoru.analiz_basladi.connect(_niyet_basladi)
+		niyet_motoru.analiz_bitti.connect(_niyet_bitti)
+		niyet_motoru.analiz_hatasi.connect(_niyet_hatasi)
+	if sohbet_paneli != null:
+		sohbet_paneli.metin_gonderildi.connect(_sohbet_metni_gonder)
+		sohbet_paneli.hazir_secildi.connect(_sohbet_hazir_sec)
+		sohbet_paneli.kapandi.connect(_sohbet_kapandi)
 
 	# FAZ 1: kılıç joystick'i ana döngüde kilice aktarılır.
 	# FAZ 2: kılıç teması, gövde vuruşu ve savunma efektleri.
@@ -2443,6 +2529,264 @@ func _kapilari_olustur() -> void:
 
 
 # ============================================================
+# FAZ D2: NİYET MOTORU, İLİŞKİ PUANLARI, SERBEST SOHBET
+# ============================================================
+# --- Motoru kur: aktif arka uç, etki tablosu, yanıt havuzu ---
+func _niyet_kur() -> void:
+	niyet_motoru = NIYET_MOTORU_SCRIPT.new()
+	niyet_motoru.name = "NiyetMotoru"
+	add_child(niyet_motoru)
+	niyet_motoru.kur()
+	etki_motoru = ETKI_MOTORU_SCRIPT.new()
+	yanit_secici = YANIT_SECICI_SCRIPT.new()
+	if not etki_motoru.hazir_mi():
+		push_warning("Etki tablosu okunamadı")
+	if not yanit_secici.hazir_mi():
+		push_warning("Yanıt havuzu okunamadı")
+
+
+# --- Joystick ve kamera parmaklarını bırak ---
+func _joystickleri_sifirla() -> void:
+	if joystick != null:
+		joystick._sifirla()
+	if kilic_joystick != null:
+		kilic_joystick._sifirla()
+	if kilic_alani != null:
+		kilic_alani.call("_sifirla")
+	if kamera_alani != null:
+		kamera_alani.call("sifirla")
+
+
+# --- SOHBET düğmesi: serbest sohbet panelini aç ---
+func _sohbet_ac() -> void:
+	if sohbet_paneli == null or oyuncu == null:
+		return
+	if niyet_motoru == null or not niyet_motoru.hazir_mi():
+		if kule_mesaji != null:
+			kule_mesaji.call("goster", "SOHBET",
+				"Niyet motoru hazır değil.", KULE_CAN_BEKLEME)
+		return
+	var koylu = _en_yakin_koylu()
+	if koylu == null:
+		return
+	_sohbet_koylu = koylu
+	koylu.set("konusuyor", true)
+	koylu.set("dusunuyor", false)
+	sohbet_paneli.call("ac", str(koylu.get("ad")), float(koylu.get("guven")),
+		float(koylu.get("sevgi")), str(niyet_motoru.aktif_ad()))
+	konus_dugmesi.visible = false
+	sohbet_dugmesi.visible = false
+	_joystickleri_sifirla()
+	get_tree().paused = true
+
+
+# --- Oyuncu serbest yazı gönderdi ---
+func _sohbet_metni_gonder(metin: String) -> void:
+	if _sohbet_koylu == null or not is_instance_valid(_sohbet_koylu):
+		return
+	sohbet_paneli.call("oyuncu_satiri", metin)
+	sohbet_paneli.call("dusunuyor")
+	_sohbet_koylu.set("dusunuyor", true)
+	niyet_motoru.analiz_et(_sohbet_koylu, metin)
+
+
+# --- Analiz başladı (ayrı iplik) ---
+func _niyet_basladi(_koylu) -> void:
+	if sohbet_paneli != null and sohbet_paneli.visible:
+		sohbet_paneli.call("dusunuyor")
+
+
+# --- Analiz hatası ---
+func _niyet_hatasi(mesaj: String) -> void:
+	if sohbet_paneli != null and sohbet_paneli.visible:
+		sohbet_paneli.call("hata_yaz", mesaj)
+	if _sohbet_koylu != null and is_instance_valid(_sohbet_koylu):
+		_sohbet_koylu.set("dusunuyor", false)
+
+
+# --- Analiz bitti: puanları güncelle ve cevap seç ---
+func _niyet_bitti(koylu, sonuc: Dictionary) -> void:
+	if koylu == null or not is_instance_valid(koylu):
+		return
+	koylu.set("dusunuyor", false)
+	if sohbet_paneli == null or not sohbet_paneli.visible:
+		return
+	if _sohbet_koylu != koylu:
+		return
+	var kategori := str(sonuc.get("kategori", "anlasilmadi"))
+	if kategori == "anlasilmadi" or not bool(sonuc.get("anlasildi", false)):
+		sohbet_paneli.call("cevap", "Ne demek istedin? Seni tam anlayamadım.")
+		return
+	var benzerlik := float(sonuc.get("benzerlik", 0.0))
+	var fark := benzerlik - float(sonuc.get("ikinci_benzerlik", 0.0))
+	_sohbet_uygula(koylu, kategori, benzerlik, fark)
+
+
+# --- Hazır cümle seçildi: analizciyi atla, kategoriyi doğrudan uygula ---
+func _sohbet_hazir_sec(kategori: String) -> void:
+	if _sohbet_koylu == null or not is_instance_valid(_sohbet_koylu):
+		return
+	sohbet_paneli.call("oyuncu_satiri", _hazir_cumle_metni(kategori))
+	_sohbet_uygula(_sohbet_koylu, kategori, 1.0, 1.0)
+
+
+func _hazir_cumle_metni(kategori: String) -> String:
+	match kategori:
+		"selamlasma": return "Merhaba!"
+		"iltifat": return "Çok güzelsin."
+		"yardim_teklifi": return "Sana yardım edebilirim."
+		"saka": return "Şaka yapıyorum."
+		"ozur": return "Özür dilerim."
+		"flort": return "Seninle olmak istiyorum."
+	return "..."
+
+
+# --- Kategoriyi puanlara çevir, cevabı seç ve panele yaz ---
+func _sohbet_uygula(koylu, kategori: String, benzerlik: float, fark: float) -> void:
+	var simdi := float(Time.get_ticks_msec()) / 1000.0
+	var etki: Dictionary = etki_motoru.etki_hesapla(
+		koylu, kategori, benzerlik, fark, simdi)
+	if bool(etki.get("gecerli", false)):
+		etki_motoru.uygula(koylu, etki.get("deltalar", {}))
+	# Eski gösterim alanı: güven ve sevginin ortalaması.
+	koylu.set("dostluk", int(round((float(koylu.get("guven"))
+		+ float(koylu.get("sevgi"))) * 0.5)))
+
+	# Hafıza: oyuncunun son eylemi.
+	var hatiralar: Array = koylu.get("hatiralar")
+	if hatiralar == null:
+		hatiralar = []
+	if kategori == "hediye_tesekkur":
+		_son_hediye = "çiçek"
+	var cevap := ""
+	if yanit_secici != null and yanit_secici.hazir_mi():
+		cevap = yanit_secici.sec(kategori, koylu,
+			_sohbet_baglami(kategori))
+	var hafiza := _hafiza_cumlesi(hatiralar)
+	if hafiza != "":
+		cevap = hafiza + " " + cevap
+	hatiralar.append(kategori)
+	while hatiralar.size() > HATIRA_SAYISI:
+		hatiralar.pop_front()
+	koylu.set("hatiralar", hatiralar)
+
+	sohbet_paneli.call("cevap", cevap)
+	sohbet_paneli.call("bilgi_guncelle", float(koylu.get("guven")),
+		float(koylu.get("sevgi")))
+
+
+# --- Yanıt yer tutucuları için oyun durumu ---
+func _sohbet_baglami(kategori: String) -> Dictionary:
+	var saat := "gündüz"
+	var saat_bilgi := Time.get_time_dict_from_system()
+	var saat_sayi := int(saat_bilgi.get("hour", 12))
+	if saat_sayi < 11:
+		saat = "sabah"
+	elif saat_sayi >= 18:
+		saat = "akşam"
+	return {
+		"saat_dilimi": saat,
+		"hava": HAVA_DURUMU,
+		"son_hediye": _son_hediye,
+		"eylem": _eylem_metni(kategori),
+	}
+
+
+func _eylem_metni(kategori: String) -> String:
+	match kategori:
+		"selamlasma": return "selam vermek"
+		"iltifat": return "iltifat etmek"
+		"flort": return "gönlünü çelmek"
+		"hediye_tesekkur": return "hediye vermek"
+		"yardim_teklifi": return "yardım teklif etmek"
+		"yardim_isteme": return "yardım istemek"
+		"soru_sorma": return "soru sormak"
+		"ozur": return "özür dilemek"
+		"soz_verme": return "söz vermek"
+		"saka": return "şaka yapmak"
+		"hakaret": return "hakaret etmek"
+		"tehdit": return "tehdit etmek"
+		"kufur_kaba_dil": return "kaba konuşmak"
+	return "konuşmak"
+
+
+# --- Köylü eski bir eylemi hatırlatsın mı? ---
+func _hafiza_cumlesi(hatiralar: Array) -> String:
+	if hatiralar.size() < 2:
+		return ""
+	if randf() > HAFIZA_SANSI:
+		return ""
+	var eski := str(hatiralar[hatiralar.size() - 2])
+	return str(HATIRA_CUMMLELERI.get(eski, ""))
+
+
+# --- Sohbet paneli kapandı ---
+func _sohbet_kapandi() -> void:
+	if _sohbet_koylu != null and is_instance_valid(_sohbet_koylu):
+		_sohbet_koylu.set("konusuyor", false)
+		_sohbet_koylu.set("dusunuyor", false)
+	_sohbet_koylu = null
+	if (ana_menu == null or not ana_menu.visible) and not harita_acik:
+		get_tree().paused = false
+	_konus_dugmesi_guncelle()
+
+
+# --- Duygu puanlarını kayıt için metne çevir ---
+func _durum_metni(anahtar: String) -> String:
+	var parcalar: Array = []
+	for k in koyluler:
+		if k == null or not is_instance_valid(k):
+			parcalar.append("0")
+		else:
+			parcalar.append(str(snappedf(float(k.get(anahtar)), 0.01)))
+	return ",".join(parcalar)
+
+
+# --- Kayıttaki sayı listesini oku. Eksik değer -1 olur. ---
+func _sayi_listesi(metin: String, adet: int) -> Array:
+	var liste: Array = []
+	var parcalar := metin.split(",", false)
+	for i in adet:
+		liste.append(float(parcalar[i]) if i < parcalar.size() else -1.0)
+	return liste
+
+
+# --- Kayıttaki puanları köylülere uygula ---
+func _durumlari_uygula(veri: Dictionary) -> void:
+	for i in koyluler.size():
+		if koyluler[i] == null or not is_instance_valid(koyluler[i]):
+			continue
+		for anahtar in KOYLU_DURUMLARI:
+			var liste: Array = veri.get(anahtar, [])
+			if i < liste.size() and float(liste[i]) >= 0.0:
+				koyluler[i].set(anahtar, float(liste[i]))
+	for k in koyluler:
+		if k == null or not is_instance_valid(k):
+			continue
+		k.set("guven_tavan", maxf(float(k.get("guven_tavan")), float(k.get("guven"))))
+		k.set("dostluk", int(round((float(k.get("guven")) + float(k.get("sevgi"))) * 0.5)))
+
+
+# --- Yeni oyun: duygu puanlarını başa al ---
+func _durumlari_sifirla() -> void:
+	for k in koyluler:
+		if k == null or not is_instance_valid(k):
+			continue
+		k.set("guven", VARSAYILAN_GUVEN)
+		k.set("sevgi", VARSAYILAN_SEVGI)
+		k.set("mutluluk", VARSAYILAN_MUTLULUK)
+		k.set("ofke", 0.0)
+		k.set("korku", 0.0)
+		k.set("hoslanma", VARSAYILAN_HOSLANMA)
+		k.set("yakinlik", 0.0)
+		k.set("guven_tavan", VARSAYILAN_GUVEN)
+		k.set("etki_gecmisi", {})
+		k.set("son_yanitlar", [])
+		k.set("hatiralar", [])
+		k.set("dostluk", int(round((VARSAYILAN_GUVEN + VARSAYILAN_SEVGI) * 0.5)))
+
+
+# ============================================================
 # FAZ D: KÖYLÜLERLE KONUŞMA, DOSTLUK VE HİKÂYE
 # ============================================================
 # --- Yakında köylü varsa KONUŞ düğmesini göster ---
@@ -2454,13 +2798,25 @@ func _konus_dugmesi_guncelle() -> void:
 		return
 	if konusma != null and konusma.visible:
 		konus_dugmesi.visible = false
+		if sohbet_dugmesi != null:
+			sohbet_dugmesi.visible = false
+		return
+	if sohbet_paneli != null and sohbet_paneli.visible:
+		konus_dugmesi.visible = false
+		if sohbet_dugmesi != null:
+			sohbet_dugmesi.visible = false
 		return
 	var koylu = _en_yakin_koylu()
 	if koylu == null:
 		konus_dugmesi.visible = false
+		if sohbet_dugmesi != null:
+			sohbet_dugmesi.visible = false
 		return
 	konus_dugmesi.text = "KONUŞ: %s" % str(koylu.get("ad"))
 	konus_dugmesi.visible = true
+	if sohbet_dugmesi != null:
+		sohbet_dugmesi.text = "SOHBET: %s" % str(koylu.get("ad"))
+		sohbet_dugmesi.visible = true
 
 
 # --- En yakın köylü (menzil içinde). Yoksa null. ---
@@ -2588,6 +2944,19 @@ func _koyluleri_olustur() -> void:
 		# FAZ D: ad, sıra numarası ve dostluk.
 		koylu.set("ad", str(veri.get("ad", "Köylü")))
 		koylu.set("no", no)
+		koylu.set("kisi", clampi(int(veri.get("kisi", 2)), 0, 2))
+		# FAZ D2: ilişki puanları sıfırdan başlar.
+		koylu.set("guven", VARSAYILAN_GUVEN)
+		koylu.set("sevgi", VARSAYILAN_SEVGI)
+		koylu.set("mutluluk", VARSAYILAN_MUTLULUK)
+		koylu.set("ofke", 0.0)
+		koylu.set("korku", 0.0)
+		koylu.set("hoslanma", VARSAYILAN_HOSLANMA)
+		koylu.set("yakinlik", 0.0)
+		koylu.set("guven_tavan", VARSAYILAN_GUVEN)
+		koylu.set("etki_gecmisi", {})
+		koylu.set("son_yanitlar", [])
+		koylu.set("hatiralar", [])
 		koylu.set("dostluk", 0)
 		sohbetler.append(0)
 		no += 1

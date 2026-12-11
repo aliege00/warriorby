@@ -31,8 +31,23 @@ var hedef: Node3D = null            # oyuncu (yakınsa yüzünü döner)
 # --- FAZ D: konuşma ve dostluk ---
 var ad := "Köylü"                   # görünen ad
 var no := 0                         # kaçıncı köylü (0..4)
-var dostluk := 0                    # 0 - 100 arası dostluk puanı
+var dostluk := 0                    # eski gösterim: güven ve sevginin ortalaması
 var konusuyor := false              # konuşma açıkken durur
+
+# --- FAZ D2: ilişki puanları (0 - 100) ---
+var kisi := 0                       # 0 utangaç, 1 sert, 2 neşeli
+var guven := 20.0                   # güven puanı
+var sevgi := 10.0                   # sevgi puanı
+var mutluluk := 50.0
+var ofke := 0.0
+var korku := 0.0
+var hoslanma := 10.0
+var yakinlik := 0.0
+var guven_tavan := 20.0             # görülen en yüksek güven (kırık güven yavaş toparlanır)
+var etki_gecmisi: Dictionary = {}   # kategori -> {zaman, sayac}
+var son_yanitlar: Array = []        # tekrar etmemek için son yanıtlar
+var hatiralar: Array = []           # oyuncunun son yaptıkları (kategori)
+var dusunuyor := false              # niyet analizi sürerken başını eğer
 
 # --- Model düğümleri ---
 var _koken: Node3D
@@ -116,6 +131,13 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_zaman += delta
 
+	# FAZ D2: duygular yavaşça yatışır.
+	ofke = maxf(0.0, ofke - 0.20 * delta)
+	korku = maxf(0.0, korku - 0.08 * delta)
+	mutluluk = move_toward(mutluluk, 50.0, 0.06 * delta)
+
+
+
 	# 0) FAZ D: konuşma sırasında dur ve oyuncuya dön.
 	if konusuyor:
 		velocity.x = 0.0
@@ -192,6 +214,12 @@ func _animasyon(delta: float) -> void:
 	var oran: float = clampf(hiz / YURUME_HIZI, 0.0, 1.0)
 	if hiz > 0.1:
 		_faz += delta * (4.2 + hiz * 1.8)
+
+	# FAZ D2: düşünürken başını hafifçe yana eğ.
+	if _bas != null:
+		var egik := 7.0 if dusunuyor else 0.0
+		var kafa_k := minf(1.0, 9.0 * delta)
+		_bas.rotation_degrees.z = lerpf(_bas.rotation_degrees.z, egik, kafa_k)
 
 	var bacak: float = sin(_faz) * 26.0 * oran
 	var kol: float = -bacak * 0.55
