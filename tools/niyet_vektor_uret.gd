@@ -31,6 +31,18 @@ func _initialize() -> void:
 		"ngram": [analizci.NGRAM_MIN, analizci.NGRAM_MAX],
 		"kategoriler": {},
 	}
+	# Anlamsız cümle kapısı için referans sözlükteki kelime başları.
+	var onekler: Dictionary = {}
+	for kat in kategoriler.keys():
+		for cumle in kategoriler[kat]:
+			for kelime in analizci.sadelestir(str(cumle)).split(" ", false):
+				var k := str(kelime)
+				if k.length() >= 3:
+					onekler[k.substr(0, mini(4, k.length()))] = true
+	var onek_listesi: Array = onekler.keys()
+	onek_listesi.sort()
+	cikti["kelime_onekleri"] = onek_listesi
+	print("Kelime önekleri: %d" % onek_listesi.size())
 	for kat in kategoriler.keys():
 		var cumleler: Array = kategoriler[kat]
 		var toplam := PackedFloat32Array()

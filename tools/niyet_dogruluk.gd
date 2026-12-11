@@ -21,6 +21,7 @@ func _initialize() -> void:
 		return
 
 	var dogru := 0
+	var dusuk_kapsama: Array = []
 	var karisiklik := {}      # "dogru > bulunan" -> sayı
 	var kategori_toplam := {}
 	var kategori_dogru := {}
@@ -32,6 +33,10 @@ func _initialize() -> void:
 		var sonuc: Dictionary = analizci.analiz(metin)
 		var bulunan := str(sonuc["kategori"])
 		kategori_toplam[beklenen] = int(kategori_toplam.get(beklenen, 0)) + 1
+		var kapsama := float(sonuc.get("kapsama", 1.0))
+		if kapsama < 0.5:
+			dusuk_kapsama.append("%s  [%s -> %s, kapsama %.2f, benzerlik %.2f]" % [
+				metin, beklenen, bulunan, kapsama, float(sonuc["benzerlik"])])
 		if bulunan == beklenen:
 			dogru += 1
 			kategori_dogru[beklenen] = int(kategori_dogru.get(beklenen, 0)) + 1
@@ -57,6 +62,9 @@ func _initialize() -> void:
 	kar.sort_custom(func(a, b): return int(karisiklik[a]) > int(karisiklik[b]))
 	for i in mini(15, kar.size()):
 		print("  %-40s %d" % [kar[i], int(karisiklik[kar[i]])])
+	print("--- Düşük kapsama (ilk 40) ---")
+	for d in dusuk_kapsama.slice(0, 40):
+		print("  " + str(d))
 	print("--- Yanlışlar (ilk 40) ---")
 	for y in yanlislar:
 		print("  " + str(y))

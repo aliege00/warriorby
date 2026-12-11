@@ -63,6 +63,20 @@ func _analiz_testi() -> void:
 	_bekle(str(s4["kategori"]) == "hakaret", "olumsuz iltifat hakaret sayıldı (%s)" % s4["kategori"])
 	var s5: Dictionary = a.analiz("qwerty zxcvb")
 	_bekle(str(s5["kategori"]) == "anlasilmadi", "alakasız metin anlaşılmadı")
+	var s6: Dictionary = a.analiz("masa sandalye")
+	_bekle(str(s6["kategori"]) == "anlasilmadi", "anlamsız kelime dizisi anlaşılmadı (%s)" % s6["kategori"])
+	var s7: Dictionary = a.analiz("asdf ghjkl")
+	_bekle(str(s7["kategori"]) == "anlasilmadi", "rastgele harfler anlaşılmadı")
+	_bekle(float(s5["kapsama"]) < a.ANLAMSIZ_KAPSAMA, "anlamsız metnin kelime kapsaması düşük")
+	_bekle(float(a.analiz("çok güzelsin")["kapsama"]) >= a.ANLAMSIZ_KAPSAMA, "anlamlı cümlenin kelime kapsaması yüksek")
+
+	# Yedek: eski vektör dosyası (kelime_onekleri alanı yok) gelirse
+	# anlamsız cümle kapısı atlanmalı, her cümle "anlaşılmadı" olmamalı.
+	var eski = ANALIZCI.new()
+	eski.set("_onekler", {})
+	eski.set("_onekler_var", false)
+	var s8: Dictionary = eski.analiz("çok güzelsin")
+	_bekle(str(s8["kategori"]) != "anlasilmadi", "önek listesi yokken kapı atlanır (%s)" % s8["kategori"])
 
 	# Ayrı iplik: motor sonucu sinyalle vermeli.
 	var motor = MOTOR.new()
@@ -164,6 +178,36 @@ func _etki_testi() -> void:
 func _yanit_testi() -> void:
 	var s = SECICI.new()
 	_bekle(s.hazir_mi(), "yanıt havuzu yüklendi")
+	# Havuz bütünlüğü: her kategori × seviye, her kişilik × kategori ve
+	# her ruh hali × kategori en az 6 satır taşımalı.
+	var havuz: Dictionary = s._havuz
+	var kategoriler: Array = (havuz.get("kategori", {}) as Dictionary).keys()
+	_bekle(kategoriler.size() == 14, "havuzda 14 kategori var")
+	var eksik := 0
+	for kat in kategoriler:
+		var seviyeler: Dictionary = havuz["kategori"][kat]
+		for sev in ["dusuk", "orta", "yuksek"]:
+			if (seviyeler.get(sev, []) as Array).size() < 6:
+				eksik += 1
+		for kisi in (havuz.get("kisilik", {}) as Dictionary).keys():
+			if ((havuz["kisilik"][kisi] as Dictionary).get(kat, []) as Array).size() < 6:
+				eksik += 1
+		for ruh in (havuz.get("ruh", {}) as Dictionary).keys():
+			if ((havuz["ruh"][ruh] as Dictionary).get(kat, []) as Array).size() < 6:
+				eksik += 1
+	_bekle(eksik == 0, "kişilik ve ruh havuzları her kategoride en az 6 satır (%d eksik)" % eksik)
+	# 4'lü kombinasyon: seviye + kişilik + ruh birlikte en az 6 aday.
+	var az := 0
+	for kat in kategoriler:
+		for kisi in (havuz.get("kisilik", {}) as Dictionary).keys():
+			for ruh in (havuz.get("ruh", {}) as Dictionary).keys():
+				for sev in ["dusuk", "orta", "yuksek"]:
+					var adet: int = (havuz["kategori"][kat][sev] as Array).size() \
+						+ (havuz["kisilik"][kisi][kat] as Array).size() \
+						+ (havuz["ruh"][ruh][kat] as Array).size()
+					if adet < 6:
+						az += 1
+	_bekle(az == 0, "her kategori × seviye × kişilik × ruh halinde en az 6 aday (%d eksik)" % az)
 	var k = KOYLU.new()
 	k.set("ad", "Cem")
 	k.set("kisi", 1)

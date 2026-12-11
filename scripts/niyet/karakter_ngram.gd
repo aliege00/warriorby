@@ -24,6 +24,12 @@ const NGRAM_MIN := 3                      # en kısa parça (harf)
 const NGRAM_MAX := 5                      # en uzun parça (harf)
 const MIN_BENZERLIK := 0.18               # bunun altı "anlaşılmadı"
 const YAKINLIK_FARKI := 0.04              # iki kategori bu kadar yakınsa düşük etki
+# Anlamsız cümle kapısı: cümlenin kelimeleri referans sözlükte
+# yoksa ve benzerlik de düşükse "anlaşılmadı" sayılır.
+# Böylece "qwerty zxcvb", "masa sandalye" gibi cümleler
+# rastgele bir kategoriye düşmez.
+const ANLAMSIZ_KAPSAMA := 0.40            # tanınan kelime oranı bunun altındaysa
+const ANLAMSIZ_BENZERLIK := 0.30          # ve benzerlik bunun altındaysa anlaşılmadı
 const VEKTOR_DOSYASI := "res://data/niyet_vektorleri.json"
 const REFERANS_DOSYASI := "res://data/niyet_referans.json"
 
@@ -45,6 +51,8 @@ const OLUMLU_KATEGORILER := [
 
 var _vektorler: Dictionary = {}           # kategori -> PackedFloat32Array
 var _kategoriler: Array = []
+var _onekler: Dictionary = {}             # referans sözlükteki 4 harflik kelime başları
+var _onekler_var := false                 # eski vektör dosyasında bu alan yoksa false
 var _hazir := false
 
 
@@ -77,6 +85,14 @@ func _yukle() -> void:
 	if boy != VEKTOR_BOYU:
 		push_warning("Niyet vektör boyu uyuşmuyor: %d" % boy)
 		return
+	_onekler.clear()
+	_onekler_var = false
+	for onek in veri.get("kelime_onekleri", []):
+		_onekler[str(onek)] = true
+	# Yedek: eski vektör dosyasında "kelime_onekleri" yoksa kelime
+	# tanıma yapılamaz. Bu durumda anlamsız cümle kapısı atlanır,
+	# yoksa her cümle "anlaşılmadı" sayılırdı.
+	_onekler_var = _onekler.size() > 0
 	var kat: Dictionary = veri.get("kategoriler", {})
 	for adi in kat.keys():
 		var dizi: Array = kat[adi]
@@ -115,6 +131,27 @@ func sadelestir(metin: String) -> String:
 	# Fazla boşlukları tek boşluğa indir.
 	var kelimeler := temiz.split(" ", false)
 	return " " + " ".join(kelimeler) + " "
+
+
+# --- Kelime tanıma oranı: cümledeki kelimeler referans sözlükte var mı? ---
+# Türkçe ekli dil olduğu için kelimenin tamamı değil ilk 4 harfi
+# karşılaştırılır: "güzelsin" ile "güzel" eşleşir.
+# Kısa kelimeler ("ne", "mi") oranı şişirmesin diye sayılmaz.
+func kapsama(metin: String) -> float:
+	var kelimeler: Array = sadelestir(metin).split(" ", false)
+	var toplam := 0
+	var taninan := 0
+	for kelime in kelimeler:
+		var k := str(kelime)
+		if k.length() < 3:
+			continue
+		toplam += 1
+		var onek := k.substr(0, mini(4, k.length()))
+		if _onekler.has(onek):
+			taninan += 1
+	if toplam == 0:
+		return 1.0
+	return float(taninan) / float(toplam)
 
 
 # --- Bir metnin normalize edilmiş 1024 boyutlu vektörü ---
@@ -191,6 +228,7 @@ func analiz(metin: String) -> Dictionary:
 		return sonuc
 
 	var v := vektor_uret(s)
+	var tanima := kapsama(s)
 	var en_iyi := "anlasilmadi"
 	var en_iyi_skor := -1.0
 	var ikinci := "anlasilmadi"
@@ -212,7 +250,10 @@ func analiz(metin: String) -> Dictionary:
 		ikinci = "ilgisiz" if ikinci != en_iyi else ikinci
 		en_iyi_skor = en_iyi_skor * 0.85
 
-	if en_iyi_skor < MIN_BENZERLIK:
+	# Anlamsız cümle: kelimeler tanınmıyorsa ve benzerlik de zayıfsa.
+	# Önek listesi yoksa (eski vektör dosyası) kapı atlanır.
+	var anlamsiz := _onekler_var and tanima < ANLAMSIZ_KAPSAMA and en_iyi_skor < ANLAMSIZ_BENZERLIK
+	if en_iyi_skor < MIN_BENZERLIK or anlamsiz:
 		sonuc["kategori"] = "anlasilmadi"
 		sonuc["benzerlik"] = maxf(en_iyi_skor, 0.0)
 		sonuc["anlasildi"] = false
@@ -223,6 +264,7 @@ func analiz(metin: String) -> Dictionary:
 	sonuc["ikinci_kategori"] = ikinci
 	sonuc["ikinci_benzerlik"] = maxf(ikinci_skor, 0.0)
 	sonuc["olumsuz"] = olumsuz
+	sonuc["kapsama"] = tanima
 	return sonuc
 
 
