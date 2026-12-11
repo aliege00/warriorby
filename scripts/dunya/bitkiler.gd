@@ -9,7 +9,7 @@ class_name Bitkiler
 # ============================================================
 
 const RUZGAR_SHADER := preload("res://shaders/ruzgar.gdshader")
-const CIM_SAYISI := 28
+const CIM_SAYISI := 70
 const TOHUM := 4242
 
 
@@ -37,17 +37,25 @@ static func _cimleri_olustur(ebeveyn: Node) -> void:
 	kok.add_to_group("cimler")
 	ebeveyn.add_child(kok)
 
+	# FAZ C: cim 200 m'lik dunyaya yayilir. Patika, koy ve
+	# buyuk kulenin uzerine cim konmaz.
 	var yerlesti := 0
 	var deneme := 0
-	while yerlesti < CIM_SAYISI and deneme < 300:
+	while yerlesti < CIM_SAYISI and deneme < 900:
 		deneme += 1
-		var x := rastgele.randf_range(-26.0, 26.0)
-		var z := rastgele.randf_range(-28.0, 16.0)
+		var x := rastgele.randf_range(-90.0, 90.0)
+		var z := rastgele.randf_range(-95.0, 70.0)
 		# Dogdugumuz yerin cevresini bos birak.
-		if Vector2(x, z).length() < 4.0:
+		if Vector2(x, z).length() < 5.0:
 			continue
-		# Kule tabaninin icine koyma.
-		if absf(x) < 6.0 and z < -16.0 and z > -30.0:
+		# Patika koridoru bos kalsin.
+		if absf(x) < 4.0 and z < 9.0 and z > -73.0:
+			continue
+		# Koyun icini bos birak.
+		if z < -4.0 and z > -62.0 and absf(x) < 17.0:
+			continue
+		# Buyuk kulenin ve rampanin cevresini bos birak.
+		if Vector2(x, z).distance_to(Vector2(0.0, -82.0)) < 18.0:
 			continue
 		_tutam_ekle(kok, Vector3(x, 0.0, z), rastgele)
 		yerlesti += 1
@@ -87,12 +95,11 @@ static func _tutam_ekle(ebeveyn: Node, konum: Vector3,
 # AGAC: govde (fizik) + iki yaprak kumesi (ruzgarda salinir).
 # ============================================================
 static func _agaclari_olustur(ebeveyn: Node) -> void:
-	# Sabit yerler: yolun ve kulenin onunu kapatmaz.
+	# FAZ C: baslangic cevresindeki sabit agaclar.
+	# Yolun, koyun ve kulenin onunu kapatmaz.
 	var yerler := [
-		Vector3(12.0, 0.0, -6.0), Vector3(-12.0, 0.0, -4.0),
-		Vector3(16.0, 0.0, 6.0), Vector3(-16.0, 0.0, 3.0),
-		Vector3(9.0, 0.0, 12.0), Vector3(-10.0, 0.0, 13.0),
-		Vector3(21.0, 0.0, -18.0), Vector3(-21.0, 0.0, -20.0),
+		Vector3(12.0, 0.0, 6.0), Vector3(-12.0, 0.0, 9.0),
+		Vector3(17.0, 0.0, 13.0), Vector3(-17.0, 0.0, 15.0),
 	]
 	var rastgele := RandomNumberGenerator.new()
 	rastgele.seed = TOHUM + 1

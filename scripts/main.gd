@@ -1,5 +1,15 @@
 extends Node3D
 # ============================================================
+# FAZ C: BÜYÜK DÜNYA, KÖY VE TEK BÜYÜK KULE
+#   - Zemin 120 m'den 200 m'ye büyüdü.
+#   - Köy: 8 ev, bir han, taş meydan, kuyu, iki pazar
+#     tezgâhı ve fenerler (scripts/dunya/koy.gd).
+#   - Patika başlangıçtan köyün içinden büyük kuleye uzanır.
+#   - Üç kule yerine tek, 42 m (yaklaşık 14 kat) yüksekliğinde
+#     BÜYÜK KULE vardır.
+#   - Kuleye dört tur atan 16 parçalı rampa ile yürüyerek çıkılır.
+#   - Joystick, kamera, ayarlar ve kayıt düzeni DEĞİŞMEDİ.
+# ============================================================
 # FAZ 1-6: Birinci şahıs serbest kılıç, düşman yapay zekası,
 # gerçek insansı karakterler, PBR dokular, grafik ayarları ve
 # yeni ana menü.
@@ -101,58 +111,66 @@ const HARITA_SCRIPT := preload("res://scripts/ui/harita.gd")
 const MINI_HARITA_SCRIPT := preload("res://scripts/ui/mini_harita.gd")
 const KAPI_SCRIPT := preload("res://scripts/dunya/kapi.gd")
 const KOYLU_SCRIPT := preload("res://scripts/karakter/koylu.gd")
+const KOY_SCRIPT := preload("res://scripts/dunya/koy.gd")
 const BAYRAK_SHADER := preload("res://shaders/bayrak.gdshader")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
-const ZEMIN_BOYU := 120.0       # Zeminin bir kenarının uzunluğu (metre), FAZ 8: büyüdü
+const ZEMIN_BOYU := 200.0       # Zeminin bir kenarının uzunluğu (metre), FAZ C
 const OYUNCU_BOYU := 1.8        # Oyuncu kapsülünün toplam boyu (metre)
 const OYUNCU_YARICAP := 0.4     # Oyuncu kapsülünün yarıçapı (metre)
-const DUSMAN_KONUM := Vector3(3.0, 0.1, -6.0)   # Eğitim alanındaki düşmanın yeri
+const DUSMAN_KONUM := Vector3(3.0, 0.1, -3.0)   # Eğitim alanındaki düşmanın yeri
 
-# --- FAZ 8: ÜÇ KULE ---
-# Her kule 8 x 8 m tabanlı bir taş bloktur. Dört rampa kuleyi
-# dıştan dolanır; yürüyerek zirveye çıkılır.
+# --- FAZ C: TEK BÜYÜK KULE ---
+# 14 x 14 m taban, 42 m yükseklik (yaklaşık 14 kat).
+# Rampa kuleyi dört kez dolanır; yürüyerek zirveye çıkılır.
 #   konum     = kulenin zemindeki merkezi (x, z)
 #   yukseklik = kulenin yüksekliği (metre)
 const KULELER := [
-	{"ad": "KULE 1 — KALE", "konum": Vector2(0.0, -22.0), "yukseklik": 9.0},
-	{"ad": "KULE 2 — BATI", "konum": Vector2(-34.0, -42.0), "yukseklik": 6.0},
-	{"ad": "KULE 3 — DOĞU", "konum": Vector2(34.0, -42.0), "yukseklik": 12.0},
+	{"ad": "BÜYÜK KULE", "konum": Vector2(0.0, -82.0), "yukseklik": 42.0},
 ]
-const KULE_TABAN_BOY := 8.0                     # tabanın genişliği ve derinliği
-const KULE_RAMPA_BOY := 2.2                     # rampanın genişliği (metre)
-const KULE_HEDEF_YARICAP := 1.8
+const KULE_TABAN_BOY := 14.0                    # tabanın genişliği ve derinliği
+const KULE_RAMPA_BOY := 2.4                     # rampanın genişliği (metre)
+const KULE_HEDEF_YARICAP := 2.2
 const KULE_CAN_BEKLEME := 4.0                   # haber kutusu kaç saniye kalsın
+const KULE_RAMPA_ADIM := 16                     # rampa parçası (dört tur)
+const KULE_RAMPA_YARIM := 10.5                  # rampanın merkezden uzaklığı
 
-# FAZ 8: kuleleri bağlayan taş yollar (başlangıç -> bitiş)
+# FAZ C: başlangıçtan köyün içinden büyük kuleye uzanan patika.
+# Her parça: [başlangıç, bitiş]. Parçalar uç uca eklenir.
 const YOLLAR := [
-	[Vector3(0.0, 0.0, 2.0), Vector3(0.0, 0.0, -15.0)],
-	[Vector3(0.0, 0.0, -31.0), Vector3(-30.0, 0.0, -37.0)],
-	[Vector3(0.0, 0.0, -31.0), Vector3(30.0, 0.0, -37.0)],
+	[Vector3(0.0, 0.0, 8.0), Vector3(-1.0, 0.0, -2.0)],
+	[Vector3(-1.0, 0.0, -2.0), Vector3(1.5, 0.0, -14.0)],
+	[Vector3(1.5, 0.0, -14.0), Vector3(-1.5, 0.0, -27.0)],
+	[Vector3(-1.5, 0.0, -27.0), Vector3(1.5, 0.0, -40.0)],
+	[Vector3(1.5, 0.0, -40.0), Vector3(0.0, 0.0, -53.0)],
+	[Vector3(0.0, 0.0, -53.0), Vector3(-4.0, 0.0, -63.0)],
+	[Vector3(-4.0, 0.0, -63.0), Vector3(-10.5, 0.0, -71.5)],
 ]
 
 # --- FAZ B: köylüler ---
 # Beş yetişkin köylü. Farklı cinsiyet, yaş ve kıyafet.
 # Şimdilik sadece dolaşırlar; konuşma FAZ D'de gelir.
 const KOYLULER := [
-	{"ad": "Cem", "konum": Vector3(6.0, 0.1, 4.0), "cinsiyet": 0, "yas": 0,
+	{"ad": "Cem", "konum": Vector3(4.5, 0.1, -12.0), "cinsiyet": 0, "yas": 0,
 		"elbise": Color(0.30, 0.38, 0.52), "ten": Color(0.62, 0.47, 0.35)},
-	{"ad": "Elif", "konum": Vector3(-6.0, 0.1, 5.0), "cinsiyet": 1, "yas": 0,
+	{"ad": "Elif", "konum": Vector3(-4.5, 0.1, -18.0), "cinsiyet": 1, "yas": 0,
 		"elbise": Color(0.44, 0.42, 0.26), "ten": Color(0.66, 0.52, 0.40)},
-	{"ad": "Durmuş", "konum": Vector3(9.0, 0.1, 8.5), "cinsiyet": 0, "yas": 2,
+	{"ad": "Durmuş", "konum": Vector3(6.0, 0.1, -26.0), "cinsiyet": 0, "yas": 2,
 		"elbise": Color(0.33, 0.27, 0.20), "ten": Color(0.55, 0.42, 0.32)},
-	{"ad": "Hatice", "konum": Vector3(-9.0, 0.1, 8.0), "cinsiyet": 1, "yas": 1,
+	{"ad": "Hatice", "konum": Vector3(-5.0, 0.1, -33.0), "cinsiyet": 1, "yas": 1,
 		"elbise": Color(0.46, 0.28, 0.26), "ten": Color(0.60, 0.45, 0.34)},
-	{"ad": "Ali", "konum": Vector3(4.0, 0.1, 11.0), "cinsiyet": 0, "yas": 1,
+	{"ad": "Ali", "konum": Vector3(3.0, 0.1, -42.0), "cinsiyet": 0, "yas": 1,
 		"elbise": Color(0.40, 0.34, 0.22), "ten": Color(0.58, 0.43, 0.31)},
 ]
 
 # FAZ 8: dünyayı dolduran kayalar (x, z). Yolların dışında durur.
 const KAYA_KONUMLARI := [
-	Vector2(7.0, -4.0), Vector2(-9.0, -8.0), Vector2(10.0, -12.0),
-	Vector2(-12.0, -16.0), Vector2(8.0, 4.0), Vector2(-8.0, 6.0),
-	Vector2(18.0, -24.0), Vector2(-18.0, -26.0), Vector2(26.0, -54.0),
-	Vector2(-26.0, -54.0), Vector2(44.0, -34.0), Vector2(-44.0, -34.0),
+	Vector2(24.0, 8.0), Vector2(-26.0, 4.0), Vector2(30.0, -18.0),
+	Vector2(-30.0, -16.0), Vector2(22.0, -58.0), Vector2(-24.0, -60.0),
+	Vector2(44.0, -70.0), Vector2(-46.0, -72.0), Vector2(54.0, -34.0),
+	Vector2(-56.0, -36.0), Vector2(16.0, 22.0), Vector2(-18.0, 24.0),
+	Vector2(0.0, 30.0), Vector2(62.0, -84.0), Vector2(-62.0, -86.0),
+	Vector2(36.0, 32.0), Vector2(-38.0, 30.0),
 ]
 
 # --- Kamera ayarları (birinci şahıs) ---
@@ -178,17 +196,23 @@ const KOSMA_BUTON_BOYU := 110.0     # KOŞ düğmesinin kenarı (piksel)
 const SIPER_KUCUK_BOYU := 122.0     # FAZ 6: SİPER düğmesi (düğmeli kontrol)
 
 # --- FAZ 7: ekstralar ---
-# FAZ 8: meşaleler her kulenin çevresine konur (kule merkezine göre kayma).
+# FAZ C: meşaleler büyük kulenin çevresine konur
+# (kule merkezine göre kayma).
 const MESALE_KONUMLARI := [
-	Vector2(6.8, 0.0),
-	Vector2(-6.8, 0.0),
-	Vector2(0.0, 8.4),
-	Vector2(0.0, -8.4),
+	Vector2(12.5, 0.0),
+	Vector2(-12.5, 0.0),
+	Vector2(0.0, 12.5),
+	Vector2(0.0, -12.5),
 ]
 # Başlangıç alanındaki iki meşale.
 const MESALE_BASLANGIC := [
 	Vector3(4.5, 0.0, 2.0),
 	Vector3(-4.5, 0.0, 2.0),
+]
+# FAZ C: köy meydanını aydınlatan iki meşale.
+const MESALE_KOY := [
+	Vector3(-6.5, 0.0, -26.0),
+	Vector3(6.5, 0.0, -26.0),
 ]
 const KOMBO_SURESI := 1.8          # bu kadar saniye vuruş gelmezse kombo biter
 const IKSIR_SANSI := 0.35          # ölen düşmanın iksir düşürme şansı
@@ -313,13 +337,15 @@ var cinsiyet := 0                 # 0 erkek, 1 kız
 var dusman_oldurulen := 0        # toplam öldürülen düşman
 var gorev_indeks := 0           # şu anki görev (GOREVLER içinde)
 var gorev_bitti := false        # tüm görevler bitti mi?
+# FAZ C: tek büyük kuleye göre görevler. Liste yine altı görev;
+# eski kayıtlardaki gorev_indeks değeri aralık dışına çıkmaz.
 const GOREVLER := [
-	{"ad": "İlk kuleyi fethet", "tip": "kule", "hedef": 1},
 	{"ad": "3 düşmanı yen", "tip": "oldur", "hedef": 3},
-	{"ad": "İkinci kuleyi fethet", "tip": "kule", "hedef": 2},
 	{"ad": "25 altın topla", "tip": "altin", "hedef": 25},
-	{"ad": "Üç kuleyi de fethet", "tip": "kule", "hedef": 3},
 	{"ad": "10 düşmanı yen", "tip": "oldur", "hedef": 10},
+	{"ad": "50 altın topla", "tip": "altin", "hedef": 50},
+	{"ad": "15 düşmanı yen", "tip": "oldur", "hedef": 15},
+	{"ad": "Büyük kulenin zirvesine tırman", "tip": "kule", "hedef": 1},
 ]
 var _gorev_yazisi: Label
 
@@ -345,8 +371,9 @@ func _ready() -> void:
 	# Kılıç artık serbest: joystick ile hareket eder, yay ile ağırlık hissi.
 	kilic = _kilic_olustur(kamera_egik)
 	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
-	_yollari_olustur()            # FAZ 8: kuleleri bağlayan taş yollar
-	_kuleleri_olustur()           # FAZ 8: üç kule + rampalar + hedefler
+	_yollari_olustur()            # FAZ C: köyden büyük kuleye patika
+	_koyu_olustur()               # FAZ C: evler, han, meydan, kuyu
+	_kuleleri_olustur()           # FAZ C: tek büyük kule + rampalar + hedef
 	_kapilari_olustur()           # FAZ A: animasyonlu, çarpışmalı kapılar
 	_koyluleri_olustur()          # FAZ B: yumuşak modelli köylüler
 	_mesaleleri_olustur()         # FAZ 7/8: her kulenin çevresinde meşaleler
@@ -363,7 +390,7 @@ func _ready() -> void:
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
 	_gorev_guncelle()
-	print("FAZ B hazır: grafik ve modeller")
+	print("FAZ C hazır: büyük dünya, köy ve büyük kule")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -583,23 +610,24 @@ func _dusman_olustur(konum: Vector3, tip: String = "asker") -> CharacterBody3D:
 
 
 # --- Bütün düşmanları yerleştir ---
-# FAZ 8: dokuz düşman üç kuleye dağıtıldı.
+# FAZ C: düşmanlar köye, patikaya, kule rampasına ve zirveye dağıtıldı.
 # Oyuncu yaklaşana kadar yerlerinde bekler.
 func _dusmanlari_olustur() -> void:
 	dusmanlar.clear()
 	# Eğitim alanı
 	_dusman_olustur(DUSMAN_KONUM, "asker")
-	# 1. kule (KALE): yol ve zirve
-	_dusman_olustur(Vector3(-2.5, 0.1, -12.5), "asker")
-	_dusman_olustur(Vector3(3.5, 0.1, -16.0), "asker")
-	_dusman_olustur(Vector3(0.0, 0.1, -30.5), "mizrakci")
-	_dusman_olustur(Vector3(2.5, 9.1, -22.0), "agir")
-	# 2. kule (BATI)
-	_dusman_olustur(Vector3(-24.0, 0.1, -34.0), "asker")
-	_dusman_olustur(Vector3(-34.0, 6.1, -42.0), "mizrakci")
-	# 3. kule (DOĞU)
-	_dusman_olustur(Vector3(24.0, 0.1, -34.0), "mizrakci")
-	_dusman_olustur(Vector3(34.0, 12.1, -42.0), "agir")
+	# Köy: sokak ve meydan
+	_dusman_olustur(Vector3(6.0, 0.1, -14.0), "asker")
+	_dusman_olustur(Vector3(-6.0, 0.1, -24.0), "mizrakci")
+	_dusman_olustur(Vector3(5.0, 0.1, -36.0), "asker")
+	# Patika ve kule kapısı
+	_dusman_olustur(Vector3(-3.0, 0.1, -58.0), "asker")
+	_dusman_olustur(Vector3(2.0, 0.1, -72.0), "mizrakci")
+	# Rampa: güneydoğu ve kuzeybatı sahanlıkları
+	_dusman_olustur(Vector3(10.5, 13.23, -71.5), "asker")
+	_dusman_olustur(Vector3(-10.5, 18.48, -92.5), "mizrakci")
+	# Zirve
+	_dusman_olustur(Vector3(0.0, 42.1, -82.0), "agir")
 
 
 # --- Kamera: iki menteşe (sağ-sol + yukarı-aşağı) ---
@@ -688,10 +716,15 @@ func _sus_kutusu(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 	_dunyaya_ekle(yuzey)
 
 
-# --- FAZ 8: kuleleri bağlayan taş yollar ---
+# --- FAZ C: başlangıçtan köyün içinden büyük kuleye patika ---
 func _yollari_olustur() -> void:
 	for yol in YOLLAR:
 		_yol_parcasi(yol[0], yol[1])
+
+
+# --- FAZ C: köyü kur (evler, han, meydan, kuyu, stantlar) ---
+func _koyu_olustur() -> void:
+	KOY_SCRIPT.olustur(dunya)
 
 
 # --- Bir yol parçası: zemine 5 cm yükseklikte ince taş plaka ---
@@ -718,13 +751,22 @@ func _yol_parcasi(baslangic: Vector3, bitis: Vector3) -> void:
 
 # --- FAZ 8: geniş dünyaya ek ağaçlar ---
 func _agaclari_yay() -> void:
+	# FAZ C: 200 m'lik dünyanın dört bir yanına ağaçlar.
+	# Köyün, patikanın ve kulenin üstüne ağaç konmaz.
 	var yerler := [
-		Vector3(26.0, 0.0, -30.0), Vector3(-26.0, 0.0, -30.0),
-		Vector3(14.0, 0.0, -44.0), Vector3(-14.0, 0.0, -44.0),
-		Vector3(44.0, 0.0, -20.0), Vector3(-44.0, 0.0, -20.0),
-		Vector3(30.0, 0.0, 14.0), Vector3(-30.0, 0.0, 14.0),
-		Vector3(0.0, 0.0, -56.0), Vector3(48.0, 0.0, -48.0),
-		Vector3(-48.0, 0.0, -48.0),
+		Vector3(26.0, 0.0, 14.0), Vector3(-28.0, 0.0, 16.0),
+		Vector3(40.0, 0.0, 2.0), Vector3(-42.0, 0.0, -2.0),
+		Vector3(34.0, 0.0, -24.0), Vector3(-36.0, 0.0, -22.0),
+		Vector3(26.0, 0.0, -48.0), Vector3(-28.0, 0.0, -50.0),
+		Vector3(44.0, 0.0, -58.0), Vector3(-46.0, 0.0, -56.0),
+		Vector3(24.0, 0.0, -72.0), Vector3(-26.0, 0.0, -74.0),
+		Vector3(32.0, 0.0, -84.0), Vector3(-34.0, 0.0, -82.0),
+		Vector3(48.0, 0.0, -34.0), Vector3(-50.0, 0.0, -38.0),
+		Vector3(0.0, 0.0, 36.0), Vector3(12.0, 0.0, 30.0),
+		Vector3(-14.0, 0.0, 28.0), Vector3(56.0, 0.0, -12.0),
+		Vector3(-58.0, 0.0, -10.0), Vector3(64.0, 0.0, -72.0),
+		Vector3(-66.0, 0.0, -74.0), Vector3(20.0, 0.0, 22.0),
+		Vector3(-20.0, 0.0, 20.0),
 	]
 	for yer in yerler:
 		Bitkiler.agac_ekle(dunya, yer)
@@ -813,39 +855,38 @@ func _kule_olustur(kule: Dictionary, indeks: int) -> void:
 	# FAZ 3: gerçek taş PBR dokusu
 	var tas := Color(1, 1, 1)                  # doku kullanıldığı için beyaz
 	var tas_koyu := Color(0.85, 0.85, 0.9)     # biraz koyu ton
-	# Ramapalar dört eşit yükselişe bölünür.
-	var adim := yukseklik * 0.25
 
 	# 1) Kule gövdesi. Üst yüzü y = yukseklik; zirve burasıdır.
 	_kutu_olustur(Vector3(mx, yukseklik * 0.5, mz),
 		Vector3(KULE_TABAN_BOY, yukseklik, KULE_TABAN_BOY), tas)
 
-	# 2) Dört rampa. Her rampa iki köşe sahanlığının arasındadır.
-	#    Sıra: güney, batı, kuzey, doğu.
-	_rampa_olustur(Vector3(mx + 4.5, 0.0, mz + 5.6),
-		Vector3(mx - 4.5, adim, mz + 5.6), KULE_RAMPA_BOY)
-	_rampa_olustur(Vector3(mx - 5.6, adim, mz + 4.5),
-		Vector3(mx - 5.6, adim * 2.0, mz - 4.5), KULE_RAMPA_BOY)
-	_rampa_olustur(Vector3(mx - 4.5, adim * 2.0, mz - 5.6),
-		Vector3(mx + 4.5, adim * 3.0, mz - 5.6), KULE_RAMPA_BOY)
-	#    Doğu rampası çatının kenarına kadar gelir (x = mx + 4.0).
-	#    Tepesi y = yukseklik olduğu için oyuncu doğrudan çatıya geçer.
-	_rampa_olustur(Vector3(mx + 5.1, adim * 3.0, mz - 4.5),
-		Vector3(mx + 5.1, yukseklik, mz + 3.0), KULE_RAMPA_BOY)
-	# 2b) Rampanın tepesindeki düz sahanlık. Üst yüzü y = yukseklik.
-	#     Batı kenarı çatıya değer; oyuncu buradan çatıya yürür.
-	_kutu_olustur(Vector3(mx + 5.4, yukseklik - 0.15, mz + 3.8),
-		Vector3(2.8, 0.3, 1.6), tas_koyu)
+	# 2) FAZ C: dört tur atan rampa. Her parça iki köşe arasında
+	#    yükselir; köşedeki düz sahanlık geçişi kolaylaştırır.
+	#    Yol sırası: güneybatı → güneydoğu → kuzeydoğu →
+	#    kuzeybatı → güneybatı ... (saat yönünün tersi).
+	var kose := [
+		Vector2(-KULE_RAMPA_YARIM, KULE_RAMPA_YARIM),
+		Vector2(KULE_RAMPA_YARIM, KULE_RAMPA_YARIM),
+		Vector2(KULE_RAMPA_YARIM, -KULE_RAMPA_YARIM),
+		Vector2(-KULE_RAMPA_YARIM, -KULE_RAMPA_YARIM),
+	]
+	var kat_yuksekligi := yukseklik / float(KULE_RAMPA_ADIM)
+	for i in KULE_RAMPA_ADIM:
+		var a: Vector2 = kose[i % 4]
+		var b: Vector2 = kose[(i + 1) % 4]
+		var y0 := float(i) * kat_yuksekligi
+		var y1 := y0 + kat_yuksekligi
+		_rampa_olustur(Vector3(mx + a.x, y0, mz + a.y),
+			Vector3(mx + b.x, y1, mz + b.y), KULE_RAMPA_BOY)
+		# Vardığımız köşeye düz sahanlık koy.
+		_kutu_olustur(Vector3(mx + b.x, y1 - 0.15, mz + b.y),
+			Vector3(2.8, 0.3, 2.8), tas_koyu)
 
-	# 3) Köşe sahanlıkları. Rampalar bu düz sahanlıkların kenarında
-	#    biter, böylece geçişte adım yüksekliği (engel) oluşmaz.
-	#    Üst yüz = o köşenin rampa yüksekliği.
-	_kutu_olustur(Vector3(mx - 5.6, adim - 0.15, mz + 5.6),
-		Vector3(2.2, 0.3, 2.2), tas_koyu)   # güneybatı
-	_kutu_olustur(Vector3(mx - 5.6, adim * 2.0 - 0.15, mz - 5.6),
-		Vector3(2.2, 0.3, 2.2), tas_koyu)   # kuzeybatı
-	_kutu_olustur(Vector3(mx + 5.6, adim * 3.0 - 0.15, mz - 5.6),
-		Vector3(2.2, 0.3, 2.2), tas_koyu)   # kuzeydoğu
+	# 2b) Son sahanlıktan çatı köşesine düz köprü.
+	#     Üst yüz tam y = yukseklik; oyuncu çatıya yürür.
+	_rampa_olustur(Vector3(mx - KULE_RAMPA_YARIM, yukseklik,
+		mz + KULE_RAMPA_YARIM),
+		Vector3(mx - 7.0, yukseklik, mz + 7.0), KULE_RAMPA_BOY)
 
 	# 5) FAZ B: kule yüzeyi (taş sıraları, payandalar, pencereler,
 	#    mazgallar, sarmaşık, bayrak ve yuvarlak taç).
@@ -892,22 +933,22 @@ func _kule_susle(kule: Dictionary, indeks: int) -> void:
 		_pencere(Vector3(mx, kat, mz + kenar + 0.02), Vector3(0.0, 0.0, 1.0))
 		_pencere(Vector3(mx - kenar - 0.02, kat, mz), Vector3(-1.0, 0.0, 0.0))
 		_pencere(Vector3(mx + kenar + 0.02, kat, mz), Vector3(1.0, 0.0, 0.0))
-		kat += 3.0
+		kat += 3.5
 
-	# 4) Siper duvarı. Doğu tarafı açık: rampa oradan gelir.
+	# 4) Siper duvarı. Güneybatı köşesi açık: rampa oradan gelir.
 	var ph := 0.8
 	var orta_y := h + ph * 0.5
 	_kutu_olustur_malzeme(Vector3(mx, orta_y, mz - kenar + 0.16),
-		Vector3(KULE_TABAN_BOY, ph, 0.32), tas)
-	_kutu_olustur_malzeme(Vector3(mx, orta_y, mz + kenar - 0.16),
-		Vector3(KULE_TABAN_BOY, ph, 0.32), tas)
-	_kutu_olustur_malzeme(Vector3(mx - kenar + 0.16, orta_y, mz),
-		Vector3(0.32, ph, KULE_TABAN_BOY), tas)
+		Vector3(KULE_TABAN_BOY, ph, 0.32), tas)                 # kuzey
+	_kutu_olustur_malzeme(Vector3(mx + 1.25, orta_y, mz + kenar - 0.16),
+		Vector3(KULE_TABAN_BOY - 2.5, ph, 0.32), tas)            # güney
+	_kutu_olustur_malzeme(Vector3(mx - kenar + 0.16, orta_y, mz - 1.25),
+		Vector3(0.32, ph, KULE_TABAN_BOY - 2.5), tas)            # batı
 
 	# 5) Mazgallar (süs, çarpışmasız).
 	var mazgal_y := h + 1.2
-	for i in 5:
-		var kayma := -3.2 + float(i) * 1.6
+	for i in 7:
+		var kayma := -6.0 + float(i) * 2.0
 		_mazgal(Vector3(mx + kayma, mazgal_y, mz - kenar + 0.08),
 			Vector3(0.85, 0.62, 0.42), tas)
 		_mazgal(Vector3(mx + kayma, mazgal_y, mz + kenar - 0.08),
@@ -923,7 +964,7 @@ func _kule_susle(kule: Dictionary, indeks: int) -> void:
 	var sarmasik := Dokular.kumas(Color(0.20, 0.31, 0.15))
 	for i in 7:
 		var yuz := rastgele.randi() % 4
-		var kayma := rastgele.randf_range(-2.6, 2.6)
+		var kayma := rastgele.randf_range(-5.0, 5.0)
 		var sy := rastgele.randf_range(0.6, minf(3.2, h * 0.55))
 		var konum := Vector3.ZERO
 		match yuz:
@@ -1069,6 +1110,19 @@ func _rampa_olustur(baslangic: Vector3, bitis: Vector3, genislik: float) -> void
 	yuzey.material_override = Dokular.ahsap()   # FAZ 3: ahşap PBR doku
 	rampa.add_child(yuzey)
 
+	# FAZ C: iki yanda alçak ahşap korkuluk. Uzun rampadan
+	# düşmeyi zorlaştırır; giriş ve çıkış uçları açıktır.
+	var korkuluk_mesh := BoxMesh.new()
+	korkuluk_mesh.size = Vector3(0.12, 0.5, uzunluk)
+	var korkuluk_malzeme := Dokular.ahsap()
+	for taraf in [-1.0, 1.0]:
+		var korkuluk := MeshInstance3D.new()
+		korkuluk.name = "Korkuluk"
+		korkuluk.mesh = korkuluk_mesh
+		korkuluk.position = Vector3(taraf * genislik * 0.5, 0.40, 0.0)
+		korkuluk.material_override = korkuluk_malzeme
+		rampa.add_child(korkuluk)
+
 	_dunyaya_ekle(rampa)
 
 
@@ -1110,8 +1164,8 @@ func _kule_zirve(govde: Node3D, indeks: int) -> void:
 		return
 	if kule_sayisi >= KULELER.size():
 		kule_bitti = true
-		kule_mesaji.call("goster", "TÜM KULELER",
-			"Üç kulenin zirvesine de ulaştın. Tebrikler!", KULE_CAN_BEKLEME)
+		kule_mesaji.call("goster", "BÜYÜK KULE",
+			"Zirveye ulaştın. Tebrikler!", KULE_CAN_BEKLEME)
 	else:
 		var kule: Dictionary = KULELER[indeks]
 		kule_mesaji.call("goster", str(kule["ad"]),
@@ -2119,6 +2173,9 @@ func _mesaleleri_olustur() -> void:
 	# Başlangıç alanında iki meşale.
 	for konum in MESALE_BASLANGIC:
 		_mesale_ekle(konum)
+	# FAZ C: köy meydanındaki iki meşale.
+	for konum in MESALE_KOY:
+		_mesale_ekle(konum)
 
 
 func _mesale_ekle(konum: Vector3) -> void:
@@ -2269,9 +2326,9 @@ func _kapilari_olustur() -> void:
 		kapilar.append(kapi)
 
 
-# --- FAZ B: köylüleri yerleştir ---
+# --- FAZ B/C: köylüleri yerleştir ---
 # Hepsi yetişkin. Erkek, kadın, genç ve yaşlı çeşitleri var.
-# Şimdilik dolaşırlar; konuşma FAZ D'de eklenecek.
+# Köy sokağında dolaşırlar; konuşma FAZ D'de eklenecek.
 func _koyluleri_olustur() -> void:
 	koyluler.clear()
 	for veri in KOYLULER:
