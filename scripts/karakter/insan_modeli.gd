@@ -226,9 +226,10 @@ static func _bacak(govde: Node3D, x: float, kumas, zirh, deri,
 # ============================================================
 # KÜÇÜK PARÇA YARDIMCILARI
 # ============================================================
-static func _kopya(malzeme: StandardMaterial3D) -> StandardMaterial3D:
+static func _kopya(malzeme: Material) -> Material:
 	# Her karakter kendi malzemesini kullanır; vuruşta tek karakter parlar.
-	return malzeme.duplicate() as StandardMaterial3D
+	# FAZ E: malzeme artık ShaderMaterial olabilir.
+	return malzeme.duplicate() as Material
 
 
 static func _basit(renk: Color, metalik: float,

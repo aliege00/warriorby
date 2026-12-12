@@ -25,11 +25,12 @@ const FONT := preload("res://assets/fonts/Cinzel.ttf")
 const MENU_SAHNESI := preload("res://scripts/ui/menu_sahnesi.gd")
 
 # --- Renkler ---
-const RENK_ALTIN := Color(0.96, 0.82, 0.44)
-const RENK_YAZI := Color(0.9, 0.88, 0.82)
-const RENK_SOLUK := Color(0.65, 0.65, 0.7)
-const RENK_YAZI_DUGME := Color(0.97, 0.93, 0.84)
-const RENK_CIZGI := Color(0.62, 0.5, 0.25)
+# FAZ E: tek palet (scripts/ui/palet.gd). Parlak renk yok.
+const RENK_ALTIN := Color(0.67, 0.56, 0.32)
+const RENK_YAZI := Color(0.86, 0.83, 0.75)
+const RENK_SOLUK := Color(0.60, 0.59, 0.55)
+const RENK_YAZI_DUGME := Color(0.86, 0.83, 0.75)
+const RENK_CIZGI := Color(0.50, 0.43, 0.27)
 
 # --- Ölçüler ---
 const DUGME_GENISLIK := 660.0
@@ -49,6 +50,10 @@ const GOLGE_ADLARI := ["Kapalı", "Düşük", "Orta", "Yüksek"]
 const MSAA_ADLARI := ["Kapalı", "2×", "4×"]
 const OLCEK_DEGERLERI := [0.5, 0.6, 0.75, 1.0]
 const OLCEK_ADLARI := ["%50", "%60", "%75", "%100"]
+
+# --- FAZ E: PS1 ve performans seçenekleri ---
+const FPS_ADLARI := ["30", "60", "90", "120"]
+const FPS_DEGERLERI := [30, 60, 90, 120]
 
 # --- FAZ D3: niyet analizcisi seçimi ---
 const NIYET_ADLARI := [
@@ -115,6 +120,20 @@ var _menzil_deger: Label
 var _agirlik_deger: Label
 var _saydamlik_deger: Label
 var _sarsinti_deger: Label
+# FAZ E: PS1 ve performans
+var _ps1_dugmesi: CheckButton
+var _piksel_kaydirici: HSlider
+var _piksel_deger: Label
+var _dither_kaydirici: HSlider
+var _dither_deger: Label
+var _kopse_dugmesi: CheckButton
+var _afin_dugmesi: CheckButton
+var _parlaklik_kaydirici: HSlider
+var _parlaklik_deger: Label
+var _cim_kaydirici: HSlider
+var _cim_deger: Label
+var _fps_secim: OptionButton
+var _fps_gosterge_dugmesi: CheckButton
 var _sessiz := false                   # true iken kaydırıcı sinyal yollamaz
 
 
@@ -326,13 +345,8 @@ func _ayarlar_panel_olustur(ebeveyn: VBoxContainer) -> void:
 	_msaa_secim.item_selected.connect(_msaa_degisti)
 	_ayar_kutusu.add_child(_msaa_secim)
 
-	_ayar_kutusu.add_child(_yazi("Çözünürlük ölçeği", YAZI_BOYUT, RENK_YAZI))
-	_olcek_secim = _secim(OLCEK_ADLARI, 2)
-	_olcek_secim.item_selected.connect(_olcek_degisti)
-	_ayar_kutusu.add_child(_olcek_secim)
-
 	_retro_dugmesi = CheckButton.new()
-	_retro_dugmesi.text = "PS1 retro görünümü"
+	_retro_dugmesi.text = "CRT tarama çizgileri (isteğe bağlı)"
 	_retro_dugmesi.add_theme_font_override("font", FONT)
 	_retro_dugmesi.add_theme_font_size_override("font_size", YAZI_BOYUT)
 	_retro_dugmesi.add_theme_color_override("font_color", RENK_YAZI)
@@ -340,6 +354,59 @@ func _ayarlar_panel_olustur(ebeveyn: VBoxContainer) -> void:
 	_retro_dugmesi.button_pressed = false
 	_retro_dugmesi.toggled.connect(_retro_degisti)
 	_ayar_kutusu.add_child(_retro_dugmesi)
+
+	# --- FAZ E: PS1 görünümü ---
+	_ayar_kutusu.add_child(_cizgi())
+	_ayar_kutusu.add_child(_yazi("PS1 görünümü", YAZI_BOYUT, RENK_YAZI))
+
+	_ps1_dugmesi = _onay_kutusu("PS1 ekran efekti (varsayılan açık)", true)
+	_ps1_dugmesi.toggled.connect(_ps1_degisti)
+	_ayar_kutusu.add_child(_ps1_dugmesi)
+
+	_piksel_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_piksel_deger)
+	_piksel_kaydirici = _kaydirici(0.4, 1.0, 0.05, 0.75)
+	_piksel_kaydirici.value_changed.connect(_piksel_degisti)
+	_ayar_kutusu.add_child(_piksel_kaydirici)
+
+	_dither_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_dither_deger)
+	_dither_kaydirici = _kaydirici(0.0, 1.0, 0.05, 0.5)
+	_dither_kaydirici.value_changed.connect(_dither_degisti)
+	_ayar_kutusu.add_child(_dither_kaydirici)
+
+	_kopse_dugmesi = _onay_kutusu("Köşe titremesi (vertex snapping)", false)
+	_kopse_dugmesi.toggled.connect(_kopse_degisti)
+	_ayar_kutusu.add_child(_kopse_dugmesi)
+
+	_afin_dugmesi = _onay_kutusu("Afin doku", false)
+	_afin_dugmesi.toggled.connect(_afin_degisti)
+	_ayar_kutusu.add_child(_afin_dugmesi)
+
+	# --- FAZ E: ışık ve performans ---
+	_ayar_kutusu.add_child(_cizgi())
+	_ayar_kutusu.add_child(_yazi("Işık ve performans", YAZI_BOYUT, RENK_YAZI))
+
+	_parlaklik_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_parlaklik_deger)
+	_parlaklik_kaydirici = _kaydirici(0.7, 1.3, 0.05, 1.0)
+	_parlaklik_kaydirici.value_changed.connect(_parlaklik_degisti)
+	_ayar_kutusu.add_child(_parlaklik_kaydirici)
+
+	_cim_deger = _yazi("", YAZI_BOYUT, RENK_YAZI)
+	_ayar_kutusu.add_child(_cim_deger)
+	_cim_kaydirici = _kaydirici(0.0, 1.5, 0.1, 1.0)
+	_cim_kaydirici.value_changed.connect(_cim_degisti)
+	_ayar_kutusu.add_child(_cim_kaydirici)
+
+	_ayar_kutusu.add_child(_yazi("FPS sınırı", YAZI_BOYUT, RENK_YAZI))
+	_fps_secim = _secim(FPS_ADLARI, 1)
+	_fps_secim.item_selected.connect(_fps_degisti)
+	_ayar_kutusu.add_child(_fps_secim)
+
+	_fps_gosterge_dugmesi = _onay_kutusu("FPS / çizim çağrısı göstergesi", false)
+	_fps_gosterge_dugmesi.toggled.connect(_fps_gosterge_degisti)
+	_ayar_kutusu.add_child(_fps_gosterge_dugmesi)
 
 	# --- FAZ 6: KILIÇ KONTROLÜ ---
 	_ayar_kutusu.add_child(_cizgi())
@@ -514,6 +581,18 @@ func _cizgi() -> Control:
 	return cizgi
 
 
+# --- FAZ E: hazır onay kutusu ---
+func _onay_kutusu(metin: String, acik: bool) -> CheckButton:
+	var dugme := CheckButton.new()
+	dugme.text = metin
+	dugme.add_theme_font_override("font", FONT)
+	dugme.add_theme_font_size_override("font_size", YAZI_BOYUT)
+	dugme.add_theme_color_override("font_color", RENK_YAZI)
+	dugme.custom_minimum_size = Vector2(DUGME_GENISLIK, 56.0)
+	dugme.button_pressed = acik
+	return dugme
+
+
 # --- FAZ 6: hazır ayarlı kaydırıcı (slider) ---
 func _kaydirici(en_az: float, en_cok: float, adim: float, deger: float) -> HSlider:
 	var kaydirici := HSlider.new()
@@ -565,6 +644,10 @@ func _deger_yazilari() -> void:
 	_agirlik_deger.text = "Kılıç ağırlığı: %.2f" % _agirlik_kaydirici.value
 	_saydamlik_deger.text = "Arayüz saydamlığı: %.2f" % _saydamlik_kaydirici.value
 	_sarsinti_deger.text = "Ekran sarsıntısı: %.2f" % _sarsinti_kaydirici.value
+	_piksel_deger.text = "Görüntü ölçeği: %%%.0f" % (_piksel_kaydirici.value * 100.0)
+	_dither_deger.text = "Dithering: %.2f" % _dither_kaydirici.value
+	_parlaklik_deger.text = "Parlaklık: %.2f" % _parlaklik_kaydirici.value
+	_cim_deger.text = "Çim yoğunluğu: %.2f" % _cim_kaydirici.value
 
 
 # --- Dışarıdan ayar yükleme (kayıtlı değerler) ---
@@ -576,13 +659,18 @@ func ayarlari_yukle(ayarlar: Dictionary) -> void:
 	_onayar_secim.selected = clampi(int(ayarlar.get("grafik_onayar", 1)), 0, 2)
 	_golge_secim.selected = clampi(int(ayarlar.get("golge_kalitesi", 2)), 0, 3)
 	_msaa_secim.selected = clampi(int(ayarlar.get("msaa", 1)), 0, 2)
-	var olcek := float(ayarlar.get("cozunurluk_olcegi", 0.8))
-	var sira := 0
-	for i in OLCEK_DEGERLERI.size():
-		if is_equal_approx(OLCEK_DEGERLERI[i], olcek):
-			sira = i
-	_olcek_secim.selected = sira
 	_retro_dugmesi.button_pressed = bool(ayarlar.get("retro", false))
+	# FAZ E
+	_ps1_dugmesi.button_pressed = bool(ayarlar.get("ps1_acik", true))
+	_piksel_kaydirici.value = float(ayarlar.get("piksel_olcegi", 0.75))
+	_dither_kaydirici.value = float(ayarlar.get("dither", 0.5))
+	_kopse_dugmesi.button_pressed = bool(ayarlar.get("kopse", false))
+	_afin_dugmesi.button_pressed = bool(ayarlar.get("afin", false))
+	_parlaklik_kaydirici.value = float(ayarlar.get("parlaklik", 1.0))
+	_cim_kaydirici.value = float(ayarlar.get("cim_yogunlugu", 1.0))
+	var fps_sira := FPS_DEGERLERI.find(int(ayarlar.get("fps_siniri", 60)))
+	_fps_secim.selected = fps_sira if fps_sira >= 0 else 1
+	_fps_gosterge_dugmesi.button_pressed = bool(ayarlar.get("fps_gosterge", false))
 	_kilic_secim.selected = clampi(int(ayarlar.get("kilic_kontrol", 0)), 0, 4)
 	_kilic_aciklama.text = str(KILIC_KONTROL_ACIKLAMA[_kilic_secim.selected])
 	_menzil_kaydirici.value = float(ayarlar.get("kilic_menzil", 1.0))
@@ -618,11 +706,8 @@ func _onayar_degisti(sira: int) -> void:
 	var degerler: Array = ON_AYAR_DEGERLERI[sira]
 	_golge_secim.selected = int(degerler[0])
 	_msaa_secim.selected = int(degerler[1])
-	var sira_olcek := OLCEK_DEGERLERI.find(degerler[2])
-	_olcek_secim.selected = sira_olcek if sira_olcek >= 0 else 0
 	ayar_degisti.emit("golge_kalitesi", float(degerler[0]))
 	ayar_degisti.emit("msaa", float(degerler[1]))
-	ayar_degisti.emit("cozunurluk_olcegi", float(degerler[2]))
 
 
 func _golge_degisti(sira: int) -> void:
@@ -643,6 +728,56 @@ func _olcek_degisti(sira: int) -> void:
 func _retro_degisti(acik: bool) -> void:
 	if not _sessiz:
 		ayar_degisti.emit("retro", 1.0 if acik else 0.0)
+
+
+# --- FAZ E: PS1 ve performans olayları ---
+func _ps1_degisti(acik: bool) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("ps1_acik", 1.0 if acik else 0.0)
+
+
+func _piksel_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("piksel_olcegi", yeni_deger)
+
+
+func _dither_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("dither", yeni_deger)
+
+
+func _kopse_degisti(acik: bool) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("kopse", 1.0 if acik else 0.0)
+
+
+func _afin_degisti(acik: bool) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("afin", 1.0 if acik else 0.0)
+
+
+func _parlaklik_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("parlaklik", yeni_deger)
+
+
+func _cim_degisti(yeni_deger: float) -> void:
+	_deger_yazilari()
+	if not _sessiz:
+		ayar_degisti.emit("cim_yogunlugu", yeni_deger)
+
+
+func _fps_degisti(sira: int) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("fps_siniri", float(FPS_DEGERLERI[clampi(sira, 0, 3)]))
+
+
+func _fps_gosterge_degisti(acik: bool) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("fps_gosterge", 1.0 if acik else 0.0)
 
 
 # --- FAZ 6: kılıç kontrolü ---
@@ -697,6 +832,9 @@ func _sifirla_bas() -> void:
 		"kilic_menzil": 1.0, "kilic_agirlik": 0.0,
 		"arayuz_saydamligi": 1.0, "sarsinti": 1.0, "cinsiyet": 0.0,
 		"niyet_analizci": 0.0,
+		"ps1_acik": 1.0, "piksel_olcegi": 0.75, "dither": 0.5,
+		"kopse": 0.0, "afin": 0.0, "parlaklik": 1.0,
+		"cim_yogunlugu": 1.0, "fps_siniri": 60.0, "fps_gosterge": 0.0,
 	}
 	ayarlari_yukle(varsayilan)
 	_sessiz = true

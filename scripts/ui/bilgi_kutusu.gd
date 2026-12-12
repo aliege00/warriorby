@@ -7,8 +7,8 @@ extends Control
 # Kutu tamamen kodla kurulur. Resim dosyası gerekmez.
 # ============================================================
 
-const RENK_ALTIN := Color(0.95, 0.8, 0.35)
-const RENK_YAZI := Color(0.92, 0.92, 0.95)
+const RENK_ALTIN := Color(0.72, 0.62, 0.38)
+const RENK_YAZI := Color(0.86, 0.83, 0.75)
 
 var _baslik: Label
 var _metin: Label

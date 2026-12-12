@@ -112,6 +112,9 @@ const MINI_HARITA_SCRIPT := preload("res://scripts/ui/mini_harita.gd")
 const KAPI_SCRIPT := preload("res://scripts/dunya/kapi.gd")
 const KOYLU_SCRIPT := preload("res://scripts/karakter/koylu.gd")
 const KOY_SCRIPT := preload("res://scripts/dunya/koy.gd")
+const CIM_ALANI := preload("res://scripts/dunya/cim_alani.gd")
+const DETAYLAR := preload("res://scripts/dunya/detaylar.gd")
+const PS1_EKRAN_SHADER := preload("res://shaders/ps1_ekran.gdshader")
 const KONUSMA_SCRIPT := preload("res://scripts/ui/konusma.gd")
 # --- FAZ D2: niyet/duygu anlama ---
 const NIYET_MOTORU_SCRIPT := preload("res://scripts/niyet/niyet_motoru.gd")
@@ -316,6 +319,11 @@ const CAN_BARI_YUKSEKLIK := 44.0
 # Kapalıyken ekranın kendi çözünürlüğü (çözünürlük ölçeğiyle) kullanılır.
 const PS1_GENISLIK := 320
 const PS1_YUKSEKLIK := 180
+# FAZ E: PS1 ekran efekti. Goruntu ekranin %75'inde cizilir,
+# nearest filtre ile buyur; hafif dithering renkleri azaltir.
+const PIKSEL_OLCEGI := 0.75
+const PS1_RENK_SAYISI := 40.0
+const CIM_MESAFESI := 45.0        # cim yalnizca bu mesafede cizilir
 
 # --- Ayar ve kayıt dosyaları ---
 const AYAR_DOSYASI := "user://ayarlar.cfg"
@@ -369,7 +377,20 @@ var grafik_onayar := 2                        # 0 düşük, 1 orta, 2 yüksek (F
 var golge_kalitesi := 2                       # 0 kapalı, 1 düşük, 2 orta, 3 yüksek
 var msaa := 1                                 # 0 kapalı, 1 = 2x, 2 = 4x
 var cozunurluk_olcegi := 0.85                 # 0.4 - 1.0
-var retro_acik := false                       # PS1 görünümü (varsayılan kapalı)
+var retro_acik := false                       # CRT tarama çizgileri
+# --- FAZ E: PS1 görünümü ve performans ayarları ---
+var ps1_acik := true                          # PS1 ekran efekti (varsayılan AÇIK)
+var piksel_olcegi := PIKSEL_OLCEGI            # 0.4 - 1.0
+var dither_gucu := 0.5                        # renk azaltma şiddeti
+var kopse_titremesi := false                  # vertex snapping (varsayılan kapalı)
+var afin_doku := false                        # afin doku (varsayılan kapalı)
+var parlaklik := 1.0                          # 0.7 - 1.3
+var cim_yogunlugu := 1.0                      # 0.0 - 1.5
+var fps_siniri := 60                          # 30 / 60 / 90 / 120
+var fps_gosterge := false                     # geliştirici göstergesi
+var fps_yazisi: Label
+var _fps_sayac := 0.0
+var _cim_kok: Node3D
 # --- FAZ 6: kılıç kontrolü ve arayüz ayarları ---
 var kilic_kontrol := 0                        # 0 joystick, 1 kaydırma, 2 düğme
 var kilic_menzil := 1.0                       # kılıcın hareket alanı çarpanı
@@ -465,7 +486,6 @@ func _ready() -> void:
 	# FAZ 1: kılıç ve eller KAMERAYA bağlıdır (birinci şahıs görünüm).
 	# Kılıç artık serbest: joystick ile hareket eder, yay ile ağırlık hissi.
 	kilic = _kilic_olustur(kamera_egik)
-	_isaret_kutulari_olustur()    # Yönü görmek için 3 renkli kutu
 	_yollari_olustur()            # FAZ C: köyden büyük kuleye patika
 	_koyu_olustur()               # FAZ C: evler, han, meydan, kuyu
 	_kuleleri_olustur()           # FAZ C: tek büyük kule + rampalar + hedef
@@ -474,11 +494,15 @@ func _ready() -> void:
 	_niyet_kur()                  # FAZ D2: niyet/duygu motoru
 	_mesaleleri_olustur()         # FAZ 7/8: her kulenin çevresinde meşaleler
 	# FAZ 4: rüzgarda sallanan çim ve ağaçlar.
-	Bitkiler.olustur(dunya)
+	Bitkiler.olustur(dunya)       # FAZ E: ağaç istekleri
 	_agaclari_yay()               # FAZ 8: geniş dünyaya ek ağaçlar
+	Bitkiler.agaclari_olustur(dunya)   # FAZ E: iki MultiMesh
+	_cimleri_olustur()            # FAZ E: chunk'lı MultiMesh çim
+	_detaylari_olustur()          # FAZ E: varil, sandık, çalı, çit
 	_kayalari_olustur()           # FAZ 8: dünyayı dolduran kayalar
 	_dusmanlari_olustur()         # Eğitim alanı + üç kuledeki düşmanlar
 	_arayuz_olustur()             # Joystick + kamera alanı + düğmeler
+	_fps_gostergesi_olustur()     # FAZ E: geliştirici FPS göstergesi
 	_baglantilari_kur()           # Parçaları birbirine bağla
 	# FAZ 4: grafik ayarlarını uygula (menüden önce).
 	_grafik_uygula()
@@ -495,9 +519,9 @@ func _ps1_gorunum_olustur() -> void:
 	#    Bütün 3B nesneler bu düğümün çocuğu olacak.
 	dunya = SubViewport.new()
 	dunya.name = "Dunya"
-	# FAZ 4: retro kapalıyken ekranın kendi çözünürlüğü kullanılır.
+	# FAZ E: PS1 açıkken görüntü ekranın %75'inde çizilir.
 	dunya.size = GrafikAyarlari.boyut_hesapla(
-		get_viewport().get_visible_rect().size, retro_acik, cozunurluk_olcegi)
+		get_viewport().get_visible_rect().size, ps1_acik, piksel_olcegi)
 	dunya.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # her kare yenile
 	dunya.msaa_3d = GrafikAyarlari.msaa_modu(msaa)
 	dunya.handle_input_locally = false                              # dokunmayı kendine almasın
@@ -514,9 +538,9 @@ func _ps1_gorunum_olustur() -> void:
 	goruntu_kaplama = TextureRect.new()
 	goruntu_kaplama.name = "GoruntuKaplama"
 	goruntu_kaplama.texture = dunya.get_texture()
-	# Retro açıkken pikseller net (nearest), kapalıyken yumuşak (linear).
+	# PS1 açıkken pikseller net (nearest), kapalıyken yumuşak (linear).
 	goruntu_kaplama.texture_filter = (CanvasItem.TEXTURE_FILTER_NEAREST
-		if retro_acik else CanvasItem.TEXTURE_FILTER_LINEAR)
+		if ps1_acik else CanvasItem.TEXTURE_FILTER_LINEAR)
 	goruntu_kaplama.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	goruntu_kaplama.stretch_mode = TextureRect.STRETCH_SCALE            # ekranı tamamen kapla
 	goruntu_kaplama.mouse_filter = Control.MOUSE_FILTER_IGNORE          # dokunmayı engelleme
@@ -525,12 +549,11 @@ func _ps1_gorunum_olustur() -> void:
 	goruntu_kaplama.anchor_right = 1.0
 	goruntu_kaplama.anchor_bottom = 1.0
 
-	# 4) CRT malzemesi. Yalnızca retro açıkken uygulanır.
+	# 4) FAZ E: PS1 ekran malzemesi (dither + isteğe bağlı tarama).
 	crt_malzeme = ShaderMaterial.new()
-	crt_malzeme.shader = CRT_SHADER
-	crt_malzeme.set_shader_parameter("tarama_gucu", tarama_gucu)
-	crt_malzeme.set_shader_parameter("satir_sayisi", float(PS1_YUKSEKLIK))
-	goruntu_kaplama.material = (crt_malzeme if retro_acik else null)
+	crt_malzeme.shader = PS1_EKRAN_SHADER
+	goruntu_kaplama.material = crt_malzeme
+	_ekran_efekti_ayarla()
 
 	katman.add_child(goruntu_kaplama)
 
@@ -544,10 +567,17 @@ func _dunyaya_ekle(dugum: Node) -> void:
 func _grafik_uygula() -> void:
 	if ortam != null:
 		GrafikAyarlari.ortam_ayarla(ortam, grafik_onayar)
+		GrafikAyarlari.parlaklik_uygula(ortam, parlaklik)
 	if gunes != null:
 		GrafikAyarlari.isik_ayarla(gunes, grafik_onayar, golge_kalitesi)
 	if dunya != null:
 		dunya.msaa_3d = GrafikAyarlari.msaa_modu(msaa)
+	# FAZ E: bütün dünya malzemelerinde köşe titremesi / afin doku.
+	Dokular.ps1_ayarla(kopse_titremesi, afin_doku)
+	CimAlani.mesafe_ayarla(CIM_MESAFESI)
+	Engine.max_fps = fps_siniri
+	if fps_yazisi != null:
+		fps_yazisi.visible = fps_gosterge
 	_gorunum_guncelle()
 
 
@@ -556,14 +586,24 @@ func _gorunum_guncelle() -> void:
 	if dunya == null:
 		return
 	var ekran := get_viewport().get_visible_rect().size
-	dunya.size = GrafikAyarlari.boyut_hesapla(ekran, retro_acik, cozunurluk_olcegi)
+	dunya.size = GrafikAyarlari.boyut_hesapla(ekran, ps1_acik, piksel_olcegi)
 	if goruntu_kaplama != null:
 		goruntu_kaplama.texture_filter = (CanvasItem.TEXTURE_FILTER_NEAREST
-			if retro_acik else CanvasItem.TEXTURE_FILTER_LINEAR)
-		goruntu_kaplama.material = (crt_malzeme if retro_acik else null)
-	if crt_malzeme != null:
-		crt_malzeme.set_shader_parameter("tarama_gucu", tarama_gucu)
-		crt_malzeme.set_shader_parameter("satir_sayisi", float(PS1_YUKSEKLIK))
+			if ps1_acik else CanvasItem.TEXTURE_FILTER_LINEAR)
+		goruntu_kaplama.material = crt_malzeme
+	_ekran_efekti_ayarla()
+
+
+# --- FAZ E: PS1 ekran parametrelerini yaz ---
+func _ekran_efekti_ayarla() -> void:
+	if crt_malzeme == null:
+		return
+	crt_malzeme.set_shader_parameter("dither_gucu",
+		dither_gucu if ps1_acik else 0.0)
+	crt_malzeme.set_shader_parameter("renk_sayisi", PS1_RENK_SAYISI)
+	crt_malzeme.set_shader_parameter("tarama_gucu",
+		tarama_gucu if retro_acik else 0.0)
+	crt_malzeme.set_shader_parameter("parlaklik", parlaklik)
 
 
 # --- Yardımcı: tek renkli, basit bir malzeme üretir ---
@@ -621,7 +661,7 @@ func _isik_olustur() -> void:
 	gunes = DirectionalLight3D.new()
 	gunes.name = "Gunes"
 	gunes.rotation_degrees = Vector3(-50.0, -35.0, 0.0)   # Eğik güneş açısı
-	gunes.light_energy = 1.2
+	gunes.light_energy = 0.9                              # FAZ E: düşürüldü
 	gunes.shadow_enabled = true                           # Gölgeler açık
 	_dunyaya_ekle(gunes)
 
@@ -747,6 +787,9 @@ func _kamera_olustur(hedef: Node3D) -> void:
 	kamera.name = "Kamera"
 	kamera.position = KAMERA_KONUM                  # tam gözde (birinci şahıs)
 	kamera.fov = KAMERA_FOV
+	# FAZ E: z-fighting'i azaltan yakın düzlem, 400 m görüş.
+	kamera.near = 0.15
+	kamera.far = 400.0
 	kamera.current = true                           # Etkin kamera bu
 	kamera_egik.add_child(kamera)
 
@@ -773,7 +816,13 @@ func _kutu_olustur(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 	kutu_mesh.size = boyut
 	var yuzey := MeshInstance3D.new()
 	yuzey.mesh = kutu_mesh
-	yuzey.material_override = _renkli_malzeme(renk)
+	# FAZ E: düz renk yok. Taş dokusu + hafif ton farkı.
+	var malzeme: Material
+	if renk.r > 0.95 and renk.g > 0.95 and renk.b > 0.95:
+		malzeme = Dokular.tas(false)
+	else:
+		malzeme = Dokular.tas_renk(renk)
+	yuzey.material_override = malzeme
 	kutu.add_child(yuzey)
 
 	_dunyaya_ekle(kutu)
@@ -814,8 +863,8 @@ func _sus_kutusu(konum: Vector3, boyut: Vector3, renk: Color) -> void:
 
 # --- FAZ C: başlangıçtan köyün içinden büyük kuleye patika ---
 func _yollari_olustur() -> void:
-	for yol in YOLLAR:
-		_yol_parcasi(yol[0], yol[1])
+	for i in YOLLAR.size():
+		_yol_parcasi(YOLLAR[i][0], YOLLAR[i][1], i)
 
 
 # --- FAZ C: köyü kur (evler, han, meydan, kuyu, stantlar) ---
@@ -824,7 +873,7 @@ func _koyu_olustur() -> void:
 
 
 # --- Bir yol parçası: zemine 5 cm yükseklikte ince taş plaka ---
-func _yol_parcasi(baslangic: Vector3, bitis: Vector3) -> void:
+func _yol_parcasi(baslangic: Vector3, bitis: Vector3, indeks: int = 0) -> void:
 	var fark := bitis - baslangic
 	var uzunluk := fark.length()
 	if uzunluk < 0.1:
@@ -833,14 +882,16 @@ func _yol_parcasi(baslangic: Vector3, bitis: Vector3) -> void:
 	# Plaka +Z ekseninde uzar; yan ve yukarı eksenleri hesaplanır.
 	var yan := Vector3.UP.cross(yon).normalized()
 
+	# FAZ E: ince plaka zemine gömülmez; her parça çok az farklı
+	# yükseklikte durur ki birleşme yerlerinde z-fighting olmasın.
 	var kutu := BoxMesh.new()
-	kutu.size = Vector3(4.0, 0.1, uzunluk)
+	kutu.size = Vector3(4.0, 0.04, uzunluk)
 	var plaka := MeshInstance3D.new()
 	plaka.name = "Yol"
 	plaka.add_to_group("yollar")
 	plaka.mesh = kutu
 	plaka.transform = Transform3D(Basis(yan, Vector3.UP, yon),
-		(baslangic + bitis) * 0.5 + Vector3(0.0, 0.05, 0.0))
+		(baslangic + bitis) * 0.5 + Vector3(0.0, 0.03 + float(indeks) * 0.0008, 0.0))
 	plaka.material_override = Dokular.tas(true)
 	_dunyaya_ekle(plaka)
 
@@ -873,6 +924,13 @@ func _kayalari_olustur() -> void:
 	var rastgele := RandomNumberGenerator.new()
 	rastgele.seed = 8128
 	var tas_malzeme := Dokular.tas(true)
+	# FAZ E: bütün kayalar tek MultiMesh içinde çizilir.
+	var kaya_meshi := DETAYLAR.kaya_meshi()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = kaya_meshi
+	mm.instance_count = KAYA_KONUMLARI.size()
+	var sira := 0
 	for yer in KAYA_KONUMLARI:
 		var boy := Vector3(
 			rastgele.randf_range(1.2, 2.6),
@@ -885,36 +943,97 @@ func _kayalari_olustur() -> void:
 		kaya.position = Vector3(yer.x, boy.y * 0.5 - 0.15, yer.y)
 		kaya.rotation_degrees = Vector3(0.0, rastgele.randf_range(0.0, 360.0), 0.0)
 
-		# FAZ B: kutu kaya yerine yumuşak, yuvarlak kaya.
-		var sekil := SphereShape3D.new()
-		sekil.radius = 1.0
+		# FAZ E: basit convex çarpışma (trimesh yok, ucuz).
+		var sekil := ConvexPolygonShape3D.new()
+		var noktalar := PackedVector3Array()
+		var yari := boy * 0.5
+		for nokta in [Vector3(0.0, 1.6, 0.0), Vector3(0.0, -1.0, 0.0),
+				Vector3(1.4, 0.0, 0.2), Vector3(0.2, 0.1, 1.4),
+				Vector3(-1.2, 0.0, 0.6), Vector3(-0.9, -0.1, -0.8),
+				Vector3(0.4, 0.2, -1.3)]:
+			noktalar.append(Vector3(
+				nokta.x * yari.x, nokta.y * yari.y, nokta.z * yari.z))
+		sekil.points = noktalar
 		var carpisma_kaya := CollisionShape3D.new()
 		carpisma_kaya.shape = sekil
-		carpisma_kaya.scale = boy * 0.5
 		kaya.add_child(carpisma_kaya)
 
-		# İki yuvarlak kütle: tek küre yerine doğal taş görünümü.
-		var kaya_mesh := SphereMesh.new()
-		kaya_mesh.radius = 1.0
-		kaya_mesh.height = 2.0
-		kaya_mesh.radial_segments = 7
-		kaya_mesh.rings = 4
-		var yuzey := MeshInstance3D.new()
-		yuzey.mesh = kaya_mesh
-		yuzey.scale = boy * 0.5
-		yuzey.rotation_degrees.z = rastgele.randf_range(-12.0, 12.0)
-		yuzey.material_override = tas_malzeme
-		kaya.add_child(yuzey)
-
-		var ikinci := MeshInstance3D.new()
-		ikinci.mesh = kaya_mesh
-		ikinci.scale = boy * Vector3(0.30, 0.26, 0.32)
-		ikinci.position = Vector3(boy.x * 0.22, boy.y * 0.18, -boy.z * 0.2)
-		ikinci.rotation_degrees = Vector3(8.0, 20.0, -14.0)
-		ikinci.material_override = tas_malzeme
-		kaya.add_child(ikinci)
-
+		# FAZ E: görsel kaya MultiMesh örneği olarak eklenir.
+		var d := Transform3D(Basis(Vector3.UP,
+			kaya.rotation.y).scaled(boy * 0.5), kaya.position)
+		mm.set_instance_transform(sira, d)
+		sira += 1
 		_dunyaya_ekle(kaya)
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Kayalar"
+	mmi.multimesh = mm
+	mmi.material_override = tas_malzeme
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mmi.visibility_range_end = 140.0
+	_dunyaya_ekle(mmi)
+
+
+# ============================================================
+# FAZ E: CIM, DETAYLAR VE FPS GÖSTERGESİ
+# ============================================================
+# --- Chunk'lı çim: patika ve binalar hariç ---
+func _cimleri_olustur() -> void:
+	if _cim_kok != null and is_instance_valid(_cim_kok):
+		_cim_kok.queue_free()
+		_cim_kok = null
+	var yollar: Array = []
+	for yol in YOLLAR:
+		var a: Vector3 = yol[0]
+		var b: Vector3 = yol[1]
+		yollar.append({"a": Vector2(a.x, a.z), "b": Vector2(b.x, b.z),
+			"yari": 3.0})
+	var binalar: Array = []
+	for veri in KOY_SCRIPT.EVLER:
+		var konum: Vector2 = veri["konum"]
+		var yaricap := maxf(float(veri["g"]), float(veri["d"])) * 0.75 + 1.2
+		binalar.append({"konum": konum, "yaricap": yaricap})
+	binalar.append({"konum": KOY_SCRIPT.HAN["konum"], "yaricap": 6.5})
+	# Kule çevresi ve köy meydanı boş kalsın.
+	binalar.append({"konum": Vector2(0.0, -82.0), "yaricap": 12.0})
+	binalar.append({"konum": KOY_SCRIPT.MEYDAN, "yaricap": 9.0})
+	_cim_kok = CimAlani.olustur(dunya, yollar, binalar, cim_yogunlugu)
+
+
+# --- FAZ E: küçük ortam detayları ---
+func _detaylari_olustur() -> void:
+	DETAYLAR.olustur(dunya)
+
+
+# --- FAZ E: geliştirici FPS / çizim çağrısı göstergesi ---
+func _fps_gostergesi_olustur() -> void:
+	fps_yazisi = Label.new()
+	fps_yazisi.name = "FpsGostergesi"
+	fps_yazisi.position = Vector2(16.0, 12.0)
+	fps_yazisi.add_theme_font_size_override("font_size", 18)
+	fps_yazisi.add_theme_color_override("font_color", Palet.renk("kirik_beyaz"))
+	fps_yazisi.add_theme_color_override("font_shadow_color",
+		Color(0.0, 0.0, 0.0, 0.85))
+	fps_yazisi.add_theme_constant_override("shadow_offset_x", 1)
+	fps_yazisi.add_theme_constant_override("shadow_offset_y", 1)
+	fps_yazisi.visible = fps_gosterge
+	if arayuz_katmani != null:
+		arayuz_katmani.add_child(fps_yazisi)
+
+
+# --- FAZ E: gösterge metnini yarım saniyede bir yenile ---
+func _fps_guncelle(delta: float) -> void:
+	if fps_yazisi == null or not fps_gosterge:
+		return
+	_fps_sayac += delta
+	if _fps_sayac < 0.5:
+		return
+	_fps_sayac = 0.0
+	var fps := int(Performance.get_monitor(Performance.TIME_FPS))
+	var cizim := int(Performance.get_monitor(
+		Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var dugum := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	fps_yazisi.text = "FPS %d | Çizim %d | Düğüm %d" % [fps, cizim, dugum]
 
 
 # --- FAZ 8: kayıttaki kule ilerlemesini geri yükle ---
@@ -935,7 +1054,22 @@ func _kuleleri_olustur() -> void:
 	for i in KULELER.size():
 		kule_tamam.append(false)
 		kule_hedefleri.append(null)
+		var once := dunya.get_child_count()
 		_kule_olustur(KULELER[i], i)
+		# FAZ E: kulenin butun statik parcalarini tek kok altinda
+		# topla ve gorselleri birlestir (carpisma yerinde kalir).
+		var kok := Node3D.new()
+		kok.name = "Kule%d" % (i + 1)
+		_dunyaya_ekle(kok)
+		var yeni: Array = []
+		for j in range(once, dunya.get_child_count()):
+			yeni.append(dunya.get_child(j))
+		for cocuk in yeni:
+			if cocuk == kok:
+				continue
+			dunya.remove_child(cocuk)
+			kok.add_child(cocuk)
+		MeshBirlestir.tumunu_birlestir(kok)
 
 
 # --- Tek kule: gövde, dört rampa, sahanlıklar, taç ve hedef ---
@@ -1059,7 +1193,7 @@ func _kule_susle(kule: Dictionary, indeks: int) -> void:
 	# 6) Sarmaşık: tabana yakın yeşil kümeler.
 	var rastgele := RandomNumberGenerator.new()
 	rastgele.seed = 9000 + indeks * 71
-	var sarmasik := Dokular.kumas(Color(0.20, 0.31, 0.15))
+	var sarmasik := Dokular.kumas(Palet.renk("yosun_koyu"))
 	for i in 7:
 		var yuz := rastgele.randi() % 4
 		var kayma := rastgele.randf_range(-5.0, 5.0)
@@ -1084,7 +1218,7 @@ func _kule_susle(kule: Dictionary, indeks: int) -> void:
 	tac_mesh.inner_radius = 0.46
 	tac_mesh.rings = 20
 	tac_mesh.ring_segments = 8
-	var altin := _renkli_malzeme(Color(0.88, 0.72, 0.30))
+	var altin := _renkli_malzeme(Palet.renk("altin").lightened(0.08))
 	altin.metallic = 0.7
 	altin.roughness = 0.35
 	_sus_mesh(tac_mesh, Vector3(mx, h + 0.25, mz), altin)
@@ -1113,8 +1247,8 @@ func _kule_susle(kule: Dictionary, indeks: int) -> void:
 	bayrak_mesh.subdivide_depth = 4
 	var bayrak_malzeme := ShaderMaterial.new()
 	bayrak_malzeme.shader = BAYRAK_SHADER
-	var renkler := [Color(0.45, 0.10, 0.10), Color(0.18, 0.24, 0.42),
-		Color(0.36, 0.30, 0.12)]
+	var renkler := [Palet.renk("pas"), Palet.renk("koyu_mavi"),
+		Palet.renk("altin").darkened(0.1)]
 	bayrak_malzeme.set_shader_parameter("renk", renkler[indeks % 3])
 	var bayrak := _sus_mesh(bayrak_mesh,
 		Vector3(direk_konum.x + 0.85, direk_konum.y + 0.75, direk_konum.z),
@@ -1403,7 +1537,7 @@ func _arayuz_olustur() -> void:
 	dayaniklilik_bari.name = "DayaniklilikBari"
 	# FAZ A: adı "STAMINA". Sadece koşmayı etkiler.
 	dayaniklilik_bari.set("baslik", "STAMINA")
-	dayaniklilik_bari.set("renk", Color(0.44, 0.6, 0.36))
+	dayaniklilik_bari.set("renk", Palet.renk("yosun"))
 	dayaniklilik_bari.anchor_left = 0.0
 	dayaniklilik_bari.anchor_top = 0.0
 	dayaniklilik_bari.anchor_right = 0.0
@@ -1419,7 +1553,8 @@ func _arayuz_olustur() -> void:
 	_altin_yazisi.name = "AltinYazisi"
 	_altin_yazisi.text = "ALTIN 0"
 	_altin_yazisi.add_theme_font_size_override("font_size", 24)
-	_altin_yazisi.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
+	_altin_yazisi.add_theme_color_override("font_color",
+		Palet.renk("altin").lightened(0.12))
 	_altin_yazisi.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
 	_altin_yazisi.add_theme_constant_override("shadow_offset_x", 2)
 	_altin_yazisi.add_theme_constant_override("shadow_offset_y", 2)
@@ -1438,7 +1573,8 @@ func _arayuz_olustur() -> void:
 	_kombo_yazisi.text = ""
 	_kombo_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_kombo_yazisi.add_theme_font_size_override("font_size", 46)
-	_kombo_yazisi.add_theme_color_override("font_color", Color(1.0, 0.86, 0.4))
+	_kombo_yazisi.add_theme_color_override("font_color",
+		Palet.renk("altin").lightened(0.12))
 	_kombo_yazisi.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
 	_kombo_yazisi.add_theme_constant_override("shadow_offset_x", 3)
 	_kombo_yazisi.add_theme_constant_override("shadow_offset_y", 3)
@@ -1458,7 +1594,8 @@ func _arayuz_olustur() -> void:
 	_gorev_yazisi.text = ""
 	_gorev_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gorev_yazisi.add_theme_font_size_override("font_size", 22)
-	_gorev_yazisi.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	_gorev_yazisi.add_theme_color_override("font_color",
+		Palet.renk("kirik_beyaz"))
 	_gorev_yazisi.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
 	_gorev_yazisi.add_theme_constant_override("shadow_offset_x", 2)
 	_gorev_yazisi.add_theme_constant_override("shadow_offset_y", 2)
@@ -1574,7 +1711,7 @@ func _arayuz_olustur() -> void:
 	konus_dugmesi.add_theme_font_size_override("font_size", 24)
 	var konus_stil := StyleBoxFlat.new()
 	konus_stil.bg_color = Color(0.09, 0.08, 0.06, 0.92)
-	konus_stil.border_color = Color(0.95, 0.80, 0.35)
+	konus_stil.border_color = Palet.renk("altin")
 	konus_stil.set_border_width_all(2)
 	konus_stil.set_corner_radius_all(10)
 	konus_dugmesi.add_theme_stylebox_override("normal", konus_stil)
@@ -1608,7 +1745,7 @@ func _arayuz_olustur() -> void:
 	sohbet_dugmesi.focus_mode = Control.FOCUS_NONE
 	sohbet_dugmesi.add_theme_font_size_override("font_size", 24)
 	var sohbet_stil := konus_stil.duplicate()
-	sohbet_stil.border_color = Color(0.55, 0.85, 1.0)
+	sohbet_stil.border_color = Palet.renk("kirik_beyaz").darkened(0.15)
 	sohbet_dugmesi.add_theme_stylebox_override("normal", sohbet_stil)
 	sohbet_dugmesi.anchor_left = 0.5
 	sohbet_dugmesi.anchor_right = 0.5
@@ -1661,6 +1798,15 @@ func _menu_olustur() -> void:
 		"msaa": msaa,
 		"cozunurluk_olcegi": cozunurluk_olcegi,
 		"retro": retro_acik,
+		"ps1_acik": ps1_acik,
+		"piksel_olcegi": piksel_olcegi,
+		"dither": dither_gucu,
+		"kopse": kopse_titremesi,
+		"afin": afin_doku,
+		"parlaklik": parlaklik,
+		"cim_yogunlugu": cim_yogunlugu,
+		"fps_siniri": fps_siniri,
+		"fps_gosterge": fps_gosterge,
 		"kilic_kontrol": kilic_kontrol,
 		"kilic_menzil": kilic_menzil,
 		"kilic_agirlik": kilic_agirlik,
@@ -1817,6 +1963,11 @@ func _process(delta: float) -> void:
 	# FAZ D: yakında köylü varsa KONUŞ düğmesini göster.
 	_konus_dugmesi_guncelle()
 
+	# FAZ E: yalnızca yakın çim chunk'ları görünür kalsın.
+	if oyuncu != null:
+		CimAlani.guncelle(oyuncu.global_position)
+	_fps_guncelle(delta)
+
 	# FAZ 7: kombo süresi dolunca sayacı sıfırla.
 	if _kombo > 0:
 		_kombo_kalan -= delta
@@ -1945,6 +2096,30 @@ func _ayar_degisti(anahtar: String, deger: float) -> void:
 			cozunurluk_olcegi = clampf(deger, 0.4, 1.0)
 		"retro":
 			retro_acik = deger > 0.5
+		# FAZ E: PS1 görünümü ve performans
+		"ps1_acik":
+			ps1_acik = deger > 0.5
+		"piksel_olcegi":
+			piksel_olcegi = clampf(deger, 0.4, 1.0)
+		"dither":
+			dither_gucu = clampf(deger, 0.0, 1.0)
+		"kopse":
+			kopse_titremesi = deger > 0.5
+		"afin":
+			afin_doku = deger > 0.5
+		"parlaklik":
+			parlaklik = clampf(deger, 0.7, 1.3)
+		"cim_yogunlugu":
+			cim_yogunlugu = clampf(deger, 0.0, 1.5)
+			_cimleri_olustur()
+		"fps_siniri":
+			fps_siniri = maxi(int(deger), 0)
+			Engine.max_fps = fps_siniri
+		"fps_gosterge":
+			fps_gosterge = deger > 0.5
+			if fps_yazisi != null:
+				fps_yazisi.visible = fps_gosterge
+				_fps_sayac = 0.0
 		# FAZ 6: kılıç ve arayüz ayarları
 		"kilic_kontrol":
 			kilic_kontrol = clampi(int(deger), 0, 4)
@@ -2074,6 +2249,16 @@ func _ayarlari_kaydet() -> void:
 	dosya.set_value("oyun", "msaa", msaa)
 	dosya.set_value("oyun", "cozunurluk_olcegi", cozunurluk_olcegi)
 	dosya.set_value("oyun", "retro", retro_acik)
+	# FAZ E
+	dosya.set_value("oyun", "ps1_acik", ps1_acik)
+	dosya.set_value("oyun", "piksel_olcegi", piksel_olcegi)
+	dosya.set_value("oyun", "dither", dither_gucu)
+	dosya.set_value("oyun", "kopse", kopse_titremesi)
+	dosya.set_value("oyun", "afin", afin_doku)
+	dosya.set_value("oyun", "parlaklik", parlaklik)
+	dosya.set_value("oyun", "cim_yogunlugu", cim_yogunlugu)
+	dosya.set_value("oyun", "fps_siniri", fps_siniri)
+	dosya.set_value("oyun", "fps_gosterge", fps_gosterge)
 	# FAZ 6
 	dosya.set_value("oyun", "kilic_kontrol", kilic_kontrol)
 	dosya.set_value("oyun", "kilic_menzil", kilic_menzil)
@@ -2098,6 +2283,16 @@ func _ayarlari_yukle() -> void:
 	msaa = clampi(int(dosya.get_value("oyun", "msaa", 1)), 0, 2)
 	cozunurluk_olcegi = clampf(float(dosya.get_value("oyun", "cozunurluk_olcegi", 0.85)), 0.4, 1.0)
 	retro_acik = bool(dosya.get_value("oyun", "retro", false))
+	# FAZ E
+	ps1_acik = bool(dosya.get_value("oyun", "ps1_acik", true))
+	piksel_olcegi = clampf(float(dosya.get_value("oyun", "piksel_olcegi", PIKSEL_OLCEGI)), 0.4, 1.0)
+	dither_gucu = clampf(float(dosya.get_value("oyun", "dither", 0.5)), 0.0, 1.0)
+	kopse_titremesi = bool(dosya.get_value("oyun", "kopse", false))
+	afin_doku = bool(dosya.get_value("oyun", "afin", false))
+	parlaklik = clampf(float(dosya.get_value("oyun", "parlaklik", 1.0)), 0.7, 1.3)
+	cim_yogunlugu = clampf(float(dosya.get_value("oyun", "cim_yogunlugu", 1.0)), 0.0, 1.5)
+	fps_siniri = maxi(int(dosya.get_value("oyun", "fps_siniri", 60)), 0)
+	fps_gosterge = bool(dosya.get_value("oyun", "fps_gosterge", false))
 	# FAZ 6
 	kilic_kontrol = clampi(int(dosya.get_value("oyun", "kilic_kontrol", 0)), 0, 4)
 	kilic_menzil = clampf(float(dosya.get_value("oyun", "kilic_menzil", 1.0)), 0.6, 1.4)

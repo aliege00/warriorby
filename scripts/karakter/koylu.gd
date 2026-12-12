@@ -18,6 +18,11 @@ const DONUS_HIZI := 5.0
 const GEZME_YARICAP := 6.0          # evinin çevresinde ne kadar dolaşır
 const BEKLEME_SURESI := 3.5         # kaç saniyede yeni hedef seçer
 const BAKIS_MENZILI := 4.0          # oyuncuya bu mesafede döner
+# FAZ E: uzaktaki köylünün animasyonu seyrek, çok uzaktaki donar.
+const ANIM_SEYREK_MESAFE := 25.0
+const DONMA_MESAFE := 70.0
+
+var _anim_sayaci := 0
 
 # --- Ayarlar: main.gd doldurur ---
 var cinsiyet := 0                   # 0 erkek, 1 kadın
@@ -129,6 +134,16 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# FAZ E: çok uzaktaki köylü hareket etmez (hız için).
+	if hedef != null and is_instance_valid(hedef) and not konusuyor:
+		var uzaklik := global_position.distance_to(hedef.global_position)
+		if uzaklik > DONMA_MESAFE:
+			return
+		if uzaklik > ANIM_SEYREK_MESAFE:
+			_anim_sayaci += 1
+			if _anim_sayaci % 3 != 0:
+				return
+
 	_zaman += delta
 
 	# FAZ D2: duygular yavaşça yatışır.

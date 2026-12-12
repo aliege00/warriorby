@@ -6,7 +6,7 @@ extends Control
 
 var oran := 1.0          # 0 = boş, 1 = dolu
 var baslik := "CAN"
-var renk := Color(0.85, 0.15, 0.15)   # dolgu rengi (can = kırmızı, dayanıklılık = yeşil)
+var renk := Palet.renk("kan")   # dolgu rengi (can, dayanıklılık)
 
 
 func _ready() -> void:

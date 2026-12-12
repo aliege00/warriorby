@@ -1,167 +1,142 @@
 extends RefCounted
 class_name Bitkiler
 # ============================================================
-# FAZ 4: RUZGARDA SALLANAN CIM VE AGACLAR
+# FAZ E: AGACLAR (MULTIMESH)
 #
-# Hepsi kodla uretilir. Yapraklar ve cimler ruzgar.gdshader
-# kullanir; tepe noktalari ruzgarda hafifce salinir.
-# Agac govdeleri fizikseldir (icine girilmez).
+# Cim artik CimAlani'nda. Burada yalnizca agaclar var:
+#   - Her agac icin bir carpisma govdesi (ince silindir)
+#   - Butun govdeler TEK MultiMesh, butun yapraklar TEK MultiMesh
+#   - Her agac farkli boy, donus ve yaprak rengi alir (simetri yok)
+# Agaclar once toplanir, sonra agaclari_olustur() ile cizilir.
 # ============================================================
 
 const RUZGAR_SHADER := preload("res://shaders/ruzgar.gdshader")
-const CIM_SAYISI := 70
 const TOHUM := 4242
 
-
-# --- Hepsini olustur ---
-static func olustur(ebeveyn: Node) -> void:
-	_cimleri_olustur(ebeveyn)
-	_agaclari_olustur(ebeveyn)
+static var _bekleyen: Array = []
 
 
-# --- FAZ 8: genis dunyaya tek bir agac koymak icin disariya acik ---
-static func agac_ekle(ebeveyn: Node, konum: Vector3) -> void:
-	var rastgele := RandomNumberGenerator.new()
-	rastgele.seed = int(absf(konum.x) * 31.0 + absf(konum.z) * 17.0) + 1
-	_agac_ekle(ebeveyn, konum, rastgele)
-
-
-# ============================================================
-# CIM: her tutam uc capraz duzlemden olusur.
-# ============================================================
-static func _cimleri_olustur(ebeveyn: Node) -> void:
-	var rastgele := RandomNumberGenerator.new()
-	rastgele.seed = TOHUM
-	var kok := Node3D.new()
-	kok.name = "Cimler"
-	kok.add_to_group("cimler")
-	ebeveyn.add_child(kok)
-
-	# FAZ C: cim 200 m'lik dunyaya yayilir. Patika, koy ve
-	# buyuk kulenin uzerine cim konmaz.
-	var yerlesti := 0
-	var deneme := 0
-	while yerlesti < CIM_SAYISI and deneme < 900:
-		deneme += 1
-		var x := rastgele.randf_range(-90.0, 90.0)
-		var z := rastgele.randf_range(-95.0, 70.0)
-		# Dogdugumuz yerin cevresini bos birak.
-		if Vector2(x, z).length() < 5.0:
-			continue
-		# Patika koridoru bos kalsin.
-		if absf(x) < 4.0 and z < 9.0 and z > -73.0:
-			continue
-		# Koyun icini bos birak.
-		if z < -4.0 and z > -62.0 and absf(x) < 17.0:
-			continue
-		# Buyuk kulenin ve rampanin cevresini bos birak.
-		if Vector2(x, z).distance_to(Vector2(0.0, -82.0)) < 18.0:
-			continue
-		_tutam_ekle(kok, Vector3(x, 0.0, z), rastgele)
-		yerlesti += 1
-
-
-static func _tutam_ekle(ebeveyn: Node, konum: Vector3,
-		rastgele: RandomNumberGenerator) -> void:
-	var tutam := Node3D.new()
-	tutam.position = konum
-	tutam.rotation_degrees.y = rastgele.randf_range(0.0, 360.0)
-	ebeveyn.add_child(tutam)
-
-	# Yesilin tonu her tutamda biraz farkli olsun.
-	var renk := Color(
-		rastgele.randf_range(0.18, 0.30),
-		rastgele.randf_range(0.38, 0.55),
-		rastgele.randf_range(0.12, 0.22))
-	var malzeme := ShaderMaterial.new()
-	malzeme.shader = RUZGAR_SHADER
-	malzeme.set_shader_parameter("renk", renk)
-	malzeme.set_shader_parameter("salinim", rastgele.randf_range(0.06, 0.12))
-	malzeme.set_shader_parameter("hiz", rastgele.randf_range(1.2, 2.0))
-	malzeme.set_shader_parameter("boy", 0.85)
-
-	for i in 3:
-		var duzlem := PlaneMesh.new()
-		duzlem.size = Vector2(0.5, 0.85)
-		var parca := MeshInstance3D.new()
-		parca.mesh = duzlem
-		parca.position.y = 0.42
-		parca.rotation_degrees.y = float(i) * 60.0
-		parca.material_override = malzeme
-		tutam.add_child(parca)
-
-
-# ============================================================
-# AGAC: govde (fizik) + iki yaprak kumesi (ruzgarda salinir).
-# ============================================================
-static func _agaclari_olustur(ebeveyn: Node) -> void:
-	# FAZ C: baslangic cevresindeki sabit agaclar.
-	# Yolun, koyun ve kulenin onunu kapatmaz.
+# --- Baslangic agaclarini siraya koy (cim ayri cagrilir) ---
+static func olustur(_ebeveyn: Node) -> void:
+	_bekleyen.clear()
 	var yerler := [
 		Vector3(12.0, 0.0, 6.0), Vector3(-12.0, 0.0, 9.0),
 		Vector3(17.0, 0.0, 13.0), Vector3(-17.0, 0.0, 15.0),
 	]
+	for yer in yerler:
+		agac_ekle(null, yer)
+
+
+# --- Tek agac istegi (hemen cizilmez, sonra toplu cizilir) ---
+static func agac_ekle(_ebeveyn: Node, konum: Vector3) -> void:
+	_bekleyen.append(konum)
+
+
+# --- Butun agaclari iki MultiMesh olarak ciz ---
+static func agaclari_olustur(ebeveyn: Node) -> void:
+	if ebeveyn == null or _bekleyen.is_empty():
+		return
+	var kok := Node3D.new()
+	kok.name = "Agaclar"
+	kok.add_to_group("agaclar")
+	ebeveyn.add_child(kok)
+
+	var govde_mesh := CylinderMesh.new()
+	govde_mesh.top_radius = 0.19
+	govde_mesh.bottom_radius = 0.30
+	govde_mesh.height = 1.0
+	govde_mesh.radial_segments = 6
+	govde_mesh.rings = 1
+
+	var yaprak_mesh := SphereMesh.new()
+	yaprak_mesh.radius = 1.0
+	yaprak_mesh.height = 2.0
+	yaprak_mesh.radial_segments = 6
+	yaprak_mesh.rings = 3
+
+	var govde_mm := MultiMesh.new()
+	govde_mm.transform_format = MultiMesh.TRANSFORM_3D
+	govde_mm.mesh = govde_mesh
+	govde_mm.instance_count = _bekleyen.size()
+
+	var yaprak_mm := MultiMesh.new()
+	yaprak_mm.transform_format = MultiMesh.TRANSFORM_3D
+	yaprak_mm.use_colors = true
+	yaprak_mm.mesh = yaprak_mesh
+	yaprak_mm.instance_count = _bekleyen.size() * 2
+
 	var rastgele := RandomNumberGenerator.new()
 	rastgele.seed = TOHUM + 1
-	for yer in yerler:
-		_agac_ekle(ebeveyn, yer, rastgele)
+	for i in _bekleyen.size():
+		var konum: Vector3 = _bekleyen[i]
+		rastgele.seed = int(absf(konum.x) * 31.0 + absf(konum.z) * 17.0) + 1
+		var govde_boyu := rastgele.randf_range(2.4, 3.2)
+		var kalinlik := rastgele.randf_range(0.85, 1.15)
+		var yatay_donus := rastgele.randf_range(0.0, TAU)
 
+		# 1) Govde: taban y=0, boy kadar yukari.
+		var govde_basis := Basis(Vector3.UP, yatay_donus).scaled(
+			Vector3(kalinlik, govde_boyu, kalinlik))
+		govde_mm.set_instance_transform(i,
+			Transform3D(govde_basis, konum + Vector3.UP * govde_boyu * 0.5))
 
-static func _agac_ekle(ebeveyn: Node, konum: Vector3,
-		rastgele: RandomNumberGenerator) -> void:
-	var agac := Node3D.new()
-	agac.name = "Agac"
-	agac.add_to_group("agaclar")
-	agac.position = konum
-	agac.add_to_group("agaclar")
-	ebeveyn.add_child(agac)
+		# 2) Yapraklar: iki duzensiz kume, asimetrik konum.
+		var renk := Palet.ton("yosun", int(konum.x * 13.0 + konum.z * 29.0), 0.09)
+		for j in 2:
+			var yaricap := (1.45 - float(j) * 0.28) * kalinlik
+			var basis := Basis(Vector3.UP,
+				rastgele.randf_range(0.0, TAU)).scaled(Vector3(
+				yaricap * rastgele.randf_range(0.9, 1.25),
+				yaricap * rastgele.randf_range(0.75, 1.05),
+				yaricap * rastgele.randf_range(0.9, 1.25)))
+			var konum2 := konum + Vector3(
+				rastgele.randf_range(-0.35, 0.35) * kalinlik,
+				govde_boyu + 0.85 + float(j) * 0.55,
+				rastgele.randf_range(-0.35, 0.35) * kalinlik)
+			yaprak_mm.set_instance_transform(i * 2 + j,
+				Transform3D(basis, konum2))
+			yaprak_mm.set_instance_color(i * 2 + j,
+				renk.lightened(float(j) * 0.04))
 
-	# 1) Govde: fiziksel silindir + ahsap doku
-	var govde_boyu := rastgele.randf_range(2.4, 3.2)
-	var govde := StaticBody3D.new()
-	var sekil := CylinderShape3D.new()
-	sekil.radius = 0.26
-	sekil.height = govde_boyu
-	var carpisma := CollisionShape3D.new()
-	carpisma.shape = sekil
-	carpisma.position.y = govde_boyu * 0.5
-	govde.add_child(carpisma)
+		# 3) Carpisma: ince silindir (oyuncu icinden gecemez).
+		var govde := StaticBody3D.new()
+		govde.name = "AgacGovde"
+		var sekil := CylinderShape3D.new()
+		sekil.radius = 0.26 * kalinlik
+		sekil.height = govde_boyu
+		var carpisma := CollisionShape3D.new()
+		carpisma.shape = sekil
+		carpisma.position = Vector3(0.0, govde_boyu * 0.5, 0.0)
+		govde.position = konum
+		govde.add_child(carpisma)
+		kok.add_child(govde)
 
-	var silindir := CylinderMesh.new()
-	silindir.top_radius = 0.18
-	silindir.bottom_radius = 0.28
-	silindir.height = govde_boyu
-	silindir.radial_segments = 8
-	var govde_mesh := MeshInstance3D.new()
-	govde_mesh.mesh = silindir
-	govde_mesh.position.y = govde_boyu * 0.5
-	govde_mesh.material_override = Dokular.ahsap()
-	govde.add_child(govde_mesh)
-	agac.add_child(govde)
+	# Govde MultiMesh.
+	var govde_dugum := MultiMeshInstance3D.new()
+	govde_dugum.name = "AgacGovdeleri"
+	govde_dugum.multimesh = govde_mm
+	govde_dugum.material_override = Dokular.ahsap()
+	govde_dugum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	govde_dugum.visibility_range_end = 170.0
+	kok.add_child(govde_dugum)
 
-	# 2) Yapraklar: iki kure, ruzgar shader'i
-	var yaprak_renk := Color(
-		rastgele.randf_range(0.16, 0.24),
-		rastgele.randf_range(0.32, 0.44),
-		rastgele.randf_range(0.12, 0.18))
+	# Yaprak MultiMesh: ruzgar shader'i.
 	var malzeme := ShaderMaterial.new()
 	malzeme.shader = RUZGAR_SHADER
-	malzeme.set_shader_parameter("renk", yaprak_renk)
+	malzeme.set_shader_parameter("renk", Color.WHITE)
 	malzeme.set_shader_parameter("salinim", 0.10)
 	malzeme.set_shader_parameter("hiz", 0.9)
 	malzeme.set_shader_parameter("boy", 1.1)
+	var yaprak_dugum := MultiMeshInstance3D.new()
+	yaprak_dugum.name = "AgacYapraklari"
+	yaprak_dugum.multimesh = yaprak_mm
+	yaprak_dugum.material_override = malzeme
+	yaprak_dugum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	yaprak_dugum.visibility_range_end = 170.0
+	kok.add_child(yaprak_dugum)
 
-	for i in 2:
-		var kure := SphereMesh.new()
-		kure.radius = 1.35 - float(i) * 0.22
-		kure.height = kure.radius * 2.0
-		kure.radial_segments = 10
-		kure.rings = 5
-		var yaprak := MeshInstance3D.new()
-		yaprak.mesh = kure
-		yaprak.position = Vector3(
-			rastgele.randf_range(-0.25, 0.25),
-			govde_boyu + 0.9 + float(i) * 0.55,
-			rastgele.randf_range(-0.25, 0.25))
-		yaprak.material_override = malzeme
-		agac.add_child(yaprak)
+	_bekleyen.clear()
+
+
+static func agac_sayisi() -> int:
+	return _bekleyen.size()

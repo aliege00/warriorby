@@ -1,4 +1,5 @@
 extends RefCounted
+const MESH_BIRLESTIR := preload("res://scripts/dunya/mesh_birlestir.gd")
 # ============================================================
 # FAZ C: KÖY
 #
@@ -78,7 +79,8 @@ static func _meydan_olustur(ebeveyn: Node) -> void:
 	var plaka := MeshInstance3D.new()
 	plaka.name = "Meydan"
 	plaka.mesh = kutu
-	plaka.position = Vector3(MEYDAN.x, 0.03, MEYDAN.y)
+	# FAZ E: yerden 3 cm yukarıda durur; zeminle z-fighting olmaz.
+	plaka.position = Vector3(MEYDAN.x, 0.06, MEYDAN.y)
 	plaka.material_override = Dokular.tas(true)
 	ebeveyn.add_child(plaka)
 
@@ -100,7 +102,9 @@ static func _ev_olustur(ebeveyn: Node, veri: Dictionary, ad: String) -> void:
 	var g: float = veri["g"]
 	var d: float = veri["d"]
 	var h: float = veri["h"]
+	var tohum := int(absf(konum.x * 7.0 + konum.y * 13.0)) + 1
 	var cati_rengi: Color = CATI_RENKLERI[int(veri.get("cati", 0)) % CATI_RENKLERI.size()]
+	cati_rengi = cati_rengi.lightened(float(tohum % 7) * 0.015)
 
 	var ev := Node3D.new()
 	ev.name = ad
@@ -121,8 +125,10 @@ static func _ev_olustur(ebeveyn: Node, veri: Dictionary, ad: String) -> void:
 	govde.add_child(kutu)
 	ev.add_child(govde)
 
-	# 2) Taş duvarlar.
-	_parca(ev, Vector3(0.0, h * 0.5, 0.0), Vector3(g, h, d), Dokular.tas(false))
+	# 2) Taş duvarlar. FAZ E: her ev biraz farklı taş tonunda.
+	var duvar_tonu := Palet.ton("tas", tohum, 0.07)
+	_parca(ev, Vector3(0.0, h * 0.5, 0.0), Vector3(g, h, d),
+		Dokular.tas_renk(duvar_tonu))
 
 	# 3) Ahşap köşe kirişleri ve üst kuşak.
 	var ahsap := Dokular.ahsap()
@@ -169,9 +175,12 @@ static func _ev_olustur(ebeveyn: Node, veri: Dictionary, ad: String) -> void:
 	_pencere(ev, Vector3(g * 0.5 + 0.02, 1.6, 0.0), 0.72, 0.8)
 
 	# 8) Pencere altı çiçek kutuları: küçük renk dokunuşları.
-	var yesil := Dokular.kumas(Color(0.20, 0.31, 0.16))
+	var yesil := Dokular.kumas(Palet.ton("yosun", tohum + 3, 0.05))
 	_parca(ev, Vector3(-g * 0.30, 1.24, d * 0.5 + 0.10), Vector3(0.92, 0.16, 0.24), yesil)
 	_parca(ev, Vector3(g * 0.30, 1.24, d * 0.5 + 0.10), Vector3(0.92, 0.16, 0.24), yesil)
+
+	# 9) FAZ E: bütün statik parçaları tek mesh'e birleştir.
+	MESH_BIRLESTIR.birlestir(ev)
 
 
 # --- Han: evden büyük, iki katlı görünümlü, tabelalı yapı ---
@@ -216,6 +225,8 @@ static func _han_olustur(ebeveyn: Node) -> void:
 	_pencere(han, Vector3(-2.0, 2.9, d * 0.5 + 0.02), 0.8, 0.7)
 	_pencere(han, Vector3(0.0, 2.9, d * 0.5 + 0.02), 0.8, 0.7)
 	_pencere(han, Vector3(2.0, 2.9, d * 0.5 + 0.02), 0.8, 0.7)
+	# FAZ E: hanın parçalarını da birleştir.
+	MESH_BIRLESTIR.birlestir(han)
 
 
 # --- Kuyu: taş bilezik, kova direkleri ve küçük çatı ---

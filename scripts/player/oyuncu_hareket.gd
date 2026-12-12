@@ -63,6 +63,12 @@ const BLOK_ITME := 1.2             # blokta çok küçük geri itilme
 const PARLAMA_SURESI := 0.12       # beyaz parlamanın süresi (saniye)
 const OLU_BEKLEME := 1.2           # ölünce yeniden doğma süresi (saniye)
 
+# --- FAZ E: zemin takibi ve küçük basamaklar ---
+const BASAMAK_YUKSEKLIGI := 0.35   # bu kadar yükseklikteki basamak otomatik çıkar
+const EGIM_SINIRI := 48.0          # derece: bundan dik yüzeyde kayar
+const ZEMINE_YAPISMA := 0.5        # metre: bayırdan inerken yere yapış
+const GOVDE_YARICAP := 0.4         # metre: kapsül yarıçapı (basamak denemesi)
+
 # --- FAZ A: STAMINA (dayanıklılık) ayarları ---
 # Stamina SADECE koşmayı etkiler. Kılıç savurma ve blok harcamaz.
 const MAKS_DAYANIKLILIK := 100.0
@@ -108,6 +114,12 @@ var _kosma_kilidi := 0.0           # stamina bitince kısa kilit
 
 func _ready() -> void:
 	_baslangic_konum = global_position
+	# FAZ E: toprak ve taş üstünde titremesiz yürüyüş.
+	floor_snap_length = ZEMINE_YAPISMA
+	floor_max_angle = deg_to_rad(EGIM_SINIRI)
+	floor_stop_on_slope = true
+	floor_constant_speed = true
+	slide_on_ceiling = true
 	# Birinci şahısta kendi gövdemiz görünmez (kılıç ve eller görünür).
 	if govde_mesh != null and BIRINCI_SAHIS:
 		govde_mesh.visible = false
@@ -189,6 +201,10 @@ func _physics_process(delta: float) -> void:
 	var sag := Vector3(cos(yaw), 0.0, -sin(yaw))      # kameranın sağı
 	var yon3 := (ileri * giris.y + sag * giris.x).normalized()
 
+	# FAZ E: küçük taş basamaklarını otomatik çık.
+	if is_on_floor() and guc > OLU_BOLGE and yon3.length() > 0.01:
+		_basamak_dene(yon3)
+
 	# 7) Hız: hedef hıza ivmeyle yaklaş (anında durma / anında hızlanma yok).
 	#    Yürürken hız SADECE YURUME_HIZI'dir; joystick itişi bunu artırmaz.
 	var hedef_hiz := yon3 * hiz * guc
@@ -219,6 +235,21 @@ func _physics_process(delta: float) -> void:
 			hedef_aci,
 			clampf(DONUS_HIZI * delta, 0.0, 1.0)
 		)
+
+
+# --- FAZ E: küçük basamak çıkma ---
+# Yol tıkalıysa kısa bir yukarı deneme yapar. Yükseklik
+# BASAMAK_YUKSEKLIGI'ndan fazlaysa geçemez (duvar sayılır).
+func _basamak_dene(yon: Vector3) -> void:
+	var adim := yon.normalized() * (GOVDE_YARICAP + 0.08)
+	if not test_move(global_transform, adim):
+		return
+	var yukari := Vector3.UP * BASAMAK_YUKSEKLIGI
+	var deneme := global_transform.translated(yukari)
+	if test_move(deneme, adim):
+		return
+	global_position = deneme.origin + adim * 0.55
+	velocity.y = 0.0
 
 
 # --- FAZ A: Stamina sadece koşarken azalır, durunca dolar. ---

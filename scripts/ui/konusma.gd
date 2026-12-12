@@ -9,9 +9,9 @@ extends Control
 
 signal kapandi
 
-const RENK_ALTIN := Color(0.95, 0.80, 0.35)
-const RENK_YAZI := Color(0.93, 0.93, 0.96)
-const RENK_SOLUK := Color(0.70, 0.72, 0.78)
+const RENK_ALTIN := Color(0.72, 0.62, 0.38)
+const RENK_YAZI := Color(0.86, 0.83, 0.75)
+const RENK_SOLUK := Color(0.62, 0.61, 0.57)
 const PANEL_YUKSEKLIK := 270.0
 
 var _ad_yazisi: Label

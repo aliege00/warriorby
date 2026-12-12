@@ -1,152 +1,177 @@
 extends RefCounted
 class_name Dokular
 # ============================================================
-# FAZ 3: Dokular ve PBR malzemeler.
+# FAZ E: PS1 DOKULARI VE MALZEMELERI
 #
-# assets/dokular/ icinde ambientCG'den indirilmis gercek PBR
-# dokulari var (renk, normal, puruzluluk, AO). Dosya bulunamazsa
-# ayni islevi goren prosedurel (NoiseTexture2D) doku uretilir.
+# Butun dunya malzemeleri tek bir shader kullanir (ps1_dunya):
+#   - Dokular 128 piksele indirilir, nearest filtre ile keskin kalir.
+#   - Normal/AO haritalari kapatildi; PS1 doneminde yoktu.
+#   - Triplanar kaplama: kutu, duvar ve kaya her yonden dogru.
+#   - Her yuzey blogunda hafif ton farki (el boyamasi hissi).
+#   - Kokse titremesi ve afin doku Ayarlar'dan acilir.
 #
-# Butun malzemeler triplanar kaplanir; boylece kutu, duvar ve
-# kayalar her yonden dogru gorunur.
-#
-# Kaynak ve lisans: assets/KAYNAKLAR.md
+# Renkler scripts/ui/palet.gd icindeki tek paletten gelir.
 # ============================================================
 
-const DOKU_BOYU := 256          # prosedurel yedek dokunun boyu
-const BUMP_GUCU := 6.0
+const PS1_SHADER := preload("res://shaders/ps1_dunya.gdshader")
+const PS1_DOKU_BOYU := 128       # dokular bu boyuta indirilir
+const DOKU_BOYU := 64            # yedek prosedurel dokunun boyu
 
 static var _onbellek: Dictionary = {}
+static var _malzemeler: Array = []
+static var _snap := 0.0
+static var _afin := 0.0
 
 
 # ============================================================
-# GERCEK DOKULAR (assets/dokular/*.jpg)
+# DOKU YUKLEME
 # ============================================================
-# ad: "cim", "tas", "ahsap", ...  olcek: dokunun dunya boyu
-# renk: istege bagli renk carpani (kumas/zirh icin)
-static func _pbr(ad: String, dosya: String, olcek: float, metalik: float,
-		puruzluluk: float, renk: Color = Color.WHITE) -> StandardMaterial3D:
-	var anahtar := "%s_%d_%d_%d_%d" % [ad, int(renk.r * 9), int(renk.g * 9),
-		int(renk.b * 9), int(olcek * 100)]
+# 512 px kaynak dokuyu 128 px'e indirir ve mipmap uretir.
+# Dosya yoksa prosedurel yedek doku uretilir.
+static func _doku_yukle(dosya: String) -> Texture2D:
+	var anahtar := "doku_" + dosya
 	if _onbellek.has(anahtar):
-		return _onbellek[anahtar] as StandardMaterial3D
-
-	var malzeme := StandardMaterial3D.new()
-	var renk_yolu := "res://assets/dokular/%s_renk.jpg" % dosya
-	if ResourceLoader.exists(renk_yolu):
-		malzeme.albedo_texture = load(renk_yolu)
-		malzeme.albedo_color = renk
-		var normal_yolu := "res://assets/dokular/%s_normal.jpg" % dosya
-		if ResourceLoader.exists(normal_yolu):
-			malzeme.normal_enabled = true
-			malzeme.normal_texture = load(normal_yolu)
-			malzeme.normal_scale = 0.8
-		var puruz_yolu := "res://assets/dokular/%s_puruz.jpg" % dosya
-		if ResourceLoader.exists(puruz_yolu):
-			malzeme.roughness_texture = load(puruz_yolu)
-			malzeme.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		var ao_yolu := "res://assets/dokular/%s_ao.jpg" % dosya
-		if ResourceLoader.exists(ao_yolu):
-			malzeme.ao_enabled = true
-			malzeme.ao_texture = load(ao_yolu)
-			malzeme.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	else:
-		# Yedek: prosedurel doku.
-		malzeme.albedo_texture = _gurultu(ad + "_a", renk.darkened(0.25),
-			renk.lightened(0.2), false, 3)
-		malzeme.normal_enabled = true
-		malzeme.normal_texture = _gurultu(ad + "_n", Color.BLACK, Color.WHITE,
-			true, 3)
-		malzeme.roughness_texture = _gurultu(ad + "_r", Color(0.4, 0.4, 0.4),
-			Color.WHITE, false, 9)
-
-	malzeme.metallic = metalik
-	malzeme.roughness = puruzluluk
-
-	# Triplanar: UV gerekmez, dokuyu dunya uzayinda kaplar.
-	malzeme.uv1_triplanar = true
-	malzeme.uv1_world_triplanar = true
-	malzeme.uv1_scale = Vector3(olcek, olcek, olcek)
-
-	_onbellek[anahtar] = malzeme
-	return malzeme
+		return _onbellek[anahtar] as Texture2D
+	var yol := "res://assets/dokular/%s.jpg" % dosya
+	var sonuc: Texture2D = null
+	if ResourceLoader.exists(yol):
+		var kaynak := load(yol)
+		if kaynak is Texture2D:
+			var resim: Image = (kaynak as Texture2D).get_image()
+			if resim != null:
+				if resim.is_compressed():
+					resim.decompress()
+				resim.resize(PS1_DOKU_BOYU, PS1_DOKU_BOYU,
+					Image.INTERPOLATE_BILINEAR)
+				resim.generate_mipmaps()
+				sonuc = ImageTexture.create_from_image(resim)
+			else:
+				sonuc = kaynak
+	if sonuc == null:
+		sonuc = _gurultu(dosya, Palet.renk("tas").darkened(0.2),
+			Palet.renk("tas").lightened(0.1), 3)
+	_onbellek[anahtar] = sonuc
+	return sonuc
 
 
-# --- Prosedurel yedek doku ---
-static func _gurultu(ad: String, renk_a: Color, renk_b: Color, normal: bool,
-		tohum: int) -> NoiseTexture2D:
-	var anahtar := ad + ("_n" if normal else "_a")
+static func _gurultu(ad: String, renk_a: Color, renk_b: Color,
+		tohum: int) -> Texture2D:
+	var anahtar := "gurultu_%s_%d" % [ad, tohum]
 	if _onbellek.has(anahtar):
-		return _onbellek[anahtar] as NoiseTexture2D
-
+		return _onbellek[anahtar] as Texture2D
 	var gurultu := FastNoiseLite.new()
 	gurultu.seed = tohum
-	gurultu.frequency = 0.9
+	gurultu.frequency = 0.16
 	gurultu.fractal_type = FastNoiseLite.FRACTAL_FBM
-	gurultu.fractal_octaves = 4
-	gurultu.fractal_gain = 0.55
-
-	var doku := NoiseTexture2D.new()
-	doku.width = DOKU_BOYU
-	doku.height = DOKU_BOYU
-	doku.seamless = true
-	doku.generate_mipmaps = true
-	doku.noise = gurultu
-	if normal:
-		doku.as_normal_map = true
-		doku.bump_strength = BUMP_GUCU
-	else:
-		var renk_gecisi := Gradient.new()
-		renk_gecisi.set_color(0, renk_a)
-		renk_gecisi.set_color(1, renk_b)
-		doku.color_ramp = renk_gecisi
+	gurultu.fractal_octaves = 3
+	var resim := Image.create(PS1_DOKU_BOYU, PS1_DOKU_BOYU, false, Image.FORMAT_RGB8)
+	for y in PS1_DOKU_BOYU:
+		for x in PS1_DOKU_BOYU:
+			var n := (gurultu.get_noise_2d(float(x), float(y)) + 1.0) * 0.5
+			resim.set_pixel(x, y, renk_a.lerp(renk_b, n))
+	var doku := ImageTexture.create_from_image(resim)
 	_onbellek[anahtar] = doku
 	return doku
 
 
 # ============================================================
+# MALZEME URETIMI
+# ============================================================
+static func _ps1(ad: String, dosya: String, olcek: float, ton: Color,
+		puruzluluk: float = 0.95) -> ShaderMaterial:
+	var anahtar := "%s_%d_%d_%d_%d" % [ad,
+		int(ton.r * 255.0), int(ton.g * 255.0), int(ton.b * 255.0),
+		int(olcek * 100.0)]
+	if _onbellek.has(anahtar):
+		return _onbellek[anahtar] as ShaderMaterial
+
+	var malzeme := ShaderMaterial.new()
+	malzeme.shader = PS1_SHADER
+	malzeme.set_shader_parameter("doku", _doku_yukle(dosya))
+	malzeme.set_shader_parameter("doku_olcek", 1.0 / maxf(olcek, 0.01))
+	malzeme.set_shader_parameter("renk", ton)
+	malzeme.set_shader_parameter("puruzluluk", puruzluluk)
+	malzeme.set_shader_parameter("snap", _snap)
+	malzeme.set_shader_parameter("afin", _afin)
+	_onbellek[anahtar] = malzeme
+	_malzemeler.append(malzeme)
+	return malzeme
+
+
+# --- Kokse titremesi ve afin doku anahtarlari (Ayarlar) ---
+static func ps1_ayarla(snap: bool, afin: bool) -> void:
+	_snap = 1.0 if snap else 0.0
+	_afin = 1.0 if afin else 0.0
+	for m in _malzemeler:
+		if m != null and is_instance_valid(m):
+			m.set_shader_parameter("snap", _snap)
+			m.set_shader_parameter("afin", _afin)
+
+
+# ============================================================
 # HAZIR MALZEMELER
 # ============================================================
-static func tas(koyu: bool = false) -> StandardMaterial3D:
-	if koyu:
-		return _pbr("tas_koyu", "tas", 0.35, 0.0, 0.9, Color(0.62, 0.62, 0.66))
-	return _pbr("tas", "tas", 0.3, 0.0, 0.85)
+static func tas(koyu: bool = false) -> ShaderMaterial:
+	var ton: Color = Palet.renk("tas_koyu") if koyu else Palet.renk("tas")
+	return _ps1("tas", "tas", 0.32, ton, 0.95)
 
 
-static func cim() -> StandardMaterial3D:
-	return _pbr("cim", "cim", 0.18, 0.0, 0.95)
+static func cim() -> ShaderMaterial:
+	return _ps1("cim", "cim", 0.22, Palet.renk("yosun"), 1.0)
 
 
-static func toprak() -> StandardMaterial3D:
-	return _pbr("toprak", "toprak", 0.25, 0.0, 1.0)
+static func toprak() -> ShaderMaterial:
+	return _ps1("toprak", "toprak", 0.3, Palet.renk("toprak_acik"), 1.0)
 
 
-static func ahsap() -> StandardMaterial3D:
-	return _pbr("ahsap", "ahsap", 0.4, 0.0, 0.8)
+static func ahsap() -> ShaderMaterial:
+	return _ps1("ahsap", "ahsap", 0.45, Palet.renk("ahsap"), 0.92)
 
 
-static func deri() -> StandardMaterial3D:
-	return _pbr("deri", "deri", 0.5, 0.0, 0.75)
+static func deri() -> ShaderMaterial:
+	return _ps1("deri", "deri", 0.5, Palet.renk("deri"), 0.9)
 
 
-static func kumas(renk: Color) -> StandardMaterial3D:
+static func kumas(renk: Color) -> ShaderMaterial:
+	var ton := renk
+	ton.s = minf(ton.s, 0.42)
+	ton = ton.lightened(0.08)
 	var ad := "kumas_%d_%d_%d" % [
-		int(renk.r * 255.0), int(renk.g * 255.0), int(renk.b * 255.0)]
-	var acik := renk.lightened(0.35)
-	# Gercek kumas dokusu varsa onu kullan, yoksa prosedurel.
-	return _pbr(ad, "kumas", 0.75, 0.0, 0.9, acik)
+		int(ton.r * 255.0), int(ton.g * 255.0), int(ton.b * 255.0)]
+	return _ps1(ad, "kumas", 0.75, ton, 0.96)
 
 
-static func zirh(renk: Color = Color(0.55, 0.57, 0.63)) -> StandardMaterial3D:
+static func zirh(renk: Color = Color(0.55, 0.57, 0.63)) -> ShaderMaterial:
+	var ton := renk
+	ton.s = minf(ton.s, 0.3)
 	var ad := "zirh_%d_%d_%d" % [
-		int(renk.r * 255.0), int(renk.g * 255.0), int(renk.b * 255.0)]
-	return _pbr(ad, "metal", 0.9, 0.75, 0.35, renk)
+		int(ton.r * 255.0), int(ton.g * 255.0), int(ton.b * 255.0)]
+	return _ps1(ad, "metal", 0.9, ton, 0.55)
 
 
-static func metal() -> StandardMaterial3D:
-	return _pbr("metal", "metal", 1.1, 0.85, 0.3)
+static func metal() -> ShaderMaterial:
+	return _ps1("metal", "metal", 1.1, Palet.renk("tas_koyu"), 0.55)
+
+
+# --- Çeşitlilik: aynı dokunun farklı tonu (her ev biraz farklı) ---
+static func tas_renk(renk: Color) -> ShaderMaterial:
+	var ton := renk
+	ton.s = minf(ton.s, 0.4)
+	return _ps1("tas_ozel_%d" % int(ton.r * 255.0 + ton.g * 127.0 + ton.b * 31.0),
+		"tas", 0.32, ton, 0.95)
+
+
+static func ahsap_renk(renk: Color) -> ShaderMaterial:
+	var ton := renk
+	ton.s = minf(ton.s, 0.4)
+	return _ps1("ahsap_ozel_%d" % int(ton.r * 255.0 + ton.g * 127.0 + ton.b * 31.0),
+		"ahsap", 0.45, ton, 0.92)
 
 
 # --- Testler icin ---
 static func malzeme_sayisi() -> int:
-	return _onbellek.size()
+	return _malzemeler.size()
+
+
+static func docku_boyu() -> int:
+	return PS1_DOKU_BOYU

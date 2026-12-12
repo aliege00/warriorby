@@ -163,7 +163,7 @@ var _kalkan: MeshInstance3D = null    # sol koldaki kalkan
 var _bari: Node3D
 var _bar_dolgu: MeshInstance3D
 var _goz_malzeme: StandardMaterial3D
-var _parlayanlar: Array[StandardMaterial3D] = []
+var _parlayanlar: Array[Material] = []
 var _parlayan_renkler: Array[Color] = []
 
 # --- Durum ---
@@ -262,10 +262,10 @@ func _model_olustur() -> void:
 	# Vuruşta parlayacak malzemeler. Her düşmanın kendi kopyası var.
 	var mallar: Array = sonuc["malzemeler"]
 	for i in mini(2, mallar.size()):
-		var m := mallar[i] as StandardMaterial3D
+		var m: Material = mallar[i]
 		if m != null:
 			_parlayanlar.append(m)
-			_parlayan_renkler.append(m.albedo_color)
+			_parlayan_renkler.append(_malzeme_rengi(m))
 
 	# Gözler: sakin sarı; oyuncuyu fark edince kırmızıya döner.
 	_goz_malzeme = StandardMaterial3D.new()
@@ -284,9 +284,9 @@ func _model_olustur() -> void:
 # --- Sol koldaki kalkan: tahta + demir kenar + göbek ---
 func _kalkan_olustur() -> void:
 	# FAZ B: yuvarlak ahşap kalkan, demir çember ve göbek.
-	var tahta := Dokular.ahsap().duplicate() as StandardMaterial3D
-	var demir := Dokular.zirh(Color(0.5, 0.51, 0.55)).duplicate() as StandardMaterial3D
-	var deri := Dokular.deri().duplicate() as StandardMaterial3D
+	var tahta: Material = Dokular.ahsap().duplicate()
+	var demir: Material = Dokular.zirh(Color(0.5, 0.51, 0.55)).duplicate()
+	var deri: Material = Dokular.deri().duplicate()
 
 	var disk := _silindir(_dirsek_sol, 0.30, 0.30, 0.05,
 		Vector3(-0.05, -0.38, -0.10), tahta)
@@ -1143,9 +1143,9 @@ func _parlama_guncelle(delta: float) -> void:
 	_parlama = maxf(_parlama - delta, 0.0)
 	for i in _parlayanlar.size():
 		if _parlama > 0.0:
-			_parlayanlar[i].albedo_color = Color(1.0, 1.0, 1.0)
+			_malzeme_rengi_ayarla(_parlayanlar[i], Color(1.0, 1.0, 1.0))
 		else:
-			_parlayanlar[i].albedo_color = _parlayan_renkler[i]
+			_malzeme_rengi_ayarla(_parlayanlar[i], _parlayan_renkler[i])
 
 
 # --- Göz rengi: sakin sarı, öfkeli kırmızı ---
@@ -1206,8 +1206,26 @@ func _isiksiz_malzeme(renk: Color) -> StandardMaterial3D:
 	return malzeme
 
 
+# FAZ E: malzeme ShaderMaterial veya StandardMaterial3D olabilir.
+func _malzeme_rengi(m: Material) -> Color:
+	if m is ShaderMaterial:
+		var c = (m as ShaderMaterial).get_shader_parameter("renk")
+		if c is Color:
+			return c
+	if m is StandardMaterial3D:
+		return (m as StandardMaterial3D).albedo_color
+	return Color.WHITE
+
+
+func _malzeme_rengi_ayarla(m: Material, renk: Color) -> void:
+	if m is ShaderMaterial:
+		(m as ShaderMaterial).set_shader_parameter("renk", renk)
+	elif m is StandardMaterial3D:
+		(m as StandardMaterial3D).albedo_color = renk
+
+
 func _kutu(ebeveyn: Node3D, boyut: Vector3, konum: Vector3,
-		malzeme: StandardMaterial3D) -> MeshInstance3D:
+		malzeme: Material) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = boyut
 	var parca := MeshInstance3D.new()
@@ -1219,7 +1237,7 @@ func _kutu(ebeveyn: Node3D, boyut: Vector3, konum: Vector3,
 
 
 func _kure(ebeveyn: Node3D, yaricap: float, konum: Vector3,
-		malzeme: StandardMaterial3D) -> MeshInstance3D:
+		malzeme: Material) -> MeshInstance3D:
 	var mesh := SphereMesh.new()
 	mesh.radius = yaricap
 	mesh.height = yaricap * 2.0
@@ -1234,7 +1252,7 @@ func _kure(ebeveyn: Node3D, yaricap: float, konum: Vector3,
 
 
 func _silindir(ebeveyn: Node3D, ust: float, alt: float, boy: float,
-		konum: Vector3, malzeme: StandardMaterial3D) -> MeshInstance3D:
+		konum: Vector3, malzeme: Material) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = ust
 	mesh.bottom_radius = alt

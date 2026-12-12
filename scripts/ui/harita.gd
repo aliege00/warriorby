@@ -154,9 +154,9 @@ func _ciz() -> void:
 			if not (konum is Vector2):
 				continue
 			var pos := merkez + Vector2(konum.x * olcek, konum.y * olcek)
-			var renk := Color(0.85, 0.72, 0.4)
+			var renk := Color(0.67, 0.56, 0.32)
 			if tamam is Array and i < tamam.size() and bool(tamam[i]):
-				renk = Color(0.55, 0.75, 0.45)
+				renk = Color(0.42, 0.52, 0.34)
 			# Kule simgesi: kare gövde + küçük mazgal çizgileri.
 			alan.draw_rect(Rect2(pos - Vector2(8.0, 8.0), Vector2(16.0, 16.0)), renk, true)
 			alan.draw_rect(Rect2(pos - Vector2(8.0, 8.0), Vector2(16.0, 16.0)),
@@ -190,7 +190,7 @@ func _ciz() -> void:
 				continue
 			var p = d.global_position
 			var pos := merkez + Vector2(p.x * olcek, p.z * olcek)
-			alan.draw_circle(pos, 3.5, Color(0.75, 0.25, 0.2))
+			alan.draw_circle(pos, 3.5, Color(0.50, 0.30, 0.25))
 
 	# --- 5) Toplanabilirler ---
 	var toplamalar = ana.get("toplamalar")
@@ -204,9 +204,9 @@ func _ciz() -> void:
 				tur = str(tur_val)
 			var p = t.global_position
 			var pos := merkez + Vector2(p.x * olcek, p.z * olcek)
-			var renk := Color(0.9, 0.78, 0.35)
+			var renk := Color(0.67, 0.56, 0.32)
 			if tur == "iksir":
-				renk = Color(0.45, 0.75, 0.45)
+				renk = Color(0.40, 0.50, 0.34)
 			alan.draw_circle(pos, 2.5, renk)
 
 	# --- 6) Oyuncu: yön oku ---
@@ -224,5 +224,5 @@ func _ciz() -> void:
 		var p1 := opos + ileri * tri
 		var p2 := opos - ileri * (tri * 0.6) + yan * (tri * 0.6)
 		var p3 := opos - ileri * (tri * 0.6) - yan * (tri * 0.6)
-		alan.draw_colored_polygon(PackedVector2Array([p1, p2, p3]), Color(0.36, 0.58, 0.9))
+		alan.draw_colored_polygon(PackedVector2Array([p1, p2, p3]), Palet.renk("koyu_mavi").lightened(0.1))
 		alan.draw_arc(opos, tri + 3.0, 0.0, TAU, 24, Color(0.88, 0.9, 0.95), 1.5)
