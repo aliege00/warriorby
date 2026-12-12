@@ -31,6 +31,13 @@ func _ready() -> void:
 
 	_model_olustur()
 	body_entered.connect(_giris)
+	# FAZ H: Ağaç ve maden kendi eşyasını düşürür. Bu eşyalar da
+	# oyuna bağlanmalı; yoksa envantere girmez. Ana sahne
+	# "oyun_kontrol" grubundadır.
+	if toplandi.get_connections().is_empty():
+		var kontrol := get_tree().get_first_node_in_group("oyun_kontrol")
+		if kontrol != null and kontrol.has_method("_toplandi"):
+			toplandi.connect(Callable(kontrol, "_toplandi"))
 
 
 # --- Görsel: altın = altın para, iksir = kırmızı şişe ---
@@ -39,7 +46,37 @@ func _model_olustur() -> void:
 	_mesh.name = "Model"
 	add_child(_mesh)
 
-	if tur == "iksir":
+	if tur == "odun":
+		# FAZ H: kesilmiş ağaçtan düşen kütükler.
+		var ahsap := _malzeme(Color(0.42, 0.29, 0.16), 0.7)
+		for i in 2:
+			var kutuk := CylinderMesh.new()
+			kutuk.top_radius = 0.09
+			kutuk.bottom_radius = 0.10
+			kutuk.height = 0.42
+			kutuk.radial_segments = 6
+			var parca := MeshInstance3D.new()
+			parca.mesh = kutuk
+			parca.position = Vector3(-0.06 + float(i) * 0.12, 0.0, 0.0)
+			parca.rotation_degrees.z = 90.0
+			parca.material_override = ahsap
+			_mesh.add_child(parca)
+		_mesh.position = Vector3(0.0, 0.55, 0.0)
+	elif tur == "cevher":
+		# FAZ H: madenden düşen cevher parçası.
+		var tas := BoxMesh.new()
+		tas.size = Vector3(0.28, 0.24, 0.26)
+		_mesh.mesh = tas
+		_mesh.material_override = _malzeme(Color(0.40, 0.38, 0.35), 0.65)
+		var damar := BoxMesh.new()
+		damar.size = Vector3(0.10, 0.10, 0.10)
+		var parca2 := MeshInstance3D.new()
+		parca2.mesh = damar
+		parca2.position = Vector3(0.08, 0.10, -0.10)
+		parca2.material_override = _malzeme(Color(0.60, 0.36, 0.16), 0.4)
+		_mesh.add_child(parca2)
+		_mesh.position = Vector3(0.0, 0.55, 0.0)
+	elif tur == "iksir":
 		var sis := CapsuleMesh.new()
 		sis.radius = 0.13
 		sis.height = 0.34

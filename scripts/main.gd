@@ -140,6 +140,13 @@ const BAYRAK_SHADER := preload("res://shaders/bayrak.gdshader")
 const GUN_DONGUSU_SCRIPT := preload("res://scripts/dunya/gun_dongusu.gd")
 const KOY_URETICI := preload("res://scripts/dunya/koy_uretici.gd")
 const DUNYA_DILIMI := preload("res://scripts/dunya/dunya_dilimi.gd")
+# --- FAZ H: para, işler ve dükkân ---
+const EKONOMI_SCRIPT := preload("res://scripts/ekonomi/ekonomi.gd")
+const IS_ISTASYONU_SCRIPT := preload("res://scripts/dunya/is_istasyonu.gd")
+const AGAC_IS_SCRIPT := preload("res://scripts/dunya/agac_is.gd")
+const CEVHER_SCRIPT := preload("res://scripts/dunya/cevher.gd")
+const DUKKAN_PANELI_SCRIPT := preload("res://scripts/ui/dukkan_paneli.gd")
+const ORS_OYUNU_SCRIPT := preload("res://scripts/ui/ors_oyunu.gd")
 const YAGMUR_SHADER := preload("res://shaders/yagmur.gdshader")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
@@ -465,6 +472,18 @@ var mini_harita: Control         # FAZ A: sağ üstteki mini harita
 var kapilar: Array = []          # FAZ A: animasyonlu kapılar
 var koyluler: Array = []         # FAZ B: köylüler
 
+# --- FAZ H: para, envanter, iş yerleri, dükkân ve örs ---
+var ekonomi = null                  # EKONOMI_SCRIPT örneği
+var is_istasyonlari: Array = []     # iş yerleri
+var _yakindaki_istasyon = null      # menzildeki iş yeri
+var is_dugmesi: Button              # ÇALIŞ / DÜKKÂN / ÖRS düğmesi
+var alet_dugmesi: Button            # kılıç / balta / kazma / çekiç
+var envanter_yazisi: Label
+var dukkan_paneli: Control
+var ors_oyunu: Control
+var _gun_no := 0
+var _son_saat := 0.0
+
 # --- FAZ D: konuşma, dostluk ve hikâye ---
 var sohbetler: Array = []         # her köylüyle kaç kez konuşuldu
 var konusma: Control              # konuşma paneli
@@ -509,7 +528,10 @@ var _siper_acik := false          # SİPER düğmesi basılı mı?
 
 
 func _ready() -> void:
+	# FAZ H: dünyadaki toplanabilir eşyalar bu düğüme bağlanır.
+	add_to_group("oyun_kontrol")
 	_ayarlari_yukle()             # Kayıtlı ayarları oku (menüden önce)
+	_ekonomi_kur()                # FAZ H: para ve beceri
 	_ps1_gorunum_olustur()        # Küçük ekran + CRT katmanı (önce kurulmalı)
 	_ortam_olustur()              # Gökyüzü + ortam ışığı
 	_zemin_olustur()              # Yürünebilir zemin
@@ -527,6 +549,7 @@ func _ready() -> void:
 	_kuleleri_olustur()           # FAZ C: tek büyük kule + rampalar + hedef
 	_kapilari_olustur()           # FAZ A: animasyonlu, çarpışmalı kapılar
 	_koyluleri_olustur()          # FAZ B: yumuşak modelli köylüler
+	_is_yerlerini_olustur()       # FAZ H: odun, maden, dükkân, demirci
 	_niyet_kur()                  # FAZ D2: niyet/duygu motoru
 	_mesaleleri_olustur()         # FAZ 7/8: her kulenin çevresinde meşaleler
 	# FAZ 4: rüzgarda sallanan çim ve ağaçlar.
@@ -539,6 +562,7 @@ func _ready() -> void:
 	_dunya_parcalari_olustur()    # FAZ F: 3 km dünyada parça yükleme
 	_dusmanlari_olustur()         # Patika ve kuledeki düşmanlar
 	_arayuz_olustur()             # Joystick + kamera alanı + düğmeler
+	_panelleri_olustur()          # FAZ H: dükkân ve örs panelleri
 	_fps_gostergesi_olustur()     # FAZ E: geliştirici FPS göstergesi
 	_baglantilari_kur()           # Parçaları birbirine bağla
 	# FAZ 4: grafik ayarlarını uygula (menüden önce).
@@ -547,7 +571,189 @@ func _ready() -> void:
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
 	_gorev_guncelle()
-	print("FAZ F hazır: 3 km dünya, gün-gece, köy ve uzak kule")
+	print("FAZ H hazır: para, işler, dükkân ve demirci")
+
+
+# ============================================================
+# FAZ H: PARA VE İŞLER
+# ============================================================
+# --- Ekonomiyi kur: para, envanter ve beceri ---
+func _ekonomi_kur() -> void:
+	ekonomi = EKONOMI_SCRIPT.new()
+	is_istasyonlari.clear()
+
+
+# --- Çalışma yerleri: köyün çevresinde dört iş yeri ---
+func _is_yerlerini_olustur() -> void:
+	var yerler := [
+		{"tur": "dukkan", "konum": Vector3(9.0, 0.0, -20.0)},
+		{"tur": "demirci", "konum": Vector3(-13.0, 0.0, -25.0)},
+		{"tur": "odun", "konum": Vector3(-22.0, 0.0, -44.0)},
+		{"tur": "maden", "konum": Vector3(-40.0, 0.0, -46.0)},
+	]
+	for veri in yerler:
+		var istasyon := IS_ISTASYONU_SCRIPT.new()
+		istasyon.name = "IsYeri_" + str(veri["tur"])
+		istasyon.set("tur", str(veri["tur"]))
+		istasyon.position = veri["konum"]
+		_dunyaya_ekle(istasyon)
+		is_istasyonlari.append(istasyon)
+
+	# Odun kırma alanının çevresinde kesilebilir ağaçlar.
+	for konum in [Vector3(-25.0, 0.0, -47.0), Vector3(-19.0, 0.0, -48.5),
+			Vector3(-24.0, 0.0, -51.0)]:
+		var agac := AGAC_IS_SCRIPT.new()
+		agac.position = konum
+		_dunyaya_ekle(agac)
+	# Maden girişinin çevresinde cevher damarları.
+	for konum in [Vector3(-42.0, 0.0, -42.0), Vector3(-37.0, 0.0, -44.0),
+			Vector3(-44.0, 0.0, -49.0)]:
+		var damar := CEVHER_SCRIPT.new()
+		damar.position = konum
+		_dunyaya_ekle(damar)
+
+
+# --- Dükkân ve örs panelleri (arayüz katmanında) ---
+func _panelleri_olustur() -> void:
+	if arayuz_katmani == null:
+		return
+	dukkan_paneli = DUKKAN_PANELI_SCRIPT.new()
+	dukkan_paneli.name = "DukkanPaneli"
+	dukkan_paneli.visible = false
+	arayuz_katmani.add_child(dukkan_paneli)
+	dukkan_paneli.connect("kapandi", Callable(self, "_ekonomi_paneli_kapandi"))
+	ors_oyunu = ORS_OYUNU_SCRIPT.new()
+	ors_oyunu.name = "OrsOyunu"
+	ors_oyunu.visible = false
+	arayuz_katmani.add_child(ors_oyunu)
+	ors_oyunu.connect("kapandi", Callable(self, "_ekonomi_paneli_kapandi"))
+
+
+# --- Panel kapandı: oyun devam eder ---
+func _ekonomi_paneli_kapandi() -> void:
+	if (ana_menu == null or not ana_menu.visible) and not harita_acik:
+		get_tree().paused = false
+
+
+# --- Günün saati (yoksa 12) ---
+func _saat() -> float:
+	if gun_dongusu != null and is_instance_valid(gun_dongusu):
+		return float(gun_dongusu.call("saat"))
+	return 12.0
+
+
+# --- Her karede: yakındaki iş yeri ve gün sayacı ---
+func _is_yerleri_guncelle() -> void:
+	if ekonomi == null:
+		return
+	var saat := _saat()
+	if saat < _son_saat:
+		_gun_no += 1
+	_gun_no = maxi(_gun_no, 0)
+	_son_saat = saat
+	_ekonomi_gun_ayarla()
+
+	_yakindaki_istasyon = null
+	var en_kisa := 999.0
+	if oyuncu != null:
+		for istasyon in is_istasyonlari:
+			if istasyon == null or not is_instance_valid(istasyon):
+				continue
+			if not istasyon.call("yakinda_mi", oyuncu):
+				continue
+			var fark: Vector3 = istasyon.global_position - oyuncu.global_position
+			fark.y = 0.0
+			if fark.length() < en_kisa:
+				en_kisa = fark.length()
+				_yakindaki_istasyon = istasyon
+
+	if is_dugmesi == null:
+		return
+	var gorunur: bool = _yakindaki_istasyon != null and oyun_basladi \
+		and (dukkan_paneli == null or not dukkan_paneli.visible) \
+		and (ors_oyunu == null or not ors_oyunu.visible)
+	is_dugmesi.visible = gorunur
+	if not gorunur:
+		return
+	var tur := str(_yakindaki_istasyon.get("tur"))
+	match tur:
+		"dukkan":
+			is_dugmesi.text = "DÜKKÂN"
+		"demirci":
+			is_dugmesi.text = "ÖRS"
+		"odun":
+			is_dugmesi.text = "ODUN KIR"
+		"maden":
+			is_dugmesi.text = "MADEN KAZ"
+		_:
+			is_dugmesi.text = "ÇALIŞ"
+	is_dugmesi.disabled = not ekonomi.mesai_mi(saat)
+
+
+func _ekonomi_gun_ayarla() -> void:
+	if ekonomi != null:
+		ekonomi.gun_ayarla(_gun_no)
+
+
+# --- İŞ düğmesi: dükkânı / örsü aç ya da aleti seç ---
+func _is_basildi() -> void:
+	if _yakindaki_istasyon == null:
+		return
+	if not ekonomi.mesai_mi(_saat()):
+		if kule_mesaji != null:
+			kule_mesaji.call("goster", "MESAİ DIŞI",
+				"İşler 09:00 - 17:00 arasında yapılır.", 2.5)
+		return
+	var tur := str(_yakindaki_istasyon.get("tur"))
+	match tur:
+		"dukkan":
+			if dukkan_paneli != null:
+				dukkan_paneli.call("ac", ekonomi, _saat())
+				get_tree().paused = true
+		"demirci":
+			if ors_oyunu != null:
+				ors_oyunu.call("ac", ekonomi, _saat())
+				get_tree().paused = true
+		"odun":
+			_alet_sec("balta")
+			if kule_mesaji != null:
+				kule_mesaji.call("goster", "ODUN KIRMA",
+					"Balta elinde. Ağaca vur.", 2.0)
+		"maden":
+			_alet_sec("kazma")
+			if kule_mesaji != null:
+				kule_mesaji.call("goster", "MADENCİLİK",
+					"Kazma elinde. Cevhere vur.", 2.0)
+
+
+# --- Alet düğmesi: kılıç -> balta -> kazma -> çekiç ---
+func _alet_degistir() -> void:
+	if kilic == null:
+		return
+	var sira: Array = ["kilic", "balta", "kazma", "cekic"]
+	var simdiki := str(kilic.call("alet_adi")) if kilic.has_method("alet_adi") else "kilic"
+	var indeks := sira.find(simdiki)
+	var yeni := str(sira[(indeks + 1) % sira.size()])
+	_alet_sec(yeni)
+
+
+# --- Aleti seç ve hasar çarpanını ayarla ---
+func _alet_sec(ad: String) -> void:
+	if kilic == null:
+		return
+	kilic.call("alet_degistir", ad)
+	# Balta ve kazma iş için daha etkilidir; çekiç daha zayıftır.
+	var carpan := 1.0
+	match ad:
+		"balta", "kazma":
+			carpan = 1.35
+		"cekic":
+			carpan = 0.9
+	kilic.set("hasar_carpani", carpan)
+	if alet_dugmesi != null:
+		var adlar := {"kilic": "KILIÇ", "balta": "BALTA",
+			"kazma": "KAZMA", "cekic": "ÇEKİÇ"}
+		alet_dugmesi.text = "ALET: " + str(adlar.get(ad, ad)).to_upper()
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -1732,10 +1938,10 @@ func _arayuz_olustur() -> void:
 	dayaniklilik_bari.offset_bottom = 20.0 + CAN_BARI_YUKSEKLIK * 2.0 + 8.0
 	katman.add_child(dayaniklilik_bari)
 
-	# 5c) FAZ 7: altın göstergesi (barların altında).
+	# 5c) FAZ 7/H: altın ve gümüş göstergesi (barların altında).
 	_altin_yazisi = Label.new()
 	_altin_yazisi.name = "AltinYazisi"
-	_altin_yazisi.text = "ALTIN 0"
+	_altin_yazisi.text = "ALTIN 0   GÜMÜŞ 0"
 	_altin_yazisi.add_theme_font_size_override("font_size", 24)
 	_altin_yazisi.add_theme_color_override("font_color",
 		Palet.renk("altin").lightened(0.12))
@@ -1750,6 +1956,58 @@ func _arayuz_olustur() -> void:
 	_altin_yazisi.offset_bottom = _altin_yazisi.offset_top + 34.0
 	_altin_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	katman.add_child(_altin_yazisi)
+
+	# 5c2) FAZ H: envanter yazısı (odun, cevher, demir, ekmek).
+	envanter_yazisi = Label.new()
+	envanter_yazisi.name = "EnvanterYazisi"
+	envanter_yazisi.text = ""
+	envanter_yazisi.add_theme_font_size_override("font_size", 16)
+	envanter_yazisi.add_theme_color_override("font_color",
+		Palet.renk("kirik_beyaz"))
+	envanter_yazisi.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+	envanter_yazisi.add_theme_constant_override("shadow_offset_x", 2)
+	envanter_yazisi.add_theme_constant_override("shadow_offset_y", 2)
+	envanter_yazisi.anchor_left = 0.0
+	envanter_yazisi.anchor_top = 0.0
+	envanter_yazisi.offset_left = 20.0
+	envanter_yazisi.offset_top = _altin_yazisi.offset_top + 32.0
+	envanter_yazisi.offset_right = 20.0 + CAN_BARI_GENISLIK + 120.0
+	envanter_yazisi.offset_bottom = envanter_yazisi.offset_top + 26.0
+	envanter_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	katman.add_child(envanter_yazisi)
+
+	# 5c3) FAZ H: ALET düğmesi (sağ kenar, mini haritanın altı).
+	alet_dugmesi = Button.new()
+	alet_dugmesi.name = "AletDugmesi"
+	alet_dugmesi.text = "ALET: KILIÇ"
+	alet_dugmesi.add_theme_font_size_override("font_size", 18)
+	alet_dugmesi.anchor_left = 1.0
+	alet_dugmesi.anchor_top = 0.0
+	alet_dugmesi.anchor_right = 1.0
+	alet_dugmesi.anchor_bottom = 0.0
+	alet_dugmesi.offset_left = -170.0
+	alet_dugmesi.offset_top = 340.0
+	alet_dugmesi.offset_right = -20.0
+	alet_dugmesi.offset_bottom = 394.0
+	alet_dugmesi.pressed.connect(_alet_degistir)
+	katman.add_child(alet_dugmesi)
+
+	# 5c4) FAZ H: İŞ düğmesi (sağ orta). Yakında iş yeri varsa görünür.
+	is_dugmesi = Button.new()
+	is_dugmesi.name = "IsDugmesi"
+	is_dugmesi.text = "ÇALIŞ"
+	is_dugmesi.add_theme_font_size_override("font_size", 20)
+	is_dugmesi.anchor_left = 1.0
+	is_dugmesi.anchor_top = 0.5
+	is_dugmesi.anchor_right = 1.0
+	is_dugmesi.anchor_bottom = 0.5
+	is_dugmesi.offset_left = -180.0
+	is_dugmesi.offset_top = -32.0
+	is_dugmesi.offset_right = -20.0
+	is_dugmesi.offset_bottom = 32.0
+	is_dugmesi.visible = false
+	is_dugmesi.pressed.connect(_is_basildi)
+	katman.add_child(is_dugmesi)
 
 	# 5d) FAZ 7: kombo yazısı (üst orta).
 	_kombo_yazisi = Label.new()
@@ -2055,6 +2313,10 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 	if bool(veri["dolu"]):
 		oyuncu.call("durumu_yukle", veri["konum"], float(veri["can"]))
 		altin = int(veri.get("altin", 0))
+		# FAZ H: para, envanter ve beceri kayda girer.
+		if ekonomi != null:
+			ekonomi.kayittan_yukle(str(veri.get("ekonomi", "")))
+			ekonomi.altin = altin
 		_kuleler_yukle(int(veri.get("kule", 0)))
 		# FAZ D: dostluk ilerlemesini geri yükle.
 		var sohbet_listesi: Array = veri.get("sohbet", [])
@@ -2070,6 +2332,8 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 		# Yeni oyun: eğitim alanının başlangıcı, can dolu.
 		oyuncu.call("durumu_yukle", Vector3(0.0, 0.1, 0.0), 100.0)
 		altin = 0
+		if ekonomi != null:
+			ekonomi = EKONOMI_SCRIPT.new()
 		_kuleler_yukle(0)
 		# FAZ D: yeni oyunda dostluk sıfırdan başlar.
 		sohbetler.clear()
@@ -2214,6 +2478,8 @@ func _process(delta: float) -> void:
 
 	# FAZ D: yakında köylü varsa KONUŞ düğmesini göster.
 	_konus_dugmesi_guncelle()
+	# FAZ H: yakındaki iş yeri, gün sayacı ve İŞ düğmesi.
+	_is_yerleri_guncelle()
 
 	# FAZ E: yalnızca yakın çim chunk'ları görünür kalsın.
 	if oyuncu != null:
@@ -2426,6 +2692,7 @@ func _slot_oku(mod: String, slot: int) -> Dictionary:
 		),
 		"can": float(dosya.get_value("oyun", "can", 100.0)),
 		"altin": int(dosya.get_value("oyun", "altin", 0)),
+		"ekonomi": str(dosya.get_value("oyun", "ekonomi", "")),
 		# FAZ 8: eski kayıtta "kule" yoksa 0 okunur.
 		"kule": int(dosya.get_value("oyun", "kule", 0)),
 		# FAZ D: köylülerle konuşma sayıları. Eski kayıtta yoksa hepsi 0.
@@ -2480,6 +2747,9 @@ func _oyunu_kaydet(mod: String, slot: int) -> void:
 	dosya.set_value("oyun", "can", float(oyuncu.get("can")))
 	# FAZ 7: altın da kayda girer. Eski kayıtlarda bu değer yoksa 0 okunur.
 	dosya.set_value("oyun", "altin", altin)
+	# FAZ H: gümüş, envanter ve iş becerileri de kayda girer.
+	if ekonomi != null:
+		dosya.set_value("oyun", "ekonomi", ekonomi.kayit_metni())
 	# FAZ 8: tamamlanan kule sayısı da kayda girer.
 	dosya.set_value("oyun", "kule", kule_sayisi)
 	# FAZ 9: görev ve kız karakter ilerlemesi.
@@ -2887,17 +3157,38 @@ func _topla_olustur(konum: Vector3, tur: String, deger: float) -> void:
 # --- Oyuncu bir eşya topladı ---
 func _toplandi(tur: String, deger: float) -> void:
 	if tur == "altin":
-		altin += int(deger)
+		# FAZ H: altın parayı ekonomiye ekle.
+		if ekonomi != null:
+			ekonomi.altin += int(deger)
+			altin = ekonomi.altin
+		else:
+			altin += int(deger)
 		_altin_guncelle()
 		_gorev_guncelle()
 	elif tur == "iksir" and oyuncu != null:
 		oyuncu.call("can_artir", deger)
+	elif ekonomi != null:
+		# FAZ H: odun, cevher gibi iş ürünleri envantere girer.
+		ekonomi.envanter_ekle(tur, maxi(1, int(deger)))
+		_envanter_guncelle()
 
 
-# --- Altın yazısını yenile ---
+# --- Altın ve gümüş yazısını yenile ---
 func _altin_guncelle() -> void:
 	if _altin_yazisi != null:
-		_altin_yazisi.text = "ALTIN %d" % altin
+		if ekonomi != null:
+			# FAZ H: para ekonomiden gelir (altın + gümüş).
+			altin = ekonomi.altin
+			_altin_yazisi.text = ekonomi.para_metni()
+		else:
+			_altin_yazisi.text = "ALTIN %d   GÜMÜŞ 0" % altin
+	_envanter_guncelle()
+
+
+# --- FAZ H: envanter yazısını yenile ---
+func _envanter_guncelle() -> void:
+	if envanter_yazisi != null and ekonomi != null:
+		envanter_yazisi.text = ekonomi.envanter_metni()
 
 
 # --- FAZ 9: görev ilerlemesini hesapla ve arayüzü yenile ---
@@ -3419,7 +3710,11 @@ func _koyluleri_olustur() -> void:
 		koylu.set("yas", int(veri.get("yas", 1)))
 		koylu.set("elbise", veri.get("elbise", Color(0.32, 0.27, 0.48)))
 		koylu.set("ten", veri.get("ten", Color(0.58, 0.43, 0.32)))
-		koylu.set("boy", 0.97 if int(veri.get("yas", 1)) == 2 else 1.0)
+		koylu.set("sac", veri.get("sac", Color(0.14, 0.10, 0.07)))
+		# FAZ G: kıyafet katmanı. Boy 0 ise üreteç seçer (kadın 0.93).
+		koylu.set("giyim", str(veri.get("giyim", "tunik")))
+		koylu.set("zirh_rengi", veri.get("zirh", Color(0.56, 0.58, 0.64)))
+		koylu.set("boy", 0.0)
 		# FAZ D: ad, sıra numarası ve dostluk.
 		koylu.set("ad", str(veri.get("ad", "Köylü")))
 		koylu.set("no", no)
