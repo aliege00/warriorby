@@ -15,6 +15,12 @@ const YUKLEME_MESAFESI := 220.0      # bu yarıçaptaki parçalar yüklenir
 const BOSALTMA_MESAFESI := 340.0     # bundan uzak parçalar silinir
 const AGAC_SAYISI := 7               # parça başına ağaç denemesi
 const KAYA_SAYISI := 2
+# FAZ G: ağaçlar birbirinin içine girmesin diye en az bu kadar
+# uzakta dururlar. Yoksa iki ağaç üst üste binip "bozuk" görünüyordu.
+const AGAC_ARALIK := 3.6
+const KAYA_ARALIK := 2.2
+const AGAC_DENEME := 8               # yer bulmak için en fazla deneme
+const YAPRAK_KUMESI := 2             # her ağaçta iki yaprak kümesi
 const TOHUM := 7331
 const YARIM_DUNYA := 1500.0          # 3 km haritanın yarısı
 const RUZGAR_SHADER := preload("res://shaders/ruzgar.gdshader")
@@ -88,6 +94,18 @@ static func parca_sayisi() -> int:
 	return _yuklu.size()
 
 
+# --- FAZ G: yüklü parçalardaki ağaç çarpışmalarının sayısı (test için) ---
+static func agac_carpisma_sayisi() -> int:
+	var toplam := 0
+	for dugum in _yuklu.values():
+		if dugum == null or not is_instance_valid(dugum):
+			continue
+		for alt in dugum.get_children():
+			if alt is StaticBody3D:
+				toplam += alt.get_child_count()
+	return toplam
+
+
 static func temizle() -> void:
 	if _kok != null and is_instance_valid(_kok):
 		_kok.queue_free()
@@ -110,14 +128,32 @@ static func _parca_olustur(koord: Vector2i) -> Node3D:
 	var yaprak_donusum: Array[Transform3D] = []
 	var yaprak_renk: Array[Color] = []
 	var kaya_donusum: Array[Transform3D] = []
+	var dolu: Array[Vector2] = []       # bu parçadaki ağaç ve kaya yerleri
+
+	# FAZ G: yakın parçalardaki ağaçlara çarpışma eklenir.
+	# Oyuncu ağaçların içinden geçemez; parça silinince çarpışma da gider.
+	var carpisma_kok := StaticBody3D.new()
+	carpisma_kok.name = "AgacCarpismasi"
+	carpisma_kok.add_to_group("agac_carpismalari")
+	parca.add_child(carpisma_kok)
 
 	# Ağaçlar.
 	for i in AGAC_SAYISI:
-		var nokta := taban + Vector2(
-			r.randf_range(4.0, CHUNK_BOYU - 4.0),
-			r.randf_range(4.0, CHUNK_BOYU - 4.0))
-		if _yasak(nokta):
+		var nokta := taban
+		var bulundu := false
+		for deneme in AGAC_DENEME:
+			nokta = taban + Vector2(
+				r.randf_range(4.0, CHUNK_BOYU - 4.0),
+				r.randf_range(4.0, CHUNK_BOYU - 4.0))
+			if _yasak(nokta):
+				continue
+			if _cok_yakin(nokta, dolu, AGAC_ARALIK):
+				continue
+			bulundu = true
+			break
+		if not bulundu:
 			continue
+		dolu.append(nokta)
 		var govde_boyu := r.randf_range(2.3, 3.4)
 		var kalinlik := r.randf_range(0.8, 1.2)
 		var yer := Vector3(nokta.x, 0.0, nokta.y)
@@ -125,20 +161,46 @@ static func _parca_olustur(koord: Vector2i) -> Node3D:
 			Basis(Vector3.UP, r.randf_range(0.0, TAU)).scaled(
 				Vector3(kalinlik, govde_boyu, kalinlik)),
 			yer + Vector3.UP * govde_boyu * 0.5))
-		var yaricap := r.randf_range(1.15, 1.75)
-		yaprak_donusum.append(Transform3D(
-			Basis(Vector3.UP, r.randf_range(0.0, TAU)).scaled(
-				Vector3(yaricap, yaricap * 0.9, yaricap)),
-			yer + Vector3.UP * (govde_boyu + yaricap * 0.55)))
-		yaprak_renk.append(Palet.ton("yosun", int(nokta.x + nokta.y), 0.09))
+
+		# İki yaprak kümesi: taç daha dolgun durur (tek küre "bozuk" görünüyordu).
+		for j in YAPRAK_KUMESI:
+			var yaricap := (1.45 - float(j) * 0.30) * r.randf_range(0.9, 1.15)
+			yaprak_donusum.append(Transform3D(
+				Basis(Vector3.UP, r.randf_range(0.0, TAU)).scaled(
+					Vector3(yaricap, yaricap * 0.85, yaricap)),
+				Vector3(
+					nokta.x + r.randf_range(-0.25, 0.25) * kalinlik,
+					govde_boyu + 0.85 + float(j) * 0.5,
+					nokta.y + r.randf_range(-0.25, 0.25) * kalinlik)))
+			yaprak_renk.append(Palet.ton("yosun",
+				int(nokta.x + nokta.y) + j * 7, 0.09))
+
+		# Gövde çarpışması: görünen gövdeye uygun ince silindir.
+		var sekil := CylinderShape3D.new()
+		sekil.radius = 0.30 * kalinlik
+		sekil.height = govde_boyu
+		var agac_carpisma := CollisionShape3D.new()
+		agac_carpisma.shape = sekil
+		agac_carpisma.position = Vector3(nokta.x, govde_boyu * 0.5, nokta.y)
+		carpisma_kok.add_child(agac_carpisma)
 
 	# Kayalar.
 	for i in KAYA_SAYISI:
-		var nokta := taban + Vector2(
-			r.randf_range(6.0, CHUNK_BOYU - 6.0),
-			r.randf_range(6.0, CHUNK_BOYU - 6.0))
-		if _yasak(nokta):
+		var nokta := taban
+		var bulundu := false
+		for deneme in AGAC_DENEME:
+			nokta = taban + Vector2(
+				r.randf_range(6.0, CHUNK_BOYU - 6.0),
+				r.randf_range(6.0, CHUNK_BOYU - 6.0))
+			if _yasak(nokta):
+				continue
+			if _cok_yakin(nokta, dolu, KAYA_ARALIK):
+				continue
+			bulundu = true
+			break
+		if not bulundu:
 			continue
+		dolu.append(nokta)
 		var boy := r.randf_range(0.9, 2.0)
 		kaya_donusum.append(Transform3D(
 			Basis(Vector3.UP, r.randf_range(0.0, TAU)).scaled(
@@ -211,7 +273,9 @@ static func _meshleri_hazirla() -> void:
 	yaprak_malzeme.set_shader_parameter("renk", Color.WHITE)
 	yaprak_malzeme.set_shader_parameter("salinim", 0.10)
 	yaprak_malzeme.set_shader_parameter("hiz", 0.9)
-	yaprak_malzeme.set_shader_parameter("boy", 1.1)
+	# Taç 3 m'ye kadar büyür; boy da ona göre büyük olmalı, yoksa
+	# yapraklar tabandan kesilip kaymış gibi görünür.
+	yaprak_malzeme.set_shader_parameter("boy", 2.4)
 
 	_boy_paketi = {
 		"govde": govde,
@@ -242,6 +306,14 @@ static func _yasak(nokta: Vector2) -> bool:
 		var konum: Vector2 = bina["konum"]
 		var yaricap: float = bina["yaricap"]
 		if nokta.distance_to(konum) < yaricap + 3.0:
+			return true
+	return false
+
+
+# --- Yeni ağaç eski ağaca / kayaya çok yakın mı? ---
+static func _cok_yakin(nokta: Vector2, yerler: Array, aralik: float) -> bool:
+	for eski in yerler:
+		if nokta.distance_to(eski) < aralik:
 			return true
 	return false
 

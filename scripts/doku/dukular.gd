@@ -28,13 +28,24 @@ static var _afin := 0.0
 # ============================================================
 # 512 px kaynak dokuyu 128 px'e indirir ve mipmap uretir.
 # Dosya yoksa prosedurel yedek doku uretilir.
+# FAZ G DUZELTME: dosyalar "ahsap_renk.jpg" gibi biter. Eski kod
+# "ahsap.jpg" aradigi icin hicbir gercek doku yuklenmiyordu ve butun
+# dunya gri gurultuye dusuyordu. Artik once "_renk" eki denenir.
+static func doku_yolu(dosya: String) -> String:
+	for ek in ["_renk.jpg", ".jpg"]:
+		var aday := "res://assets/dokular/%s%s" % [dosya, ek]
+		if ResourceLoader.exists(aday):
+			return aday
+	return ""
+
+
 static func _doku_yukle(dosya: String) -> Texture2D:
 	var anahtar := "doku_" + dosya
 	if _onbellek.has(anahtar):
 		return _onbellek[anahtar] as Texture2D
-	var yol := "res://assets/dokular/%s.jpg" % dosya
+	var yol := doku_yolu(dosya)
 	var sonuc: Texture2D = null
-	if ResourceLoader.exists(yol):
+	if yol != "":
 		var kaynak := load(yol)
 		if kaynak is Texture2D:
 			var resim: Image = (kaynak as Texture2D).get_image()

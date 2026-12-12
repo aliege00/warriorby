@@ -104,6 +104,10 @@ func _calis() -> void:
 	DUNYA_DILIMI.guncelle(Vector3.ZERO)
 	var yuklu := DUNYA_DILIMI.parca_sayisi()
 	_kontrol("yakın parçalar yüklendi", yuklu > 0)
+	# FAZ G: parça ağaçlarında çarpışma var mı?
+	var agac_carpisma := DUNYA_DILIMI.agac_carpisma_sayisi()
+	print("     ağaç çarpışması: ", agac_carpisma)
+	_kontrol("parça ağaçlarında çarpışma var", agac_carpisma > 0)
 	DUNYA_DILIMI.guncelle(Vector3(1.0, 0.0, 0.0))
 	_kontrol("aynı yerde parça sayısı sabit", DUNYA_DILIMI.parca_sayisi() == yuklu)
 	DUNYA_DILIMI.guncelle(Vector3(4000.0, 0.0, 4000.0))
@@ -126,6 +130,14 @@ func _calis() -> void:
 	_kontrol("kılıç kınından çıkar", not bool(kilic.call("kinli_mi")))
 	kilic.queue_free()
 	sahip.queue_free()
+
+	# 6b) FAZ G: dünya dokuları gerçekten yükleniyor (gri yedek değil).
+	for ad in ["tas", "ahsap", "cim"]:
+		var yol := str(Dokular.doku_yolu(ad))
+		_kontrol("%s dokusu bulundu" % ad, yol.begins_with("res://assets/dokular/")
+			and yol.ends_with("_renk.jpg"))
+	_kontrol("doku yedeği değil gerçek dosya",
+		ResourceLoader.exists(str(Dokular.doku_yolu("ahsap"))))
 
 	# 7) Yağmur shader yüklenir.
 	_kontrol("yağmur shader yüklenir",
