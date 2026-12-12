@@ -1,0 +1,255 @@
+extends RefCounted
+# ============================================================
+# FAZ F: 3 x 3 KM HARİTA İÇİN PARÇA (CHUNK) YÜKLEME
+#
+# Dünya 3 km x 3 km'dir. Her yerde ağaç ve kaya olması ağırdır.
+# Bu yüzden süsler 100 m'lik parçalar hâlinde üretilir:
+#   - Oyuncunun çevresindeki parçalar yüklenir.
+#   - Uzaktaki parçalar bellekten silinir.
+#   - Aynı tohum aynı parçayı verir; ağaçlar yer değiştirmez.
+# Patika, evler, köy meydanı ve kule çevresi boş bırakılır.
+# ============================================================
+
+const CHUNK_BOYU := 100.0
+const YUKLEME_MESAFESI := 220.0      # bu yarıçaptaki parçalar yüklenir
+const BOSALTMA_MESAFESI := 340.0     # bundan uzak parçalar silinir
+const AGAC_SAYISI := 7               # parça başına ağaç denemesi
+const KAYA_SAYISI := 2
+const TOHUM := 7331
+const YARIM_DUNYA := 1500.0          # 3 km haritanın yarısı
+const RUZGAR_SHADER := preload("res://shaders/ruzgar.gdshader")
+const DETAYLAR := preload("res://scripts/dunya/detaylar.gd")
+
+static var _kok: Node3D = null
+static var _yuklu: Dictionary = {}    # Vector2i -> Node3D
+static var _yollar: Array = []
+static var _binalar: Array = []
+static var _boy_paketi: Dictionary = {}
+
+
+# --- Sistemi kur. yollar ve binalar çimdeki gibi sözlük listesidir. ---
+static func kur(ebeveyn: Node, yollar: Array, binalar: Array) -> void:
+	temizle()
+	if ebeveyn == null:
+		return
+	_kok = Node3D.new()
+	_kok.name = "DunyaParcalari"
+	_kok.add_to_group("dunya_parcalari")
+	ebeveyn.add_child(_kok)
+	_yollar = yollar.duplicate()
+	_binalar = binalar.duplicate()
+	_meshleri_hazirla()
+
+
+# --- Oyuncuya göre parçaları yükle / boşalt ---
+static func guncelle(oyuncu_konum: Vector3) -> void:
+	if _kok == null or not is_instance_valid(_kok):
+		return
+	var merkez := Vector2i(
+		int(floor(oyuncu_konum.x / CHUNK_BOYU)),
+		int(floor(oyuncu_konum.z / CHUNK_BOYU)))
+	var yaricap := int(ceil(YUKLEME_MESAFESI / CHUNK_BOYU))
+
+	# Yeni parçaları yükle.
+	for dx in range(-yaricap, yaricap + 1):
+		for dz in range(-yaricap, yaricap + 1):
+			var koord := Vector2i(merkez.x + dx, merkez.y + dz)
+			if _yuklu.has(koord):
+				continue
+			var parca_merkez := Vector2(
+				(float(koord.x) + 0.5) * CHUNK_BOYU,
+				(float(koord.y) + 0.5) * CHUNK_BOYU)
+			# Dünyanın dışında parça üretme.
+			if absf(parca_merkez.x) > YARIM_DUNYA \
+					or absf(parca_merkez.y) > YARIM_DUNYA:
+				continue
+			var oyuncu_xz := Vector2(oyuncu_konum.x, oyuncu_konum.z)
+			if oyuncu_xz.distance_to(parca_merkez) > YUKLEME_MESAFESI + CHUNK_BOYU * 0.75:
+				continue
+			_yuklu[koord] = _parca_olustur(koord)
+
+	# Uzak parçaları sil.
+	var silinecek: Array = []
+	for koord in _yuklu.keys():
+		var merkez2 := Vector2(
+			(float(koord.x) + 0.5) * CHUNK_BOYU,
+			(float(koord.y) + 0.5) * CHUNK_BOYU)
+		var oyuncu_xz2 := Vector2(oyuncu_konum.x, oyuncu_konum.z)
+		if oyuncu_xz2.distance_to(merkez2) > BOSALTMA_MESAFESI:
+			silinecek.append(koord)
+	for koord in silinecek:
+		var dugum: Node3D = _yuklu.get(koord)
+		_yuklu.erase(koord)
+		if dugum != null and is_instance_valid(dugum):
+			dugum.queue_free()
+
+
+static func parca_sayisi() -> int:
+	return _yuklu.size()
+
+
+static func temizle() -> void:
+	if _kok != null and is_instance_valid(_kok):
+		_kok.queue_free()
+	_kok = null
+	_yuklu.clear()
+
+
+# --- Bir parça: ağaç gövdeleri, yaprakları ve kayalar (MultiMesh) ---
+static func _parca_olustur(koord: Vector2i) -> Node3D:
+	_meshleri_hazirla()
+	var parca := Node3D.new()
+	parca.name = "Parca_%d_%d" % [koord.x, koord.y]
+	_kok.add_child(parca)
+
+	var r := RandomNumberGenerator.new()
+	r.seed = TOHUM + koord.x * 977 + koord.y * 131
+	var taban := Vector2(float(koord.x) * CHUNK_BOYU, float(koord.y) * CHUNK_BOYU)
+
+	var govde_donusum: Array[Transform3D] = []
+	var yaprak_donusum: Array[Transform3D] = []
+	var yaprak_renk: Array[Color] = []
+	var kaya_donusum: Array[Transform3D] = []
+
+	# Ağaçlar.
+	for i in AGAC_SAYISI:
+		var nokta := taban + Vector2(
+			r.randf_range(4.0, CHUNK_BOYU - 4.0),
+			r.randf_range(4.0, CHUNK_BOYU - 4.0))
+		if _yasak(nokta):
+			continue
+		var govde_boyu := r.randf_range(2.3, 3.4)
+		var kalinlik := r.randf_range(0.8, 1.2)
+		var yer := Vector3(nokta.x, 0.0, nokta.y)
+		govde_donusum.append(Transform3D(
+			Basis(Vector3.UP, r.randf_range(0.0, TAU)).scaled(
+				Vector3(kalinlik, govde_boyu, kalinlik)),
+			yer + Vector3.UP * govde_boyu * 0.5))
+		var yaricap := r.randf_range(1.15, 1.75)
+		yaprak_donusum.append(Transform3D(
+			Basis(Vector3.UP, r.randf_range(0.0, TAU)).scaled(
+				Vector3(yaricap, yaricap * 0.9, yaricap)),
+			yer + Vector3.UP * (govde_boyu + yaricap * 0.55)))
+		yaprak_renk.append(Palet.ton("yosun", int(nokta.x + nokta.y), 0.09))
+
+	# Kayalar.
+	for i in KAYA_SAYISI:
+		var nokta := taban + Vector2(
+			r.randf_range(6.0, CHUNK_BOYU - 6.0),
+			r.randf_range(6.0, CHUNK_BOYU - 6.0))
+		if _yasak(nokta):
+			continue
+		var boy := r.randf_range(0.9, 2.0)
+		kaya_donusum.append(Transform3D(
+			Basis(Vector3.UP, r.randf_range(0.0, TAU)).scaled(
+				Vector3(boy, boy * 0.7, boy)),
+			Vector3(nokta.x, boy * 0.25, nokta.y)))
+
+	if not govde_donusum.is_empty():
+		var mm := _multimesh(_boy_paketi["govde"], govde_donusum)
+		var dugum := MultiMeshInstance3D.new()
+		dugum.multimesh = mm
+		dugum.material_override = _boy_paketi["govde_malzeme"]
+		dugum.visibility_range_end = YUKLEME_MESAFESI + 60.0
+		dugum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		parca.add_child(dugum)
+
+	if not yaprak_donusum.is_empty():
+		var mm2 := _multimesh(_boy_paketi["yaprak"], yaprak_donusum, yaprak_renk)
+		var dugum2 := MultiMeshInstance3D.new()
+		dugum2.multimesh = mm2
+		dugum2.material_override = _boy_paketi["yaprak_malzeme"]
+		dugum2.visibility_range_end = YUKLEME_MESAFESI + 60.0
+		dugum2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		parca.add_child(dugum2)
+
+	if not kaya_donusum.is_empty():
+		var mm3 := _multimesh(_boy_paketi["kaya"], kaya_donusum)
+		var dugum3 := MultiMeshInstance3D.new()
+		dugum3.multimesh = mm3
+		dugum3.material_override = _boy_paketi["kaya_malzeme"]
+		dugum3.visibility_range_end = YUKLEME_MESAFESI + 60.0
+		parca.add_child(dugum3)
+
+	return parca
+
+
+static func _multimesh(mesh: Mesh, donusumler: Array[Transform3D],
+		renkler: Array[Color] = []) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	# use_colors, örnek sayısı yazılmadan ÖNCE ayarlanmalı.
+	if not renkler.is_empty():
+		mm.use_colors = true
+	mm.instance_count = donusumler.size()
+	for i in donusumler.size():
+		mm.set_instance_transform(i, donusumler[i])
+		if not renkler.is_empty() and i < renkler.size():
+			mm.set_instance_color(i, renkler[i])
+	return mm
+
+
+# --- Meshler ve malzemeler bir kez hazırlanır ---
+static func _meshleri_hazirla() -> void:
+	if not _boy_paketi.is_empty():
+		return
+	var govde := CylinderMesh.new()
+	govde.top_radius = 0.18
+	govde.bottom_radius = 0.28
+	govde.height = 1.0
+	govde.radial_segments = 6
+	govde.rings = 1
+	var yaprak := SphereMesh.new()
+	yaprak.radius = 1.0
+	yaprak.height = 2.0
+	yaprak.radial_segments = 6
+	yaprak.rings = 3
+
+	var yaprak_malzeme := ShaderMaterial.new()
+	yaprak_malzeme.shader = RUZGAR_SHADER
+	yaprak_malzeme.set_shader_parameter("renk", Color.WHITE)
+	yaprak_malzeme.set_shader_parameter("salinim", 0.10)
+	yaprak_malzeme.set_shader_parameter("hiz", 0.9)
+	yaprak_malzeme.set_shader_parameter("boy", 1.1)
+
+	_boy_paketi = {
+		"govde": govde,
+		"yaprak": yaprak,
+		"kaya": DETAYLAR.kaya_meshi(),
+		"govde_malzeme": Dokular.ahsap(),
+		"yaprak_malzeme": yaprak_malzeme,
+		"kaya_malzeme": Dokular.tas(true),
+	}
+
+
+# --- Patika, bina, başlangıç ve kule çevresi boş kalsın ---
+static func _yasak(nokta: Vector2) -> bool:
+	if absf(nokta.x) > YARIM_DUNYA - 20.0 or absf(nokta.y) > YARIM_DUNYA - 20.0:
+		return true
+	if nokta.length() < 14.0:
+		return true
+	# Kule çevresi.
+	if nokta.distance_to(Vector2(0.0, -800.0)) < 26.0:
+		return true
+	for yol in _yollar:
+		var a: Vector2 = yol["a"]
+		var b: Vector2 = yol["b"]
+		var yari: float = yol["yari"]
+		if _nokta_cizgi_mesafesi(nokta, a, b) < yari + 4.0:
+			return true
+	for bina in _binalar:
+		var konum: Vector2 = bina["konum"]
+		var yaricap: float = bina["yaricap"]
+		if nokta.distance_to(konum) < yaricap + 3.0:
+			return true
+	return false
+
+
+static func _nokta_cizgi_mesafesi(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var uzunluk_kare := ab.length_squared()
+	if uzunluk_kare < 0.0001:
+		return p.distance_to(a)
+	var t := clampf((p - a).dot(ab) / uzunluk_kare, 0.0, 1.0)
+	return p.distance_to(a + ab * t)

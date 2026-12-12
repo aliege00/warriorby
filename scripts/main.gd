@@ -1,5 +1,19 @@
 extends Node3D
 # ============================================================
+# FAZ F: 3 KM DÜNYA, GÜN-GECE VE YAŞAYAN KÖY
+#   - Dünya 200 m'den 3 x 3 km'ye (3000 m) büyüdü.
+#   - Patika başlangıçtan köyün içinden kuleye uzanır (yaklaşık 800 m).
+#   - Büyük kule köyden çok uzaktadır (z = -800).
+#   - Oyun akşam başlar; prologda zaman hızlı akar.
+#   - Bir oyun günü 5 dakikadır. Hava değişir (güneşli, bulutlu,
+#     yağmurlu, sisli); yağmur ekranda çizgilerle görünür.
+#   - Köyde 30 ev (parametreli üreteç) ve 56 köylü vardır.
+#   - Köylüler günlük programa göre ev, iş ve meydan arasında yürür.
+#   - Köy güvenli bölgedir; düşmanlar saldırmaz.
+#   - Muhtar köyün girişinde oyuncuyu karşılar.
+#   - Kılıç kınında başlar; KILIÇ ÇEK düğmesiyle çekilir.
+#   - Dünya süsleri 100 m'lik parçalar hâlinde yüklenir (chunk).
+# ============================================================
 # FAZ C: BÜYÜK DÜNYA, KÖY VE TEK BÜYÜK KULE
 #   - Zemin 120 m'den 200 m'ye büyüdü.
 #   - Köy: 8 ev, bir han, taş meydan, kuyu, iki pazar
@@ -122,9 +136,15 @@ const ETKI_MOTORU_SCRIPT := preload("res://scripts/niyet/etki_motoru.gd")
 const YANIT_SECICI_SCRIPT := preload("res://scripts/niyet/yanit_secici.gd")
 const SOHBET_PANELI_SCRIPT := preload("res://scripts/ui/sohbet_paneli.gd")
 const BAYRAK_SHADER := preload("res://shaders/bayrak.gdshader")
+# --- FAZ F: 3 km dünya, gün-gece, parça yükleme, ev üreteci ---
+const GUN_DONGUSU_SCRIPT := preload("res://scripts/dunya/gun_dongusu.gd")
+const KOY_URETICI := preload("res://scripts/dunya/koy_uretici.gd")
+const DUNYA_DILIMI := preload("res://scripts/dunya/dunya_dilimi.gd")
+const YAGMUR_SHADER := preload("res://shaders/yagmur.gdshader")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
-const ZEMIN_BOYU := 200.0       # Zeminin bir kenarının uzunluğu (metre), FAZ C
+const DUNYA_BOYU := 3000.0      # FAZ F: 3 x 3 km dünya (metre)
+const ZEMIN_BOYU := DUNYA_BOYU  # Zeminin bir kenarının uzunluğu (eski ad)
 const OYUNCU_BOYU := 1.8        # Oyuncu kapsülünün toplam boyu (metre)
 const OYUNCU_YARICAP := 0.4     # Oyuncu kapsülünün yarıçapı (metre)
 const DUSMAN_KONUM := Vector3(3.0, 0.1, -3.0)   # Eğitim alanındaki düşmanın yeri
@@ -135,7 +155,7 @@ const DUSMAN_KONUM := Vector3(3.0, 0.1, -3.0)   # Eğitim alanındaki düşmanı
 #   konum     = kulenin zemindeki merkezi (x, z)
 #   yukseklik = kulenin yüksekliği (metre)
 const KULELER := [
-	{"ad": "BÜYÜK KULE", "konum": Vector2(0.0, -82.0), "yukseklik": 42.0},
+	{"ad": "BÜYÜK KULE", "konum": Vector2(0.0, -800.0), "yukseklik": 46.0},
 ]
 const KULE_TABAN_BOY := 14.0                    # tabanın genişliği ve derinliği
 const KULE_RAMPA_BOY := 2.4                     # rampanın genişliği (metre)
@@ -154,7 +174,6 @@ const KONUSMA_BUTON_YUKSEKLIK := 84.0
 const SOHBET_MENZIL := 3.0          # konuşma menzili (metre)
 const HAFIZA_SANSI := 0.35          # köylü eski bir şeyi hatırlayıp söylesin mi
 const HATIRA_SAYISI := 6            # kaç eski eylem hatırlanır
-const HAVA_DURUMU := "güneşli"      # şimdilik sabit
 const VARSAYILAN_GUVEN := 20.0
 const VARSAYILAN_SEVGI := 10.0
 const VARSAYILAN_MUTLULUK := 50.0
@@ -170,33 +189,27 @@ const HATIRA_CUMMLELERI := {
 	"ozur": "Özür dilemiştin, aramız düzelmişti.",
 }
 
-# FAZ C: başlangıçtan köyün içinden büyük kuleye uzanan patika.
-# Her parça: [başlangıç, bitiş]. Parçalar uç uca eklenir.
+# FAZ F: başlangıçtan köyün içinden büyük kuleye uzanan yaklaşık
+# 800 metre patika. Parçalar uç uca eklenir; kule çok uzaktadır.
 const YOLLAR := [
-	[Vector3(0.0, 0.0, 8.0), Vector3(-1.0, 0.0, -2.0)],
-	[Vector3(-1.0, 0.0, -2.0), Vector3(1.5, 0.0, -14.0)],
-	[Vector3(1.5, 0.0, -14.0), Vector3(-1.5, 0.0, -27.0)],
-	[Vector3(-1.5, 0.0, -27.0), Vector3(1.5, 0.0, -40.0)],
-	[Vector3(1.5, 0.0, -40.0), Vector3(0.0, 0.0, -53.0)],
-	[Vector3(0.0, 0.0, -53.0), Vector3(-4.0, 0.0, -63.0)],
-	[Vector3(-4.0, 0.0, -63.0), Vector3(-10.5, 0.0, -71.5)],
+	[Vector3(0.0, 0.0, 8.0), Vector3(0.0, 0.0, -30.0)],
+	[Vector3(0.0, 0.0, -30.0), Vector3(4.0, 0.0, -70.0)],
+	[Vector3(4.0, 0.0, -70.0), Vector3(-3.0, 0.0, -130.0)],
+	[Vector3(-3.0, 0.0, -130.0), Vector3(5.0, 0.0, -200.0)],
+	[Vector3(5.0, 0.0, -200.0), Vector3(-6.0, 0.0, -280.0)],
+	[Vector3(-6.0, 0.0, -280.0), Vector3(6.0, 0.0, -360.0)],
+	[Vector3(6.0, 0.0, -360.0), Vector3(-4.0, 0.0, -440.0)],
+	[Vector3(-4.0, 0.0, -440.0), Vector3(3.0, 0.0, -520.0)],
+	[Vector3(3.0, 0.0, -520.0), Vector3(-5.0, 0.0, -600.0)],
+	[Vector3(-5.0, 0.0, -600.0), Vector3(2.0, 0.0, -680.0)],
+	[Vector3(2.0, 0.0, -680.0), Vector3(-5.0, 0.0, -740.0)],
+	[Vector3(-5.0, 0.0, -740.0), Vector3(-10.5, 0.0, -789.5)],
 ]
 
-# --- FAZ B: köylüler ---
-# Beş yetişkin köylü. Farklı cinsiyet, yaş ve kıyafet.
-# Şimdilik sadece dolaşırlar; konuşma FAZ D'de gelir.
-const KOYLULER := [
-	{"ad": "Cem", "konum": Vector3(4.5, 0.1, -12.0), "cinsiyet": 0, "yas": 0, "kisi": 1,
-		"elbise": Color(0.30, 0.38, 0.52), "ten": Color(0.62, 0.47, 0.35)},
-	{"ad": "Elif", "konum": Vector3(-4.5, 0.1, -18.0), "cinsiyet": 1, "yas": 0, "kisi": 0,
-		"elbise": Color(0.44, 0.42, 0.26), "ten": Color(0.66, 0.52, 0.40)},
-	{"ad": "Durmuş", "konum": Vector3(6.0, 0.1, -26.0), "cinsiyet": 0, "yas": 2, "kisi": 1,
-		"elbise": Color(0.33, 0.27, 0.20), "ten": Color(0.55, 0.42, 0.32)},
-	{"ad": "Hatice", "konum": Vector3(-5.0, 0.1, -33.0), "cinsiyet": 1, "yas": 1, "kisi": 2,
-		"elbise": Color(0.46, 0.28, 0.26), "ten": Color(0.60, 0.45, 0.34)},
-	{"ad": "Ali", "konum": Vector3(3.0, 0.1, -42.0), "cinsiyet": 0, "yas": 1, "kisi": 2,
-		"elbise": Color(0.40, 0.34, 0.22), "ten": Color(0.58, 0.43, 0.31)},
-]
+# --- FAZ F: köylüler ---
+# 56 köylü artık kodla üretilir (scripts/dunya/koy_uretici.gd).
+# İlk köylü MUHTAR'dır; köyün girişinde durur ve oyuncuyu karşılar.
+# Hepsi yetişkindir; çocuk karakter yoktur.
 
 # FAZ 8: dünyayı dolduran kayalar (x, z). Yolların dışında durur.
 # --- FAZ D: köylülerin konuşmaları ---
@@ -304,6 +317,7 @@ const EGITIM_YUKSEKLIK := 160.0     # Eğitim kutusunun yüksekliği (piksel)
 
 # --- Eğitim görevleri (sırayla gösterilir) ---
 const EGITIM_GOREVLERI := [
+	"Sağdaki KILIÇ ÇEK düğmesine bas; kılıcı kınından çıkar.",
 	"Sol alttaki joystick'e bas ve oyuncuyu yürüt.",
 	"Ekranın boş alanını sürükleyerek kamerayı çevir.",
 	"KOŞ düğmesine bas ve koş.",
@@ -324,6 +338,17 @@ const PS1_YUKSEKLIK := 180
 const PIKSEL_OLCEGI := 0.75
 const PS1_RENK_SAYISI := 40.0
 const CIM_MESAFESI := 45.0        # cim yalnizca bu mesafede cizilir
+
+# --- FAZ F: gün-gece, güvenli bölge, muhtar, hava ---
+const SAAT_BASLANGIC := 17.6          # oyun akşam başlar
+const KOY_GUVENLI_YARICAP := 75.0     # köy çevresi güvenli bölge (metre)
+const MUHTAR_MENZIL := 9.0            # muhtar bu mesafede karşılar
+const SAAT_YENILEME := 0.25           # saat yazısı kaç saniyede yenilenir
+const YAGMUR_YOGUNLUK := 0.55         # yağmur ekran kaplaması
+const DUNYA_GORUS_MESAFESI := 700.0   # kamera bu kadar uzağı görür
+const KOYLU_GORUNUR_SAYISI := 22       # aynı anda çizilen en fazla köylü
+const KOYLU_GORUNUR_MESAFE := 70.0     # bundan uzak köylü çizilmez
+const KOYLU_SEYRELTME := 0.4           # seyreltme kaç saniyede bir
 
 # --- Ayar ve kayıt dosyaları ---
 const AYAR_DOSYASI := "user://ayarlar.cfg"
@@ -391,6 +416,15 @@ var fps_gosterge := false                     # geliştirici göstergesi
 var fps_yazisi: Label
 var _fps_sayac := 0.0
 var _cim_kok: Node3D
+# --- FAZ F: gün-gece, hava, kın ve güvenli bölge ---
+var gun_dongusu: Node               # 5 dakikalık gün + hava
+var saat_yazisi: Label              # üst ortadaki saat / hava yazısı
+var yagmur_kaplama: ColorRect       # yağmur ekran kaplaması
+var kilic_dugmesi: Button           # KILIÇ ÇEK / KINI düğmesi
+var _saat_sayac := 0.0
+var _koylu_sayac := 0.0
+var _muhtar_geldi := false
+var _guvenli_bolgede := false
 # --- FAZ 6: kılıç kontrolü ve arayüz ayarları ---
 var kilic_kontrol := 0                        # 0 joystick, 1 kaydırma, 2 düğme
 var kilic_menzil := 1.0                       # kılıcın hareket alanı çarpanı
@@ -480,12 +514,14 @@ func _ready() -> void:
 	_ortam_olustur()              # Gökyüzü + ortam ışığı
 	_zemin_olustur()              # Yürünebilir zemin
 	_isik_olustur()               # Güneş (yönlü ışık)
+	_gun_dongusu_olustur()        # FAZ F: 5 dakikalık gün-gece ve hava
 	_efektleri_olustur()          # FAZ 2: kıvılcım, toz, metal sesi, hit-stop
 	oyuncu = _oyuncu_olustur()    # Kapsül oyuncu (hareket scripti takılı)
 	_kamera_olustur(oyuncu)       # Oyuncuya bağlı kamera menteşeleri
 	# FAZ 1: kılıç ve eller KAMERAYA bağlıdır (birinci şahıs görünüm).
 	# Kılıç artık serbest: joystick ile hareket eder, yay ile ağırlık hissi.
 	kilic = _kilic_olustur(kamera_egik)
+	kilic.call("kilici_kinla")    # FAZ F: oyun kılıç kınında başlar
 	_yollari_olustur()            # FAZ C: köyden büyük kuleye patika
 	_koyu_olustur()               # FAZ C: evler, han, meydan, kuyu
 	_kuleleri_olustur()           # FAZ C: tek büyük kule + rampalar + hedef
@@ -500,7 +536,8 @@ func _ready() -> void:
 	_cimleri_olustur()            # FAZ E: chunk'lı MultiMesh çim
 	_detaylari_olustur()          # FAZ E: varil, sandık, çalı, çit
 	_kayalari_olustur()           # FAZ 8: dünyayı dolduran kayalar
-	_dusmanlari_olustur()         # Eğitim alanı + üç kuledeki düşmanlar
+	_dunya_parcalari_olustur()    # FAZ F: 3 km dünyada parça yükleme
+	_dusmanlari_olustur()         # Patika ve kuledeki düşmanlar
 	_arayuz_olustur()             # Joystick + kamera alanı + düğmeler
 	_fps_gostergesi_olustur()     # FAZ E: geliştirici FPS göstergesi
 	_baglantilari_kur()           # Parçaları birbirine bağla
@@ -510,7 +547,7 @@ func _ready() -> void:
 	_menu_olustur()               # Ana menü (en üstte)
 	get_tree().paused = true      # Oyun menü kapanana kadar durur
 	_gorev_guncelle()
-	print("FAZ C hazır: büyük dünya, köy ve büyük kule")
+	print("FAZ F hazır: 3 km dünya, gün-gece, köy ve uzak kule")
 
 
 # --- PS1 görünümü: küçük ekran + büyüten CRT katmanı ---
@@ -556,6 +593,55 @@ func _ps1_gorunum_olustur() -> void:
 	_ekran_efekti_ayarla()
 
 	katman.add_child(goruntu_kaplama)
+
+	# 5) FAZ F: yağmur kaplaması. Hava yağmurlu iken görünür.
+	yagmur_kaplama = ColorRect.new()
+	yagmur_kaplama.name = "Yagmur"
+	yagmur_kaplama.color = Color(1.0, 1.0, 1.0, 1.0)
+	yagmur_kaplama.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	yagmur_kaplama.anchor_left = 0.0
+	yagmur_kaplama.anchor_top = 0.0
+	yagmur_kaplama.anchor_right = 1.0
+	yagmur_kaplama.anchor_bottom = 1.0
+	var yagmur_malzeme := ShaderMaterial.new()
+	yagmur_malzeme.shader = YAGMUR_SHADER
+	yagmur_malzeme.set_shader_parameter("yogunluk", YAGMUR_YOGUNLUK)
+	yagmur_kaplama.material = yagmur_malzeme
+	yagmur_kaplama.visible = false
+	katman.add_child(yagmur_kaplama)
+
+
+# --- FAZ F: 56 köylüden yalnızca en yakınlarını çiz ---
+# Böylece kalabalıkta çizim yükü artmaz. Yakın köylü hep görünür.
+func _koyluleri_seyrelt(delta: float) -> void:
+	if koyluler.is_empty() or oyuncu == null:
+		return
+	_koylu_sayac -= delta
+	if _koylu_sayac > 0.0:
+		return
+	_koylu_sayac = KOYLU_SEYRELTME
+	var mesafeler: Array = []
+	for i in koyluler.size():
+		var k = koyluler[i]
+		if k == null or not is_instance_valid(k):
+			continue
+		var fark: Vector3 = k.global_position - oyuncu.global_position
+		fark.y = 0.0
+		mesafeler.append({"i": i, "d": fark.length(), "k": k})
+	mesafeler.sort_custom(func(a, b): return float(a["d"]) < float(b["d"]))
+	for sira in mesafeler.size():
+		var oge: Dictionary = mesafeler[sira]
+		var k = oge["k"]
+		k.visible = sira < KOYLU_GORUNUR_SAYISI \
+			and float(oge["d"]) <= KOYLU_GORUNUR_MESAFE
+
+
+# --- FAZ F: gün-gece döngüsünü kur ---
+func _gun_dongusu_olustur() -> void:
+	gun_dongusu = GUN_DONGUSU_SCRIPT.new()
+	gun_dongusu.name = "GunDongusu"
+	add_child(gun_dongusu)
+	gun_dongusu.call("baslat", ortam, gunes, SAAT_BASLANGIC)
 
 
 # --- Yardımcı: 3B dünyaya nesne ekler (küçük ekrana) ---
@@ -750,20 +836,18 @@ func _dusman_olustur(konum: Vector3, tip: String = "asker") -> CharacterBody3D:
 # Oyuncu yaklaşana kadar yerlerinde bekler.
 func _dusmanlari_olustur() -> void:
 	dusmanlar.clear()
-	# Eğitim alanı
-	_dusman_olustur(DUSMAN_KONUM, "asker")
-	# Köy: sokak ve meydan
-	_dusman_olustur(Vector3(6.0, 0.1, -14.0), "asker")
-	_dusman_olustur(Vector3(-6.0, 0.1, -24.0), "mizrakci")
-	_dusman_olustur(Vector3(5.0, 0.1, -36.0), "asker")
-	# Patika ve kule kapısı
-	_dusman_olustur(Vector3(-3.0, 0.1, -58.0), "asker")
-	_dusman_olustur(Vector3(2.0, 0.1, -72.0), "mizrakci")
-	# Rampa: güneydoğu ve kuzeybatı sahanlıkları
-	_dusman_olustur(Vector3(10.5, 13.23, -71.5), "asker")
-	_dusman_olustur(Vector3(-10.5, 18.48, -92.5), "mizrakci")
-	# Zirve
-	_dusman_olustur(Vector3(0.0, 42.1, -82.0), "agir")
+	# FAZ F: köy güvenli bölgedir; düşmanlar köyün dışındaki
+	# uzun patikaya ve kulenin zirvesine konur.
+	_dusman_olustur(Vector3(2.0, 0.1, -120.0), "asker")
+	_dusman_olustur(Vector3(-4.0, 0.1, -240.0), "mizrakci")
+	_dusman_olustur(Vector3(2.0, 0.1, -360.0), "asker")
+	_dusman_olustur(Vector3(0.0, 0.1, -480.0), "agir")
+	_dusman_olustur(Vector3(-3.0, 0.1, -620.0), "asker")
+	_dusman_olustur(Vector3(4.0, 0.1, -700.0), "mizrakci")
+	# Rampanın güneybatı girişi.
+	_dusman_olustur(Vector3(-10.5, 0.1, -785.0), "asker")
+	# Zirve.
+	_dusman_olustur(Vector3(0.0, 46.1, -800.0), "agir")
 
 
 # --- Kamera: iki menteşe (sağ-sol + yukarı-aşağı) ---
@@ -789,7 +873,7 @@ func _kamera_olustur(hedef: Node3D) -> void:
 	kamera.fov = KAMERA_FOV
 	# FAZ E: z-fighting'i azaltan yakın düzlem, 400 m görüş.
 	kamera.near = 0.15
-	kamera.far = 400.0
+	kamera.far = DUNYA_GORUS_MESAFESI
 	kamera.current = true                           # Etkin kamera bu
 	kamera_egik.add_child(kamera)
 
@@ -985,17 +1069,20 @@ func _cimleri_olustur() -> void:
 	var yollar: Array = []
 	for yol in YOLLAR:
 		var a: Vector3 = yol[0]
+		# Yalnızca çim alanına yakın patika parçaları gerekir.
+		if a.z < -130.0:
+			continue
 		var b: Vector3 = yol[1]
 		yollar.append({"a": Vector2(a.x, a.z), "b": Vector2(b.x, b.z),
 			"yari": 3.0})
 	var binalar: Array = []
-	for veri in KOY_SCRIPT.EVLER:
+	for veri in _ev_listesi():
 		var konum: Vector2 = veri["konum"]
 		var yaricap := maxf(float(veri["g"]), float(veri["d"])) * 0.75 + 1.2
 		binalar.append({"konum": konum, "yaricap": yaricap})
 	binalar.append({"konum": KOY_SCRIPT.HAN["konum"], "yaricap": 6.5})
 	# Kule çevresi ve köy meydanı boş kalsın.
-	binalar.append({"konum": Vector2(0.0, -82.0), "yaricap": 12.0})
+	binalar.append({"konum": Vector2(0.0, -800.0), "yaricap": 18.0})
 	binalar.append({"konum": KOY_SCRIPT.MEYDAN, "yaricap": 9.0})
 	_cim_kok = CimAlani.olustur(dunya, yollar, binalar, cim_yogunlugu)
 
@@ -1003,6 +1090,31 @@ func _cimleri_olustur() -> void:
 # --- FAZ E: küçük ortam detayları ---
 func _detaylari_olustur() -> void:
 	DETAYLAR.olustur(dunya)
+
+
+# --- FAZ F: 3 km dünyada ağaç/kaya parçalarını yükle ---
+func _dunya_parcalari_olustur() -> void:
+	var yollar: Array = []
+	for yol in YOLLAR:
+		var a: Vector3 = yol[0]
+		var b: Vector3 = yol[1]
+		yollar.append({"a": Vector2(a.x, a.z), "b": Vector2(b.x, b.z),
+			"yari": 3.0})
+	var binalar: Array = []
+	for veri in _ev_listesi():
+		var konum: Vector2 = veri["konum"]
+		var yaricap := maxf(float(veri["g"]), float(veri["d"])) * 0.75 + 1.2
+		binalar.append({"konum": konum, "yaricap": yaricap})
+	binalar.append({"konum": KOY_SCRIPT.HAN["konum"], "yaricap": 6.5})
+	binalar.append({"konum": KOY_SCRIPT.MEYDAN, "yaricap": 60.0})
+	# Başlangıç alanı da boş kalsın.
+	binalar.append({"konum": Vector2.ZERO, "yaricap": 18.0})
+	DUNYA_DILIMI.kur(dunya, yollar, binalar)
+
+
+# --- FAZ F: parametreli ev listesi (kayıt ve çim için) ---
+func _ev_listesi() -> Array:
+	return KOY_URETICI.evler()
 
 
 # --- FAZ E: geliştirici FPS / çizim çağrısı göstergesi ---
@@ -1034,6 +1146,78 @@ func _fps_guncelle(delta: float) -> void:
 		Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var dugum := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	fps_yazisi.text = "FPS %d | Çizim %d | Düğüm %d" % [fps, cizim, dugum]
+
+
+# ============================================================
+# FAZ F: GÜN-GECE, HAVA, GÜVENLİ BÖLGE, KIN
+# ============================================================
+# --- Oyuncu köyün güvenli bölgesinde mi? ---
+func _guvenli_bolge_mi(konum: Vector3) -> bool:
+	var fark := Vector2(konum.x, konum.z) - KOY_SCRIPT.MEYDAN
+	return fark.length() <= KOY_GUVENLI_YARICAP
+
+
+# --- Saat ve hava yazısını yenile ---
+func _saat_guncelle(delta: float) -> void:
+	if saat_yazisi == null:
+		return
+	_saat_sayac -= delta
+	if _saat_sayac > 0.0:
+		return
+	_saat_sayac = SAAT_YENILEME
+	var metin := ""
+	if gun_dongusu != null:
+		metin = "%s · %s" % [str(gun_dongusu.call("saat_metni")),
+			str(gun_dongusu.hava)]
+	if _guvenli_bolgede:
+		metin += " · GÜVENLİ BÖLGE"
+	saat_yazisi.text = metin
+
+
+# --- Yağmur kaplamasını hava durumuna göre aç / kapat ---
+func _yagmur_guncelle() -> void:
+	if yagmur_kaplama == null or gun_dongusu == null:
+		return
+	yagmur_kaplama.visible = str(gun_dongusu.hava) == "yağmurlu"
+
+
+# --- Muhtar köyün girişinde oyuncuyu bir kez karşılar ---
+func _muhtar_kontrol() -> void:
+	if _muhtar_geldi or not oyun_basladi or oyuncu == null:
+		return
+	if koyluler.is_empty():
+		return
+	var muhtar = koyluler[0]
+	if muhtar == null or not is_instance_valid(muhtar):
+		return
+	var fark: Vector3 = muhtar.global_position - oyuncu.global_position
+	fark.y = 0.0
+	if fark.length() > MUHTAR_MENZIL:
+		return
+	_muhtar_geldi = true
+	if kule_mesaji != null:
+		kule_mesaji.call("goster", "MUHTAR RECEP",
+			"Hoş geldin şövalye. Köyümüz güvenli bölgedir; burada kimse sana saldırmaz. Büyük kule çok uzakta, patika sekiz yüz metre sürer. Kılıcını kınında taşı, hazır olunca çek.",
+			7.0)
+
+
+# --- FAZ F: kılıcı kınla ya da çek ---
+func _kilic_kin_degistir() -> void:
+	if kilic == null:
+		return
+	if bool(kilic.call("kinli_mi")):
+		kilic.call("kilici_cek")
+	else:
+		kilic.call("kilici_kinla")
+	_kilic_dugmesi_yenile()
+
+
+# --- Kılıç düğmesinin yazısını duruma göre değiştir ---
+func _kilic_dugmesi_yenile() -> void:
+	if kilic_dugmesi == null or kilic == null:
+		return
+	kilic_dugmesi.text = "KINI" if bool(kilic.call("kinli_mi")) == false \
+		else "KILIÇ ÇEK"
 
 
 # --- FAZ 8: kayıttaki kule ilerlemesini geri yükle ---
@@ -1769,6 +1953,43 @@ func _arayuz_olustur() -> void:
 	sohbet_paneli.process_mode = Node.PROCESS_MODE_ALWAYS
 	katman.add_child(sohbet_paneli)
 
+	# 15) FAZ F: üst ortada saat ve hava yazısı.
+	saat_yazisi = Label.new()
+	saat_yazisi.name = "SaatYazisi"
+	saat_yazisi.text = ""
+	saat_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	saat_yazisi.add_theme_font_size_override("font_size", 20)
+	saat_yazisi.add_theme_color_override("font_color",
+		Palet.renk("kirik_beyaz"))
+	saat_yazisi.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+	saat_yazisi.add_theme_constant_override("shadow_offset_x", 2)
+	saat_yazisi.add_theme_constant_override("shadow_offset_y", 2)
+	saat_yazisi.anchor_left = 0.5
+	saat_yazisi.anchor_right = 0.5
+	saat_yazisi.offset_left = -300.0
+	saat_yazisi.offset_right = 300.0
+	saat_yazisi.offset_top = 4.0
+	saat_yazisi.offset_bottom = 30.0
+	saat_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	katman.add_child(saat_yazisi)
+
+	# 16) FAZ F: KILIÇ ÇEK / KINI düğmesi (sağ kenar, orta).
+	kilic_dugmesi = Button.new()
+	kilic_dugmesi.name = "KilicDugmesi"
+	kilic_dugmesi.focus_mode = Control.FOCUS_NONE
+	kilic_dugmesi.add_theme_font_size_override("font_size", 20)
+	kilic_dugmesi.anchor_left = 1.0
+	kilic_dugmesi.anchor_right = 1.0
+	kilic_dugmesi.anchor_top = 0.5
+	kilic_dugmesi.anchor_bottom = 0.5
+	kilic_dugmesi.offset_left = -150.0
+	kilic_dugmesi.offset_right = -20.0
+	kilic_dugmesi.offset_top = -30.0
+	kilic_dugmesi.offset_bottom = 30.0
+	kilic_dugmesi.pressed.connect(_kilic_kin_degistir)
+	katman.add_child(kilic_dugmesi)
+	_kilic_dugmesi_yenile()
+
 
 # --- Ana menü: en üst katman. Oyun durmuşken de çalışır. ---
 func _menu_olustur() -> void:
@@ -1852,19 +2073,36 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 		_kuleler_yukle(0)
 		# FAZ D: yeni oyunda dostluk sıfırdan başlar.
 		sohbetler.clear()
-		for i in KOYLULER.size():
+		for i in koyluler.size():
 			sohbetler.append(0)
 		_sohbetleri_uygula()
 		_durumlari_sifirla()
 		gorev_indeks = 0
 		dusman_oldurulen = 0
 		gorev_bitti = false
+	# FAZ F: günün saatini yükle; yeni oyun akşam başlar.
+	if gun_dongusu != null:
+		if bool(veri["dolu"]):
+			var kayitli_zaman := float(veri.get("zaman", -1.0))
+			if kayitli_zaman >= 0.0:
+				gun_dongusu.call("saat_ayarla", kayitli_zaman * 24.0)
+			gun_dongusu.call("prolog_bitir")
+		else:
+			gun_dongusu.call("saat_ayarla", SAAT_BASLANGIC)
+			gun_dongusu.prolog = true
+	_muhtar_geldi = bool(veri.get("muhtar", false)) if bool(veri["dolu"]) else false
 	_altin_guncelle()
 	_kombo_sifirla()
 	_son_can = 100.0
 	# FAZ 9: kılıç kol rengini uygula.
 	if kilic != null:
 		kilic.call("karakter_ayarla", cinsiyet)
+		# FAZ F: yeni oyunda kınlı, yüklenen oyunda çekili.
+		if bool(veri["dolu"]):
+			kilic.call("kilici_cek")
+		else:
+			kilic.call("kilici_kinla")
+		_kilic_dugmesi_yenile()
 	_gorev_guncelle()
 	# Sandbox'ta eğitim gösterilmez.
 	if mod == "sandbox":
@@ -1936,6 +2174,9 @@ func _egitim_bitir() -> void:
 	egitim_goruldu = true
 	egitim_kapanma = 2.5          # bitiş yazısı 2.5 saniye görünsün
 	egitim.call("metin_ayarla", "EĞİTİM", "Eğitim bitti. İyi oyunlar!")
+	# FAZ F: prolog bitti; zaman normal hızda akar.
+	if gun_dongusu != null:
+		gun_dongusu.call("prolog_bitir")
 
 
 # --- Arayüz yazısı ekle (joystick adları) ---
@@ -1960,6 +2201,17 @@ func _etiket_ekle(katman: CanvasLayer, metin: String, ax: float, ay: float,
 
 # --- Her karede: görev tamamlandı mı? ---
 func _process(delta: float) -> void:
+	# FAZ F: gün-gece, hava, saat ve güvenli bölge.
+	if gun_dongusu != null:
+		gun_dongusu.call("guncelle", delta)
+		_yagmur_guncelle()
+	if oyuncu != null:
+		_guvenli_bolgede = _guvenli_bolge_mi(oyuncu.global_position)
+		_muhtar_kontrol()
+		DUNYA_DILIMI.guncelle(oyuncu.global_position)
+		_koyluleri_seyrelt(delta)
+	_saat_guncelle(delta)
+
 	# FAZ D: yakında köylü varsa KONUŞ düğmesini göster.
 	_konus_dugmesi_guncelle()
 
@@ -2038,20 +2290,22 @@ func _process(delta: float) -> void:
 # --- Şu anki görev tamamlandı mı? ---
 func _egitim_gorevi_tamam() -> bool:
 	match egitim_adimi:
-		0:  # Yürü: 1.5 metre yer değiştir
+		0:  # FAZ F: kılıcı kınından çıkar
+			return kilic != null and not bool(kilic.call("kinli_mi"))
+		1:  # Yürü: 1.5 metre yer değiştir
 			var fark := oyuncu.global_position - egitim_baslangic_konum
 			fark.y = 0.0
 			return fark.length() >= 1.5
-		1:  # Kamera: 20 derece çevir
+		2:  # Kamera: 20 derece çevir
 			var degisim := angle_difference(egitim_baslangic_yaw, kamera_mentesesi.rotation.y)
 			return absf(degisim) >= deg_to_rad(20.0)
-		2:  # Koş: hız 4.5 m/s üstü
+		3:  # Koş: hız 4.5 m/s üstü
 			return oyuncu.velocity.length() >= 4.5
-		3:  # Eğil
+		4:  # Eğil
 			return egil_dugmesi.egik
-		4:  # Kılıcı savur: bıçak hızı eşiği geçsin
+		5:  # Kılıcı savur: bıçak hızı eşiği geçsin
 			return kilic != null and float(kilic.call("savurma_hizi")) >= 3.0
-		5:  # Dayanıklılık: bar en az 15 puan azalsın
+		6:  # Dayanıklılık: bar en az 15 puan azalsın
 			return float(oyuncu.get("dayaniklilik")) <= egitim_baslangic_dayaniklilik - 15.0
 	return true
 
@@ -2162,7 +2416,7 @@ func _slot_oku(mod: String, slot: int) -> Dictionary:
 	# FAZ D2: ilişki puanlarını oku. Eksik alan -1 olur, uygulanmaz.
 	var durum: Dictionary = {}
 	for anahtar in KOYLU_DURUMLARI:
-		durum[anahtar] = _sayi_listesi(str(dosya.get_value("oyun", anahtar, "")), KOYLULER.size())
+		durum[anahtar] = _sayi_listesi(str(dosya.get_value("oyun", anahtar, "")), koyluler.size())
 	return {
 		"dolu": true,
 		"konum": Vector3(
@@ -2175,8 +2429,11 @@ func _slot_oku(mod: String, slot: int) -> Dictionary:
 		# FAZ 8: eski kayıtta "kule" yoksa 0 okunur.
 		"kule": int(dosya.get_value("oyun", "kule", 0)),
 		# FAZ D: köylülerle konuşma sayıları. Eski kayıtta yoksa hepsi 0.
-		"sohbet": _sohbet_coz(str(dosya.get_value("oyun", "sohbet", "")), KOYLULER.size()),
+		"sohbet": _sohbet_coz(str(dosya.get_value("oyun", "sohbet", "")), koyluler.size()),
 		"durumlar": durum,
+		# FAZ F: günün saati ve muhtar karşılaması. Eski kayıtta yoksa -1.
+		"zaman": float(dosya.get_value("oyun", "zaman", -1.0)),
+		"muhtar": bool(dosya.get_value("oyun", "muhtar", false)),
 		# FAZ 9: görev ve kız karakter. Eski kayıtlarda yoksa varsayılan.
 		"cinsiyet": int(dosya.get_value("oyun", "cinsiyet", 0)),
 		"gorev_indeks": int(dosya.get_value("oyun", "gorev_indeks", 0)),
@@ -2234,6 +2491,10 @@ func _oyunu_kaydet(mod: String, slot: int) -> void:
 	# FAZ D2: güven, sevgi ve duygu puanları.
 	for anahtar in KOYLU_DURUMLARI:
 		dosya.set_value("oyun", anahtar, _durum_metni(anahtar))
+	# FAZ F: günün saati ve muhtar karşılaması kayda girer.
+	if gun_dongusu != null:
+		dosya.set_value("oyun", "zaman", float(gun_dongusu.zaman))
+	dosya.set_value("oyun", "muhtar", _muhtar_geldi)
 	dosya.save(_kayit_yolu(mod, slot))
 	oyun_slot = slot
 	_kayitlari_yenile()
@@ -2323,6 +2584,10 @@ func _baglantilari_kur() -> void:
 		d.set("hedef", oyuncu)
 		d.set("kamera", kamera)
 		d.set("efektler", efektler)
+		# FAZ F: köy güvenli bölge.
+		d.set("guvenli_merkez",
+			Vector3(KOY_SCRIPT.MEYDAN.x, 0.0, KOY_SCRIPT.MEYDAN.y))
+		d.set("guvenli_yaricap", KOY_GUVENLI_YARICAP)
 		# Dusman kilici da oyuncuyu hedef alir (hasar buradan gecer).
 		var s = d.get("_silahl")
 		if s != null:
@@ -2884,16 +3149,22 @@ func _sohbet_uygula(koylu, kategori: String, benzerlik: float, fark: float) -> v
 
 # --- Yanıt yer tutucuları için oyun durumu ---
 func _sohbet_baglami(kategori: String) -> Dictionary:
+	# FAZ F: sohbet artık oyunun kendi saati ve havasını bilir.
 	var saat := "gündüz"
-	var saat_bilgi := Time.get_time_dict_from_system()
-	var saat_sayi := int(saat_bilgi.get("hour", 12))
+	var saat_sayi := 12
+	var hava := "güneşli"
+	if gun_dongusu != null:
+		saat_sayi = int(float(gun_dongusu.call("saat")))
+		hava = str(gun_dongusu.hava)
 	if saat_sayi < 11:
 		saat = "sabah"
 	elif saat_sayi >= 18:
 		saat = "akşam"
+	if saat_sayi < 6 or saat_sayi >= 21:
+		saat = "gece"
 	return {
 		"saat_dilimi": saat,
-		"hava": HAVA_DURUMU,
+		"hava": hava,
 		"son_hediye": _son_hediye,
 		"eylem": _eylem_metni(kategori),
 	}
@@ -3133,16 +3404,17 @@ func _sohbetleri_uygula() -> void:
 			koyluler[i].set("dostluk", clampi(adet * DOSTLUK_KONUSMA, 0, 100))
 
 
-# --- FAZ B/C: köylüleri yerleştir ---
+# --- FAZ F: 56 köylüyü yerleştir ---
+# İlk köylü muhtardır. Her köylü evine, işine ve toplanma
+# noktasına sahiptir; günün saatine göre program uygular.
 # Hepsi yetişkin. Erkek, kadın, genç ve yaşlı çeşitleri var.
-# Köy sokağında dolaşırlar; konuşma FAZ D'de eklenecek.
 func _koyluleri_olustur() -> void:
 	koyluler.clear()
 	sohbetler.clear()
 	var no := 0
-	for veri in KOYLULER:
+	for veri in KOY_URETICI.koyluler():
 		var koylu := KOYLU_SCRIPT.new()
-		koylu.name = "Koylu_" + str(veri.get("ad", "x"))
+		koylu.name = "Koylu_%d" % no
 		koylu.set("cinsiyet", int(veri.get("cinsiyet", 0)))
 		koylu.set("yas", int(veri.get("yas", 1)))
 		koylu.set("elbise", veri.get("elbise", Color(0.32, 0.27, 0.48)))
@@ -3152,6 +3424,12 @@ func _koyluleri_olustur() -> void:
 		koylu.set("ad", str(veri.get("ad", "Köylü")))
 		koylu.set("no", no)
 		koylu.set("kisi", clampi(int(veri.get("kisi", 2)), 0, 2))
+		# FAZ F: günlük program noktaları ve saat kaynağı.
+		koylu.set("saat_kaynagi", gun_dongusu)
+		koylu.set("programli", bool(veri.get("program", true)))
+		koylu.set("ev_noktasi", _xz(veri.get("ev", Vector2.ZERO)))
+		koylu.set("is_noktasi", _xz(veri.get("is", Vector2.ZERO)))
+		koylu.set("toplanma_noktasi", _xz(veri.get("toplanma", Vector2.ZERO)))
 		# FAZ D2: ilişki puanları sıfırdan başlar.
 		koylu.set("guven", VARSAYILAN_GUVEN)
 		koylu.set("sevgi", VARSAYILAN_SEVGI)
@@ -3173,9 +3451,25 @@ func _koyluleri_olustur() -> void:
 		koyluler.append(koylu)
 
 
+# --- FAZ F: 2B noktayı zemindeki 3B noktaya çevir ---
+func _xz(nokta) -> Vector3:
+	if nokta is Vector2:
+		return Vector3(nokta.x, 0.1, nokta.y)
+	return Vector3.ZERO
+
+
 # --- Harita bu fonksiyonlardan veri okur (sabitler get() ile okunamaz) ---
 func harita_kuleler() -> Array:
 	return KULELER
+
+
+# --- FAZ F: haritada köy ve evler ---
+func harita_koy() -> Vector2:
+	return KOY_SCRIPT.MEYDAN
+
+
+func harita_evler() -> Array:
+	return KOY_URETICI.evler()
 
 
 func harita_yollar() -> Array:

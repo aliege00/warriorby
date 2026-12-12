@@ -55,7 +55,7 @@ func _ready() -> void:
 	sutun.add_child(_harita_alani)
 
 	_lejant = Label.new()
-	_lejant.text = "Ok: sen  |  Altın kare: kule  |  Kırmızı nokta: düşman  |  Çizgi: patika"
+	_lejant.text = "Ok: sen  |  Altın kare: kule  |  Kahverengi yuvarlak: köy  |  Kırmızı nokta: düşman  |  Çizgi: patika"
 	_lejant.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lejant.add_theme_font_size_override("font_size", 16)
 	_lejant.add_theme_color_override("font_color", Color(0.78, 0.77, 0.73))
@@ -111,8 +111,8 @@ func _ciz() -> void:
 
 	# Harita zemini (mat, doğal yeşil-kahve).
 	alan.draw_rect(kare, Color(0.13, 0.16, 0.12, 1.0), true)
-	# Izgara: her 20 metrede bir ince çizgi.
-	var adim := 20.0
+	# Izgara: her 200 metrede bir ince çizgi (3 km harita).
+	var adim := 200.0
 	var sayi := int(dunya_boyu / adim)
 	for i in sayi + 1:
 		var kayma := float(i) * adim * olcek
@@ -169,14 +169,39 @@ func _ciz() -> void:
 			alan.draw_string(ThemeDB.fallback_font, pos + Vector2(11.0, 5.0),
 				ad, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.9, 0.86))
 
-	# --- 3) Başlangıç / patika başı ---
+	# --- 3) FAZ F: köy, evler ve güvenli bölge ---
+	var koy = ana.call("harita_koy") if ana.has_method("harita_koy") else null
+	if koy is Vector2:
+		var koy_pos := merkez + Vector2(koy.x * olcek, koy.y * olcek)
+		# Güvenli bölge halkası (75 m).
+		alan.draw_arc(koy_pos, 75.0 * olcek, 0.0, TAU, 48,
+			Color(0.55, 0.68, 0.45, 0.8), 2.0, true)
+		alan.draw_circle(koy_pos, 5.0, Color(0.62, 0.55, 0.38))
+		alan.draw_string(ThemeDB.fallback_font, koy_pos + Vector2(9.0, 4.0),
+			"KÖY (güvenli)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12,
+			Color(0.85, 0.84, 0.76))
+		# Evler: küçük kareler.
+		var evler = ana.call("harita_evler") if ana.has_method("harita_evler") else []
+		if evler is Array:
+			for ev in evler:
+				if not (ev is Dictionary):
+					continue
+				var konum = ev.get("konum")
+				if not (konum is Vector2):
+					continue
+				var ev_konum: Vector2 = konum
+				var ev_pos: Vector2 = merkez + ev_konum * olcek
+				alan.draw_rect(Rect2(ev_pos - Vector2(2.0, 2.0),
+					Vector2(4.0, 4.0)), Color(0.44, 0.38, 0.29, 0.95), true)
+
+	# --- 4) Başlangıç / patika başı ---
 	var bas := merkez
 	alan.draw_circle(bas, 5.0, Color(0.62, 0.7, 0.8))
 	alan.draw_arc(bas, 9.0, 0.0, TAU, 24, Color(0.62, 0.7, 0.8), 1.5)
 	alan.draw_string(ThemeDB.fallback_font, bas + Vector2(10.0, 14.0),
 		"BAŞLANGIÇ", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.8, 0.82, 0.86))
 
-	# --- 4) Düşmanlar ---
+	# --- 5) Düşmanlar ---
 	var dusmanlar = ana.get("dusmanlar")
 	if dusmanlar is Array:
 		for d in dusmanlar:
@@ -192,7 +217,7 @@ func _ciz() -> void:
 			var pos := merkez + Vector2(p.x * olcek, p.z * olcek)
 			alan.draw_circle(pos, 3.5, Color(0.50, 0.30, 0.25))
 
-	# --- 5) Toplanabilirler ---
+	# --- 6) Toplanabilirler ---
 	var toplamalar = ana.get("toplamalar")
 	if toplamalar is Array:
 		for t in toplamalar:
@@ -209,7 +234,7 @@ func _ciz() -> void:
 				renk = Color(0.40, 0.50, 0.34)
 			alan.draw_circle(pos, 2.5, renk)
 
-	# --- 6) Oyuncu: yön oku ---
+	# --- 7) Oyuncu: yön oku ---
 	var oyuncu = ana.get("oyuncu")
 	if oyuncu != null and is_instance_valid(oyuncu):
 		var p = oyuncu.global_position

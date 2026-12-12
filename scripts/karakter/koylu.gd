@@ -21,6 +21,12 @@ const BAKIS_MENZILI := 4.0          # oyuncuya bu mesafede döner
 # FAZ E: uzaktaki köylünün animasyonu seyrek, çok uzaktaki donar.
 const ANIM_SEYREK_MESAFE := 25.0
 const DONMA_MESAFE := 70.0
+# FAZ F: köylü günlük programı (saat aralıkları).
+const IS_BASLANGIC := 9.5            # işe gidiş
+const IS_BITIS := 17.0              # işten dönüş
+const UYKU_SAATI := 21.0            # eve çekilme
+const UYANMA_SAATI := 6.5
+const GORUS_MESAFESI := 140.0        # bu uzaklıktan sonra köylü çizilmez
 
 var _anim_sayaci := 0
 
@@ -32,6 +38,13 @@ var ten := Color(0.58, 0.43, 0.32)
 var sac := Color(0.14, 0.10, 0.07)
 var boy := 1.0                      # 0.95 - 1.05 arası boy çarpanı
 var hedef: Node3D = null            # oyuncu (yakınsa yüzünü döner)
+# FAZ F: günlük program. main.gd saat kaynağını ve noktaları verir.
+var saat_kaynagi: Node = null        # gun_dongusu düğümü
+var programli := true                # muhtar programlı değildir
+var ev_noktasi := Vector3.ZERO
+var is_noktasi := Vector3.ZERO
+var toplanma_noktasi := Vector3.ZERO
+var _program_saat := -1.0
 
 # --- FAZ D: konuşma ve dostluk ---
 var ad := "Köylü"                   # görünen ad
@@ -115,6 +128,8 @@ func _ready() -> void:
 	_diz_sol = sonuc["diz_sol"]
 	_koken.scale = Vector3(boy, boy, boy)
 	_koken.rotation.y = randf_range(0.0, TAU)
+	# FAZ F: uzak köylüleri çizme (kalabalıkta hız için).
+	_gorus_mesafesi_ayarla(_koken, GORUS_MESAFESI)
 
 	# 3) Gözler: küçük koyu noktalar.
 	var goz := StandardMaterial3D.new()
@@ -173,13 +188,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= YERCEKIMI * delta
 
-	# 2) Gezinme: ara ara evinin çevresinde yeni bir nokta seç.
-	_bekleme -= delta
-	if _bekleme <= 0.0:
-		_bekleme = BEKLEME_SURESI + randf_range(0.0, 3.0)
-		var aci := randf_range(0.0, TAU)
-		var uzak := randf_range(1.5, GEZME_YARICAP)
-		_hedef_konum = _ev + Vector3(cos(aci) * uzak, 0.0, sin(aci) * uzak)
+	# 2) Gezinme. FAZ F: programlı köylü günün saatine göre yer değiştirir.
+	if programli:
+		_program_guncelle()
+	else:
+		_bekleme -= delta
+		if _bekleme <= 0.0:
+			_bekleme = BEKLEME_SURESI + randf_range(0.0, 3.0)
+			var aci := randf_range(0.0, TAU)
+			var uzak := randf_range(1.5, GEZME_YARICAP)
+			_hedef_konum = _ev + Vector3(cos(aci) * uzak, 0.0, sin(aci) * uzak)
 
 	var fark := _hedef_konum - global_position
 	fark.y = 0.0
@@ -203,6 +221,37 @@ func _physics_process(delta: float) -> void:
 			_yuzle(hedef.global_position, delta)
 
 	_animasyon(delta)
+
+
+# --- FAZ F: günlük program ---
+# Sabah evde, gündüz işte, akşam meydanda, gece evde.
+func _program_guncelle() -> void:
+	var saat := 12.0
+	if saat_kaynagi != null and is_instance_valid(saat_kaynagi):
+		saat = float(saat_kaynagi.call("saat"))
+	if absf(saat - _program_saat) < 0.35:
+		return
+	_program_saat = saat
+	if saat < UYANMA_SAATI or saat >= UYKU_SAATI:
+		_hedef_konum = ev_noktasi
+	elif saat < IS_BASLANGIC:
+		_hedef_konum = ev_noktasi
+	elif saat < IS_BITIS:
+		_hedef_konum = is_noktasi
+	else:
+		_hedef_konum = toplanma_noktasi
+
+
+# --- FAZ F: modelin bütün parçalarına görüş mesafesi yaz ---
+func _gorus_mesafesi_ayarla(dugum: Node, mesafe: float) -> void:
+	if dugum == null:
+		return
+	if dugum is GeometryInstance3D:
+		var geo := dugum as GeometryInstance3D
+		geo.visibility_range_end = mesafe
+		geo.visibility_range_end_margin = 10.0
+	for cocuk in dugum.get_children():
+		_gorus_mesafesi_ayarla(cocuk, mesafe)
 
 
 # --- FAZ D: dostluk puanı ekle (0 - 100 arası) ---

@@ -299,7 +299,13 @@ func _sahne_testi() -> void:
 	eski.save(yol2)
 	var okunan: Dictionary = ana._slot_oku("sandbox", 1)
 	_bekle(bool(okunan.get("dolu", false)), "eski kayıt açıldı")
-	_bekle((okunan.get("sohbet", []) as Array).size() == 5, "eski kayıtta sohbet 0 ile tamamlandı")
+	# FAZ F: köylü sayısı 56'ya çıktı; eski kayıttaki boş sohbet
+	# listesi yeni köylü sayısına 0 ile tamamlanır.
+	var eski_sohbet: Array = okunan.get("sohbet", [])
+	_bekle(eski_sohbet.size() == ana.koyluler.size(),
+		"eski kayıtta sohbet 0 ile tamamlandı")
+	_bekle(eski_sohbet.size() > 0 and int(eski_sohbet[0]) == 0,
+		"eski kayıtta sohbet sayıları 0")
 	var eski_durum: Dictionary = okunan.get("durumlar", {})
 	_bekle(float((eski_durum.get("guven", [-1.0]) as Array)[0]) < 0.0, "eski kayıtta puanlar -1 (uygulanmaz)")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(yol2))

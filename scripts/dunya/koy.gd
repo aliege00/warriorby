@@ -1,5 +1,6 @@
 extends RefCounted
 const MESH_BIRLESTIR := preload("res://scripts/dunya/mesh_birlestir.gd")
+const URETICI := preload("res://scripts/dunya/koy_uretici.gd")
 # ============================================================
 # FAZ C: KÖY
 #
@@ -15,19 +16,11 @@ const MESH_BIRLESTIR := preload("res://scripts/dunya/mesh_birlestir.gd")
 # değiştirilebilir.
 # ============================================================
 
-# Her ev: konum (x, z), yon (kapının baktığı yön), boyutlar.
+# FAZ F: Evler artık burada elle yazılmaz. Parametreli üreteç
+# (scripts/dunya/koy_uretici.gd) 30 ev üretir. Her ev: konum (x, z),
+# yon (kapının baktığı yön) ve boyutlar. Aynı tohum aynı köyü verir.
 #   yon = -1  → doğu sırası, kapı batıya (sokağa) bakar
 #   yon = +1  → batı sırası, kapı doğuya (sokağa) bakar
-const EVLER := [
-	{"konum": Vector2(11.0, -8.0), "yon": -1.0, "g": 6.0, "d": 5.2, "h": 3.2, "cati": 0},
-	{"konum": Vector2(-11.0, -9.0), "yon": 1.0, "g": 5.4, "d": 5.0, "h": 3.0, "cati": 1},
-	{"konum": Vector2(11.5, -19.0), "yon": -1.0, "g": 5.8, "d": 5.4, "h": 3.4, "cati": 2},
-	{"konum": Vector2(-11.5, -20.0), "yon": 1.0, "g": 6.2, "d": 5.3, "h": 3.1, "cati": 0},
-	{"konum": Vector2(11.0, -31.0), "yon": -1.0, "g": 5.6, "d": 5.0, "h": 3.3, "cati": 1},
-	{"konum": Vector2(-11.0, -32.0), "yon": 1.0, "g": 6.0, "d": 5.2, "h": 3.0, "cati": 2},
-	{"konum": Vector2(11.5, -43.0), "yon": -1.0, "g": 6.4, "d": 5.5, "h": 3.5, "cati": 0},
-	{"konum": Vector2(-11.5, -44.0), "yon": 1.0, "g": 5.7, "d": 5.0, "h": 3.2, "cati": 1},
-]
 
 # Çatı renkleri: kiremit, saman ve koyu ahşap.
 const CATI_RENKLERI := [
@@ -51,8 +44,9 @@ const FENERLER := [
 static func olustur(ebeveyn: Node) -> void:
 	var kok := _kok(ebeveyn)
 	_meydan_olustur(kok)
-	for i in EVLER.size():
-		var veri: Dictionary = EVLER[i]
+	var ev_listesi: Array = URETICI.evler()
+	for i in ev_listesi.size():
+		var veri: Dictionary = ev_listesi[i]
 		_ev_olustur(kok, veri, "Ev%d" % (i + 1))
 	_han_olustur(kok)
 	_kuyu_olustur(kok)

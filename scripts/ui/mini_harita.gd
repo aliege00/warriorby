@@ -19,6 +19,7 @@ const RENK_KULE := Color(0.85, 0.72, 0.4)
 const RENK_KULE_BITTI := Color(0.55, 0.68, 0.42)
 const RENK_OK := Color(0.92, 0.9, 0.84)
 const RENK_BASLANGIC := Color(0.6, 0.68, 0.78)
+const RENK_KOY := Color(0.62, 0.55, 0.38)
 
 var ana: Node = null             # main.gd referansı
 var _gorunum: SubViewport
@@ -120,13 +121,22 @@ func _draw() -> void:
 			draw_rect(Rect2(pos - Vector2(3.5, 3.5), Vector2(7.0, 7.0)),
 				Color(0.1, 0.1, 0.1, 0.8), false, 1.0)
 
-	# 2) Başlangıç noktası.
+	# 2) FAZ F: köy merkezi.
+	var koy = ana.call("harita_koy") if ana.has_method("harita_koy") else null
+	if koy is Vector2:
+		var koy_pos := merkez + Vector2(koy.x - p.x, koy.y - p.z) * olcek
+		if koy_pos.x > 6.0 and koy_pos.y > 6.0 \
+				and koy_pos.x < size.x - 6.0 and koy_pos.y < size.y - 6.0:
+			draw_circle(koy_pos, 6.0, RENK_KOY)
+			draw_arc(koy_pos, 10.0, 0.0, TAU, 20, RENK_KOY, 1.5, true)
+
+	# 3) Başlangıç noktası.
 	var bas := merkez + Vector2(-p.x, -p.z) * olcek
 	if bas.x > 4.0 and bas.y > 4.0 and bas.x < size.x - 4.0 and bas.y < size.y - 4.0:
 		draw_circle(bas, 3.0, RENK_BASLANGIC)
 		draw_arc(bas, 6.0, 0.0, TAU, 16, RENK_BASLANGIC, 1.0, true)
 
-	# 3) Oyuncunun yön oku (kuzey yukarı).
+	# 4) Oyuncunun yön oku (kuzey yukarı).
 	var yaw := 0.0
 	var km = ana.get("kamera_mentesesi")
 	if km != null and is_instance_valid(km):

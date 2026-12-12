@@ -139,6 +139,10 @@ const GERI_TEPME_SURE := 0.6      # kılıç çarpışması sonrası geri tepme
 
 # --- main.gd bu referansları doldurur ---
 var hedef: CharacterBody3D = null    # oyuncu
+# FAZ F: köy güvenli bölge. Oyuncu bu dairenin içindeyken düşman
+# saldırmaz ve kendi yerine döner.
+var guvenli_merkez := Vector3.ZERO
+var guvenli_yaricap := 0.0
 var kamera: Camera3D = null          # can barını kameraya döndürmek için
 var efektler: Node3D = null          # FAZ 2 efektleri (kıvılcım, ses)
 var tip := TIP_ASKER                 # düşman tipi (main.gd seçer)
@@ -538,6 +542,17 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= YERCEKIMI * delta
 
+	# 1b) FAZ F: oyuncu köyün güvenli bölgesindeyse saldırıyı bırak.
+	if _guvenli_bolgede():
+		_fark_etti = false
+		_saldiri_hakki = false
+		_kombo_kalan = 0
+		if _durum == "hazirlik" or _durum == "vurus" \
+				or _durum == "toparlanma" or _durum == "blok" \
+				or _durum == "farketme":
+			_durum = "bekleme"
+			_dusunme_sayac = 0.0
+
 	# 2) Yerde yatıyor (ağır vuruş)
 	if _dusmus > 0.0:
 		_dusmus = maxf(_dusmus - delta, 0.0)
@@ -633,6 +648,12 @@ func _durum_guncelle(delta: float) -> Vector3:
 # --- Serbest durumlar: bekleme, devriye, kovalama, yana, geri ---
 func _serbest_hareket(delta: float) -> Vector3:
 	if hedef == null:
+		return _evine_don(delta)
+
+	# FAZ F: köy güvenli bölgesinde düşman sakin kalır.
+	if _guvenli_bolgede():
+		_fark_etti = false
+		_goz_rengi(Color(1.0, 0.9, 0.2))
 		return _evine_don(delta)
 
 	var fark := hedef.global_position - global_position
@@ -786,6 +807,15 @@ func _durum_baslat(yeni: String, sure: float) -> void:
 			_saldiri_hakki = true
 		"blok":
 			_karsi_hazir = false
+
+
+# --- FAZ F: oyuncu güvenli bölgede mi? ---
+func _guvenli_bolgede() -> bool:
+	if guvenli_yaricap <= 0.0 or hedef == null or not is_instance_valid(hedef):
+		return false
+	var fark := hedef.global_position - guvenli_merkez
+	fark.y = 0.0
+	return fark.length() <= guvenli_yaricap
 
 
 # --- Doğduğu yere dön (kule bekçisi kattan düşmesin) ---

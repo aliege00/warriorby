@@ -52,6 +52,8 @@ const UC_Z_MIN := -2.30            # ucun en uzak noktasi (yerel z)
 const UC_Z_MAX := -0.55            # ucun en yakin noktasi (yerel z)
 const UC_Y_MIN := -0.85
 const UC_Y_MAX := 0.75
+# FAZ F: kılıç kınındayken ucun durduğu yer (kalçanın yanı).
+const KIN_UC := Vector3(0.40, -0.78, -1.05)
 
 # --- Dayaniklilik ---
 const DAYANIKLILIK_HARCAMA := 2.40 # saniyede, tam hizda (oran)
@@ -71,6 +73,7 @@ var dusman_tarafi := false         # true ise hasar rakip oyuncuya gider
 var kol_ik := true                 # gorunur kollar cizilsin mi?
 var cinsiyet := 0                 # FAZ 9: 0 erkek, 1 kız (kol rengi)
 var yon := Vector2.ZERO            # joystick / yapay zeka girisini (x,y)
+var kinli := false                 # FAZ F: kılıç kınında mı? (sadece oyuncu)
 
 # --- Kilicin sekli ve durusu (main/dusman degistirebilir) ---
 var uc_temel := Vector3(0.55, -0.42, -1.35)   # hazir durusta ucun yeri (sag alt)
@@ -374,7 +377,12 @@ func _istisna_kur() -> void:
 
 # --- Yay-sonumleyici: uc hedefe agirlikli yaklasir ---
 func _yay_guncelle(delta: float) -> void:
-	var hedef := uc_temel + Vector3(yon.x * yatay, yon.y * dusey, 0.0)
+	# FAZ F: kılıç kınındaysa girişi yok say, kalçada dursun.
+	var hedef := uc_temel
+	if kinli and not dusman_tarafi:
+		hedef = KIN_UC
+	else:
+		hedef += Vector3(yon.x * yatay, yon.y * dusey, 0.0)
 	hedef.z = clampf(hedef.z, UC_Z_MIN, UC_Z_MAX)
 	hedef.y = clampf(hedef.y, UC_Y_MIN, UC_Y_MAX)
 
@@ -487,6 +495,11 @@ func _noktalari_al() -> Array[Vector3]:
 
 func _hasar_tara(delta: float) -> void:
 	if _bicak_govde == null:
+		return
+	# FAZ F: kılıç kınındayken hasar vermez.
+	if kinli:
+		_savurma_hizi = 0.0
+		_noktalar = _noktalari_al()
 		return
 	var simdi := _noktalari_al()
 	var hiz := 0.0
@@ -647,6 +660,26 @@ func bicak_yonu() -> Vector3:
 	if _bicak_govde == null:
 		return Vector3.FORWARD
 	return _bicak_govde.global_transform.basis.y.normalized()
+
+
+# --- FAZ F: kılıcı kınına koy ---
+func kilici_kinla() -> void:
+	if dusman_tarafi:
+		return
+	kinli = true
+	yon = Vector2.ZERO
+	_vurulanlar.clear()
+	_savurma_hizi = 0.0
+
+
+# --- FAZ F: kılıcı kınından çek ---
+func kilici_cek() -> void:
+	kinli = false
+
+
+# --- FAZ F: kılıç kınında mı? ---
+func kinli_mi() -> bool:
+	return kinli
 
 
 func savurma_hizi() -> float:
