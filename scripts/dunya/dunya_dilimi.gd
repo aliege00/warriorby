@@ -20,6 +20,10 @@ const KAYA_SAYISI := 2
 const AGAC_ARALIK := 3.6
 const KAYA_ARALIK := 2.2
 const AGAC_DENEME := 8               # yer bulmak için en fazla deneme
+# FAZ G: ağaç çarpışmaları yalnızca oyuncunun yakınındaki parçalarda
+# tutulur. Böylece telefonda boşuna fizik gövdesi taşınmaz.
+# Bu yarıçaptaki her ağacın çarpışması kesin vardır.
+const CARPISMA_MESAFESI := 60.0
 const YAPRAK_KUMESI := 2             # her ağaçta iki yaprak kümesi
 const TOHUM := 7331
 const YARIM_DUNYA := 1500.0          # 3 km haritanın yarısı
@@ -89,9 +93,21 @@ static func guncelle(oyuncu_konum: Vector3) -> void:
 		if dugum != null and is_instance_valid(dugum):
 			dugum.queue_free()
 
+	# FAZ G: çarpışmaları yalnızca yakın parçalarda tut.
+	_carpismalari_guncelle(oyuncu_konum)
+
 
 static func parca_sayisi() -> int:
 	return _yuklu.size()
+
+
+# --- FAZ G: çarpışma gövdesi olan parça sayısı (test için) ---
+static func carpismali_parca_sayisi() -> int:
+	var toplam := 0
+	for dugum in _yuklu.values():
+		if dugum != null and is_instance_valid(dugum) and _carpisma_govdesi(dugum) != null:
+			toplam += 1
+	return toplam
 
 
 # --- FAZ G: yüklü parçalardaki ağaç çarpışmalarının sayısı (test için) ---
@@ -104,6 +120,65 @@ static func agac_carpisma_sayisi() -> int:
 			if alt is StaticBody3D:
 				toplam += alt.get_child_count()
 	return toplam
+
+
+# --- FAZ G: çarpışma verileri (konum, yarıçap, boy). Test için. ---
+static func agac_carpisma_verileri() -> Array:
+	var liste: Array = []
+	for dugum in _yuklu.values():
+		if dugum == null or not is_instance_valid(dugum):
+			continue
+		var govde := _carpisma_govdesi(dugum)
+		if govde != null:
+			liste.append_array(govde.get_meta("agaclar", []))
+	return liste
+
+
+# --- FAZ G: parçanın çarpışma gövdesini bul ---
+static func _carpisma_govdesi(parca: Node) -> Node3D:
+	for alt in parca.get_children():
+		if alt is StaticBody3D and not alt.is_queued_for_deletion():
+			return alt
+	return null
+
+
+# --- FAZ G: yakın parçalarda çarpışmayı kur, uzakta kaldır ---
+static func _carpismalari_guncelle(oyuncu_konum: Vector3) -> void:
+	var oyuncu_xz := Vector2(oyuncu_konum.x, oyuncu_konum.z)
+	var sinir := CARPISMA_MESAFESI + CHUNK_BOYU * 0.8
+	for koord in _yuklu.keys():
+		var parca: Node3D = _yuklu[koord]
+		if parca == null or not is_instance_valid(parca):
+			continue
+		var merkez := Vector2(
+			(float(koord.x) + 0.5) * CHUNK_BOYU,
+			(float(koord.y) + 0.5) * CHUNK_BOYU)
+		var mevcut := _carpisma_govdesi(parca)
+		if oyuncu_xz.distance_to(merkez) <= sinir:
+			if mevcut == null:
+				_carpisma_olustur(parca)
+		elif mevcut != null:
+			mevcut.queue_free()
+
+
+# --- FAZ G: bir parçanın ağaç çarpışmalarını oluştur ---
+static func _carpisma_olustur(parca: Node3D) -> void:
+	var veriler: Array = parca.get_meta("agac_carpismasi", [])
+	if veriler.is_empty():
+		return
+	var govde := StaticBody3D.new()
+	govde.name = "AgacCarpismasi"
+	govde.add_to_group("agac_carpismalari")
+	govde.set_meta("agaclar", veriler)
+	for veri in veriler:
+		var sekil := CylinderShape3D.new()
+		sekil.radius = float(veri["yaricap"])
+		sekil.height = float(veri["boy"])
+		var dugum := CollisionShape3D.new()
+		dugum.shape = sekil
+		dugum.position = veri["konum"]
+		govde.add_child(dugum)
+	parca.add_child(govde)
 
 
 static func temizle() -> void:
@@ -130,12 +205,9 @@ static func _parca_olustur(koord: Vector2i) -> Node3D:
 	var kaya_donusum: Array[Transform3D] = []
 	var dolu: Array[Vector2] = []       # bu parçadaki ağaç ve kaya yerleri
 
-	# FAZ G: yakın parçalardaki ağaçlara çarpışma eklenir.
-	# Oyuncu ağaçların içinden geçemez; parça silinince çarpışma da gider.
-	var carpisma_kok := StaticBody3D.new()
-	carpisma_kok.name = "AgacCarpismasi"
-	carpisma_kok.add_to_group("agac_carpismalari")
-	parca.add_child(carpisma_kok)
+	# FAZ G: ağaç çarpışmaları burada toplanır; fizik gövdesi yalnızca
+	# oyuncu yakındayken kurulur (bkz. _carpismalari_guncelle).
+	var carpisma_verileri: Array = []
 
 	# Ağaçlar.
 	for i in AGAC_SAYISI:
@@ -176,13 +248,11 @@ static func _parca_olustur(koord: Vector2i) -> Node3D:
 				int(nokta.x + nokta.y) + j * 7, 0.09))
 
 		# Gövde çarpışması: görünen gövdeye uygun ince silindir.
-		var sekil := CylinderShape3D.new()
-		sekil.radius = 0.30 * kalinlik
-		sekil.height = govde_boyu
-		var agac_carpisma := CollisionShape3D.new()
-		agac_carpisma.shape = sekil
-		agac_carpisma.position = Vector3(nokta.x, govde_boyu * 0.5, nokta.y)
-		carpisma_kok.add_child(agac_carpisma)
+		carpisma_verileri.append({
+			"konum": Vector3(nokta.x, govde_boyu * 0.5, nokta.y),
+			"yaricap": 0.30 * kalinlik,
+			"boy": govde_boyu,
+		})
 
 	# Kayalar.
 	for i in KAYA_SAYISI:
@@ -206,6 +276,8 @@ static func _parca_olustur(koord: Vector2i) -> Node3D:
 			Basis(Vector3.UP, r.randf_range(0.0, TAU)).scaled(
 				Vector3(boy, boy * 0.7, boy)),
 			Vector3(nokta.x, boy * 0.25, nokta.y)))
+
+	parca.set_meta("agac_carpismasi", carpisma_verileri)
 
 	if not govde_donusum.is_empty():
 		var mm := _multimesh(_boy_paketi["govde"], govde_donusum)

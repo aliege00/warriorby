@@ -108,12 +108,70 @@ func _calis() -> void:
 	var agac_carpisma := DUNYA_DILIMI.agac_carpisma_sayisi()
 	print("     ağaç çarpışması: ", agac_carpisma)
 	_kontrol("parça ağaçlarında çarpışma var", agac_carpisma > 0)
+	# FAZ G: çarpışma yalnızca yakın parçalarda olmalı (telefon yükü).
+	var carpismali := DUNYA_DILIMI.carpismali_parca_sayisi()
+	print("     çarpışmalı parça: ", carpismali, " / ", yuklu)
+	_kontrol("çarpışma yakın parçalarda sınırlı",
+		carpismali > 0 and carpismali < yuklu)
 	DUNYA_DILIMI.guncelle(Vector3(1.0, 0.0, 0.0))
 	_kontrol("aynı yerde parça sayısı sabit", DUNYA_DILIMI.parca_sayisi() == yuklu)
 	DUNYA_DILIMI.guncelle(Vector3(4000.0, 0.0, 4000.0))
 	_kontrol("uzak parçalar boşaltıldı", DUNYA_DILIMI.parca_sayisi() == 0)
 	DUNYA_DILIMI.temizle()
 	kok.queue_free()
+
+	# 5b) FAZ G: ağaç çarpışması oyuncuyu gerçekten durduruyor mu?
+	# Gerçek CharacterBody3D ile bir ağaca doğru yürünür; kapsül ağacın
+	# içine girmemeli. Bu, gerçek fizik adımlarıyla denenir.
+	var fizik_kok := Node3D.new()
+	root.add_child(fizik_kok)
+	DUNYA_DILIMI.kur(fizik_kok, [], [])
+	DUNYA_DILIMI.guncelle(Vector3.ZERO)
+	await physics_frame
+	var veriler: Array = DUNYA_DILIMI.agac_carpisma_verileri()
+	var agac: Dictionary = {}
+	var en_yakin := 1000000.0
+	for veri in veriler:
+		var konum: Vector3 = veri["konum"]
+		var d := Vector2(konum.x, konum.z).length()
+		if d >= 4.0 and d < 40.0 and d < en_yakin:
+			en_yakin = d
+			agac = veri
+	_kontrol("yakında ağaç bulundu", not agac.is_empty())
+	if not agac.is_empty():
+		var agac_xz := Vector2(float(agac["konum"].x), float(agac["konum"].z))
+		var yari: float = float(agac["yaricap"])
+		var yon := agac_xz.normalized()          # merkezden ağaca doğru
+		var basla := agac_xz - yon * 5.0         # ağacın 5 m önünde
+		var fizik_oyuncu := CharacterBody3D.new()
+		fizik_oyuncu.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+		fizik_oyuncu.position = Vector3(basla.x, 0.0, basla.y)
+		var kapsul := CapsuleShape3D.new()
+		kapsul.radius = 0.4
+		kapsul.height = 1.8
+		var kapsul_dugumu := CollisionShape3D.new()
+		kapsul_dugumu.shape = kapsul
+		kapsul_dugumu.position = Vector3(0.0, 0.9, 0.0)
+		fizik_oyuncu.add_child(kapsul_dugumu)
+		root.add_child(fizik_oyuncu)
+		await physics_frame
+		await physics_frame
+		var en_az := 1000000.0
+		for i in 180:                            # 3 saniye, 6 m/s
+			fizik_oyuncu.velocity = Vector3(yon.x * 6.0, 0.0, yon.y * 6.0)
+			fizik_oyuncu.move_and_slide()
+			var simdiki := Vector2(
+				fizik_oyuncu.global_position.x, fizik_oyuncu.global_position.z)
+			en_az = minf(en_az, simdiki.distance_to(agac_xz))
+			await physics_frame
+		var temas := yari + 0.4                   # ağaç yarıçapı + kapsül yarıçapı
+		print("     ağaca en yakın mesafe: ", snappedf(en_az, 0.01),
+			" m (beklenen ", snappedf(temas, 0.01), " m)")
+		_kontrol("oyuncu ağacın içinden geçmedi", en_az >= temas - 0.08)
+		_kontrol("oyuncu ağaca gerçekten çarptı", en_az <= temas + 0.10)
+		fizik_oyuncu.queue_free()
+	DUNYA_DILIMI.temizle()
+	fizik_kok.queue_free()
 
 	# 6) Kılıç kını: kınla / çek ve kınlıyken hasar yok.
 	var sahip := CharacterBody3D.new()
