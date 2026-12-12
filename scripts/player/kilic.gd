@@ -36,6 +36,9 @@ extends Node3D
 signal temas(konum: Vector3, tur: String)     # "carpisma" / "blok"
 signal isabet(konum: Vector3, agir: bool)     # govdeye vurdu
 
+const ALET := preload("res://scripts/player/alet.gd")
+const ALET_SIRASI := ["kilic", "balta", "kazma", "cekic"]
+
 # --- Hasar ve hiz ---
 const HASAR_TABAN := 20.0          # esik hizindaki hasar
 const HIZ_ESIK := 2.0              # bu hizin altinda hasar neredeyse yok
@@ -84,6 +87,10 @@ var kilic_uzunluk := 0.95          # kabzadan uca (metre)
 var agirlik := 0.0                 # 0 = hafif, 1 = cok agir (yorgun)
 var ek_agirlik := 0.0              # FAZ 6: oyuncunun ayarladigi ek agirlik
 var hasar_carpani := 1.0           # dusman tipine gore hasar olcegi
+# FAZ G: ayni kontrolcu kilic, balta, kazma ve cekici savurur.
+var alet_turu := "kilic"
+var _alet_model: Node3D = null
+var _kin: Node3D = null
 
 # --- Ic durum ---
 var _bicak_govde: CharacterBody3D = null
@@ -133,10 +140,13 @@ func _ready() -> void:
 	carpisma.position = Vector3(0.0, 0.50, 0.0)
 	_bicak_govde.add_child(carpisma)
 
-	# 2) Kilic modeli
+	# 2) Alet modeli (kilic, balta, kazma, cekic)
 	_kilic_modeli(_bicak_govde)
+	# 3) FAZ G: kin ve kemer oyuncunun kalcasinda durur.
+	if not dusman_tarafi:
+		_kin_olustur()
 
-	# 3) Goz hizasindan baslayan hazir durus
+	# 4) Goz hizasindan baslayan hazir durus
 	_uc_yerel = uc_temel
 	_uc_onceki = uc_temel
 	var baslangic := _hilt_hesapla(_uc_yerel)
@@ -158,57 +168,39 @@ func _ready() -> void:
 # MODEL: kilic (kabza merkezi = govde merkezi, bicak +Y)
 # ============================================================
 func _kilic_modeli(ebeveyn: Node3D) -> void:
-	var govde := Node3D.new()
-	govde.name = "Kilic"
-	ebeveyn.add_child(govde)
+	if _alet_model != null and is_instance_valid(_alet_model):
+		_alet_model.queue_free()
+	_alet_model = ALET.model(alet_turu)
+	_alet_model.name = "Alet"
+	ebeveyn.add_child(_alet_model)
+	# Tutus noktasi her alette aynidir; uzunluk alete gore degisir.
+	kilic_uzunluk = float(ALET.UZUNLUK.get(alet_turu, 0.95))
 
-	var metal := _malzeme(Color(0.74, 0.77, 0.84), 0.9, 0.2)
-	var metal_koyu := _malzeme(Color(0.48, 0.51, 0.57), 0.85, 0.35)
-	var altin := _malzeme(Color(0.87, 0.69, 0.27), 1.0, 0.3)
-	var deri := _malzeme(Color(0.24, 0.13, 0.08), 0.0, 0.85)
 
-	# Topuz ve halka
-	var topuz := _kure(govde, 0.052, Vector3(0.0, -0.165, 0.0), altin)
-	topuz.scale = Vector3(1.0, 0.85, 1.0)
-	_silindir(govde, 0.03, 0.035, 0.02, Vector3(0.0, -0.135, 0.0), altin)
+# --- FAZ G: kin ve kemer, oyuncunun sag kalcasinda ---
+func _kin_olustur() -> void:
+	if sahip == null or not is_instance_valid(sahip):
+		return
+	_kin = ALET.kin_modeli()
+	_kin.position = Vector3(0.22, 0.86, -0.02)
+	_kin.rotation_degrees = Vector3(0.0, 0.0, -12.0)
+	sahip.add_child(_kin)
 
-	# Deri kabza + altin halkalar
-	_silindir(govde, 0.027, 0.03, 0.20, Vector3(0.0, -0.03, 0.0), deri)
-	for i in 4:
-		var y: float = -0.115 + float(i) * 0.048
-		_silindir(govde, 0.032, 0.032, 0.012, Vector3(0.0, y, 0.0), altin)
 
-	# Capraz siper (iki kanat)
-	_kutu(govde, Vector3(0.13, 0.05, 0.075), Vector3(0.0, 0.09, 0.0), altin)
-	for yon_isaret: float in [-1.0, 1.0]:
-		var kanat := _kutu(govde, Vector3(0.10, 0.038, 0.062),
-			Vector3(yon_isaret * 0.105, 0.085, 0.0), altin)
-		kanat.rotation_degrees.z = yon_isaret * 9.0
-		_kure(govde, 0.026, Vector3(yon_isaret * 0.155, 0.075, 0.0), altin)
+# --- FAZ G: alet degistir (kilic / balta / kazma / cekic) ---
+func alet_degistir(ad: String) -> void:
+	if not ALET.ALETLER.has(ad):
+		return
+	alet_turu = ad
+	if _bicak_govde != null:
+		_kilic_modeli(_bicak_govde)
+	# Kilic elde degilse aleti cek.
+	if ad != "kilic":
+		kinli = false
 
-	# Bicak: uzun celik + keskin kenarlar
-	_kutu(govde, Vector3(0.078, 0.66, 0.024), Vector3(0.0, 0.455, 0.0), metal)
-	for yon_isaret: float in [-1.0, 1.0]:
-		var kenar := _kutu(govde, Vector3(0.012, 0.64, 0.016),
-			Vector3(yon_isaret * 0.039, 0.45, 0.0), metal)
-		kenar.rotation_degrees.z = yon_isaret * 4.0
 
-	# Kan olugu
-	_kutu(govde, Vector3(0.018, 0.58, 0.027), Vector3(0.0, 0.44, 0.0), metal_koyu)
-
-	# Sivri uc
-	var uc := CylinderMesh.new()
-	uc.top_radius = 0.0
-	uc.bottom_radius = 0.042
-	uc.height = 0.19
-	uc.radial_segments = 4
-	uc.rings = 1
-	var uc_mesh := MeshInstance3D.new()
-	uc_mesh.mesh = uc
-	uc_mesh.position = Vector3(0.0, 0.875, 0.0)
-	uc_mesh.rotation_degrees.y = 45.0
-	uc_mesh.material_override = metal
-	govde.add_child(uc_mesh)
+func alet_adi() -> String:
+	return alet_turu
 
 
 # ============================================================

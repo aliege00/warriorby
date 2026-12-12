@@ -240,12 +240,15 @@ func _ready() -> void:
 # Boy 1.7 m. Orijin ayak hizasında.
 # ============================================================
 func _model_olustur() -> void:
-	# FAZ B: yumuşak, doğru oranlı ortak insan modeli.
+	# FAZ G: açısal, kapalı yüzlü kasklı şövalye modeli.
 	var zirhli: bool = tip != TIP_MIZRAKCI
 	var sonuc: Dictionary = INSAN_MODELI.olustur(self, {
 		"zirhli": zirhli,
 		"kask": true,
 		"pelerin": tip == TIP_AGIR,
+		"sovalye": true,
+		"giyim": "zirh" if zirhli else "tunik",
+		"boy": 0.95,
 		"elbise": _ayar.get("renk", Color(0.34, 0.28, 0.52)),
 		"zirh": _ayar.get("zirh", Color(0.55, 0.57, 0.63)),
 		"ten": Color(0.55, 0.40, 0.30),

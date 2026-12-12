@@ -36,7 +36,15 @@ var yas := 1                        # 0 genç, 1 yetişkin, 2 yaşlı
 var elbise := Color(0.32, 0.27, 0.48)
 var ten := Color(0.58, 0.43, 0.32)
 var sac := Color(0.14, 0.10, 0.07)
-var boy := 1.0                      # 0.95 - 1.05 arası boy çarpanı
+# FAZ G: 0 ise üreteç cinsiyete göre seçer (kadın 0.93, erkek ± %5).
+var boy := 0.0
+# FAZ G: kıyafet katmanı (tunik, gomlek, etek, elbise, gecelik,
+# koy, onluk, zirh).
+var giyim := "tunik"
+var zirh_rengi := Color(0.56, 0.58, 0.64)     # nöbetçi zırhı rengi
+# FAZ G: prosedürel jest. "" ise normal duruş.
+var jest_adi := ""
+var _jest_sure := 0.0
 var hedef: Node3D = null            # oyuncu (yakınsa yüzünü döner)
 # FAZ F: günlük program. main.gd saat kaynağını ve noktaları verir.
 var saat_kaynagi: Node = null        # gun_dongusu düğümü
@@ -96,17 +104,21 @@ func _ready() -> void:
 	_bekleme = randf_range(0.0, BEKLEME_SURESI)
 
 	# 1) Fizik: kapsül gövde (oyuncu içinden geçemez).
+	# Kadın 0.93, erkek ± %5; yaşlı biraz kısa.
+	var etkin_boy := boy
+	if etkin_boy <= 0.01:
+		etkin_boy = 0.93 if cinsiyet == 1 else 1.0
 	var sekil := CapsuleShape3D.new()
 	sekil.radius = 0.32
-	sekil.height = 1.7 * boy
+	sekil.height = 1.7 * etkin_boy
 	var carpisma := CollisionShape3D.new()
 	carpisma.shape = sekil
-	carpisma.position = Vector3(0.0, 0.85 * boy, 0.0)
+	carpisma.position = Vector3(0.0, 0.85 * etkin_boy, 0.0)
 	add_child(carpisma)
 
-	# 2) Yumuşak insan modeli.
+	# 2) FAZ G: açısal, katmanlı kıyafetli insan modeli.
 	var sonuc: Dictionary = INSAN_MODELI.olustur(self, {
-		"zirhli": false,
+		"zirhli": giyim == "zirh",
 		"kask": false,
 		"pelerin": false,
 		"cinsiyet": cinsiyet,
@@ -114,6 +126,10 @@ func _ready() -> void:
 		"elbise": elbise,
 		"ten": ten,
 		"sac": sac,
+		"giyim": giyim,
+		"zirh": zirh_rengi,
+		"boy": boy,
+		"tohum": no + 1,
 	})
 	_koken = sonuc["koken"]
 	_govde = sonuc["govde"]
@@ -126,7 +142,6 @@ func _ready() -> void:
 	_kalca_sol = sonuc["kalca_sol"]
 	_diz_sag = sonuc["diz_sag"]
 	_diz_sol = sonuc["diz_sol"]
-	_koken.scale = Vector3(boy, boy, boy)
 	_koken.rotation.y = randf_range(0.0, TAU)
 	# FAZ F: uzak köylüleri çizme (kalabalıkta hız için).
 	_gorus_mesafesi_ayarla(_koken, GORUS_MESAFESI)
@@ -270,6 +285,17 @@ func _yuzle(konum: Vector3, delta: float) -> void:
 		minf(1.0, DONUS_HIZI * delta))
 
 
+# --- FAZ G: prosedürel jest başlat (konuşma, gülme, utanma...) ---
+func jest(ad: String, sure: float = 2.5) -> void:
+	jest_adi = ad
+	_jest_sure = sure
+
+
+func jest_bitir() -> void:
+	jest_adi = ""
+	_jest_sure = 0.0
+
+
 # --- Yürüme, nefes ve baş hareketi ---
 func _animasyon(delta: float) -> void:
 	if _koken == null:
@@ -315,3 +341,120 @@ func _animasyon(delta: float) -> void:
 	# Yaşlı köylü biraz öne eğik durur.
 	_govde.rotation_degrees.x = lerpf(_govde.rotation_degrees.x,
 		(6.0 if yas == 2 else 1.0), k)
+
+	# FAZ G: dururken ağırlık bir bacaktan diğerine geçer.
+	var salinim := sin(_zaman * 0.8) * (1.0 - oran)
+	_govde.rotation_degrees.z = lerpf(_govde.rotation_degrees.z,
+		salinim * 1.6, k)
+	_govde.position.x = lerpf(_govde.position.x, salinim * 0.012, k)
+
+	_jest_guncelle(delta, k)
+	_bas_takip(delta, k)
+
+
+# --- FAZ G: jest duruşları (kollar, baş, gövde) ---
+func _jest_guncelle(delta: float, k: float) -> void:
+	if _jest_sure > 0.0:
+		_jest_sure -= delta
+		if _jest_sure <= 0.0:
+			jest_adi = ""
+	if _omuz_sag == null or _omuz_sol == null:
+		return
+	var sag := Vector3(-10.0, 0.0, -6.0)
+	var sol := Vector3(-10.0, 0.0, 6.0)
+	var dirsek_sag := -18.0
+	var dirsek_sol := -18.0
+	var bas_x := 0.0
+	match jest_adi:
+		"konusma":
+			sag = Vector3(-45.0 + sin(_zaman * 6.0) * 12.0, 0.0, -18.0)
+			dirsek_sag = -55.0
+			bas_x = sin(_zaman * 5.0) * 4.0
+		"gulme":
+			sag = Vector3(-30.0, 0.0, -26.0)
+			sol = Vector3(-30.0, 0.0, 26.0)
+			dirsek_sag = -70.0
+			dirsek_sol = -70.0
+			bas_x = -12.0 + sin(_zaman * 9.0) * 3.0
+		"utanma":
+			sag = Vector3(-25.0, 0.0, -4.0)
+			sol = Vector3(-25.0, 0.0, 4.0)
+			dirsek_sag = -100.0
+			dirsek_sol = -100.0
+			bas_x = 20.0
+		"kirik":
+			# Kollar göğüste kavuşur.
+			sag = Vector3(-72.0, 28.0, 18.0)
+			sol = Vector3(-72.0, -28.0, -18.0)
+			dirsek_sag = -108.0
+			dirsek_sol = -108.0
+			bas_x = 4.0
+		"sasirma":
+			sag = Vector3(-160.0, 0.0, -10.0)
+			sol = Vector3(-160.0, 0.0, 10.0)
+			dirsek_sag = -20.0
+			dirsek_sol = -20.0
+			bas_x = -10.0
+		"korku":
+			sag = Vector3(-120.0, 0.0, -20.0)
+			sol = Vector3(-120.0, 0.0, 20.0)
+			dirsek_sag = -80.0
+			dirsek_sol = -80.0
+			bas_x = 12.0 + sin(_zaman * 20.0) * 2.0
+		"denge":
+			sag = Vector3(-80.0, 0.0, -45.0)
+			sol = Vector3(-80.0, 0.0, 45.0)
+			dirsek_sag = -30.0
+			dirsek_sol = -30.0
+		"sarilma":
+			sag = Vector3(-75.0, 0.0, 18.0)
+			sol = Vector3(-75.0, 0.0, -18.0)
+			dirsek_sag = -55.0
+			dirsek_sol = -55.0
+			bas_x = -4.0
+		"el_tutma":
+			sag = Vector3(-70.0, 0.0, -8.0)
+			dirsek_sag = -30.0
+		"yemek":
+			sag = Vector3(-60.0 + sin(_zaman * 5.0) * 18.0, 0.0, -10.0)
+			dirsek_sag = -95.0
+			bas_x = 6.0
+		"uyuma":
+			sag = Vector3(0.0, 0.0, -4.0)
+			sol = Vector3(0.0, 0.0, 4.0)
+			dirsek_sag = -20.0
+			dirsek_sol = -20.0
+			bas_x = 26.0
+		"calisma":
+			# Sırayla iner ve kalkar (odun, demir).
+			var vurus := absf(sin(_zaman * 3.2))
+			sag = Vector3(-95.0 + vurus * 60.0, 0.0, -12.0)
+			dirsek_sag = -30.0
+			bas_x = 8.0
+	_omuz_sag.rotation_degrees = _omuz_sag.rotation_degrees.lerp(sag, k)
+	_omuz_sol.rotation_degrees = _omuz_sol.rotation_degrees.lerp(sol, k)
+	_dirsek_sag.rotation_degrees.x = lerpf(_dirsek_sag.rotation_degrees.x,
+		dirsek_sag, k)
+	_dirsek_sol.rotation_degrees.x = lerpf(_dirsek_sol.rotation_degrees.x,
+		dirsek_sol, k)
+	if _bas != null and jest_adi != "":
+		_bas.rotation_degrees.x = lerpf(_bas.rotation_degrees.x, bas_x, k)
+
+
+# --- FAZ G: başı oyuncuya çevir (gövde dönmeden look-at) ---
+func _bas_takip(delta: float, k: float) -> void:
+	if _bas == null:
+		return
+	if hedef == null or not is_instance_valid(hedef) or jest_adi != "":
+		_bas.rotation_degrees.y = lerpf(_bas.rotation_degrees.y, 0.0,
+			minf(1.0, 6.0 * delta))
+		return
+	var fark := hedef.global_position - global_position
+	fark.y = 0.0
+	if fark.length() > BAKIS_MENZILI or fark.length() < 0.2:
+		_bas.rotation_degrees.y = lerpf(_bas.rotation_degrees.y, 0.0, k)
+		return
+	var istenen := atan2(-fark.x, -fark.z)
+	var fark_aci := wrapf(istenen - _koken.rotation.y, -PI, PI)
+	var aci := clampf(rad_to_deg(fark_aci), -55.0, 55.0)
+	_bas.rotation_degrees.y = lerpf(_bas.rotation_degrees.y, aci, k)

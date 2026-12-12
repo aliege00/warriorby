@@ -26,6 +26,13 @@ const ELBISE_RENKLERI := [
 	Color(0.40, 0.34, 0.22), Color(0.29, 0.32, 0.38),
 	Color(0.38, 0.33, 0.30), Color(0.34, 0.40, 0.30),
 ]
+# FAZ G: saç renkleri. Yaşlıya kır saç verilir.
+const SAC_RENKLERI := [
+	Color(0.12, 0.09, 0.06), Color(0.20, 0.13, 0.08),
+	Color(0.32, 0.21, 0.12), Color(0.45, 0.32, 0.18),
+]
+const KADIN_GIYIM := ["etek", "elbise", "tunik", "gomlek", "koy"]
+const ERKEK_GIYIM := ["tunik", "gomlek", "onluk", "koy"]
 const TEN_RENKLERI := [
 	Color(0.62, 0.47, 0.35), Color(0.66, 0.52, 0.40),
 	Color(0.55, 0.42, 0.32), Color(0.60, 0.45, 0.34),
@@ -42,6 +49,10 @@ const ADLAR := [
 	"Serpil", "Halil", "Melike", "Sinan", "Gönül", "Recai", "Şule",
 	"Adem", "Yasemin",
 ]
+
+# FAZ G: iki köy nöbetçisi. Farklı renkte zırh giyerler, dolaşmazlar.
+const NOBETCI_KONUMLARI := [Vector3(-3.2, 0.1, -8.0), Vector3(6.4, 0.1, -8.0)]
+const NOBETCI_ZIRHI := Color(0.34, 0.42, 0.30)
 
 # Muhtar köyün girişinde durur; dolaşmaz.
 const MUHTAR_KONUM := Vector3(3.2, 0.1, -9.0)
@@ -96,6 +107,8 @@ static func koyluler() -> Array:
 				"kisi": 1,
 				"elbise": Color(0.30, 0.26, 0.20),
 				"ten": TEN_RENKLERI[2],
+				"sac": Color(0.62, 0.60, 0.56),
+				"giyim": "koy",
 				"ev": KOY_MEYDAN + Vector2(-9.0, -8.0),
 				"is": MUHTAR_KONUM,
 				"toplanma": MUHTAR_KONUM,
@@ -113,18 +126,48 @@ static func koyluler() -> Array:
 		var ev := Vector2(x, z)
 		var is_yeri := ev + Vector2(r.randf_range(-2.5, 2.5), r.randf_range(-3.0, -1.0))
 		var toplanma := KOY_MEYDAN + Vector2(r.randf_range(-6.0, 6.0), r.randf_range(-6.0, 6.0))
+		var cinsiyet := r.randi() % 2
+		var yas := r.randi() % 3
+		# FAZ G: kıyafet katmanı cinsiyete ve yaşa göre seçilir.
+		var giyim_listesi: Array = KADIN_GIYIM if cinsiyet == 1 else ERKEK_GIYIM
+		var giyim := str(giyim_listesi[r.randi() % giyim_listesi.size()])
+		if yas == 2:
+			giyim = "koy"
+		var sac_rengi: Color = SAC_RENKLERI[r.randi() % SAC_RENKLERI.size()]
+		if yas == 2:
+			sac_rengi = Color(0.62, 0.60, 0.56)
 		liste.append({
 			"ad": ad,
 			"konum": Vector3(x, 0.1, z),
-			"cinsiyet": r.randi() % 2,
-			"yas": r.randi() % 3,
+			"cinsiyet": cinsiyet,
+			"yas": yas,
 			"kisi": r.randi() % 3,
 			"elbise": ELBISE_RENKLERI[r.randi() % ELBISE_RENKLERI.size()],
 			"ten": TEN_RENKLERI[r.randi() % TEN_RENKLERI.size()],
+			"sac": sac_rengi,
+			"giyim": giyim,
 			"ev": ev,
 			"is": is_yeri,
 			"toplanma": toplanma,
 			"program": true,
+		})
+	# FAZ G: iki nöbetçi.
+	for i in NOBETCI_KONUMLARI.size():
+		liste.append({
+			"ad": "Nöbetçi " + ("Ali" if i == 0 else "Murat"),
+			"konum": NOBETCI_KONUMLARI[i],
+			"cinsiyet": 0,
+			"yas": 1,
+			"kisi": 1,
+			"elbise": NOBETCI_ZIRHI,
+			"ten": TEN_RENKLERI[0],
+			"sac": SAC_RENKLERI[0],
+			"giyim": "zirh",
+			"zirh": NOBETCI_ZIRHI,
+			"ev": Vector2(NOBETCI_KONUMLARI[i].x, NOBETCI_KONUMLARI[i].z),
+			"is": Vector2(NOBETCI_KONUMLARI[i].x, NOBETCI_KONUMLARI[i].z),
+			"toplanma": Vector2(NOBETCI_KONUMLARI[i].x, NOBETCI_KONUMLARI[i].z),
+			"program": false,
 		})
 	return liste
 
