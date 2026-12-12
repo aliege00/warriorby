@@ -33,21 +33,9 @@ const ANLAMSIZ_BENZERLIK := 0.30          # ve benzerlik bunun altındaysa anla�
 const VEKTOR_DOSYASI := "res://data/niyet_vektorleri.json"
 const REFERANS_DOSYASI := "res://data/niyet_referans.json"
 
-# Olumsuzluk belirten kelime ve ek parçaları.
-const OLUMSUZ_KELIMELER := [
-	"degil", "yok", "asla", "hayir", "etmem", "etmiyorum", "etmeyecegim",
-	"istemiyorum", "sevmiyorum", "sevmeyecegim", "yapmam", "yapmayacagim",
-	"olmayacak", "gelmem", "gelmeyecegim", "dusunmuyorum", "guvenmiyorum",
-	"begenmiyorum", "hoslanmiyorum", "birakmam", "vermem",
-	"soylemem", "konusmam", "olmaz", "yasak", "istemedim", "sevmedim",
-]
-const OLUMSUZ_EKLER := ["meyeceg", "mayacag", "miyorum", "muyorum", "mem", "mam"]
-
-# Olumlu kategoriler: olumsuzluk gelirse anlam bozulur.
-const OLUMLU_KATEGORILER := [
-	"selamlasma", "iltifat", "flort", "hediye_tesekkur", "yardim_teklifi",
-	"yardim_isteme", "soru_sorma", "ozur", "soz_verme", "saka",
-]
+# Olumsuzluk listeleri ve ortak metin işlemleri (sadelestir,
+# olumsuz_mu, _olumsuz_cevir) artık taban sınıftadır
+# (niyet_analizci.gd). İki analizci aynı kuralları kullanır.
 
 var _vektorler: Dictionary = {}           # kategori -> PackedFloat32Array
 var _kategoriler: Array = []
@@ -107,30 +95,6 @@ func _yukle() -> void:
 
 func kategoriler() -> Array:
 	return _kategoriler.duplicate()
-
-
-# --- Metni sadeleştir: küçük harf, sade harf, tek boşluk ---
-func sadelestir(metin: String) -> String:
-	# Türkçe büyük harfler: İ -> i, I -> ı önce yapılmalı.
-	var s := metin.replace("İ", "i").replace("I", "ı")
-	s = s.to_lower()
-	var esle := {
-		"ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u",
-		"â": "a", "î": "i", "û": "u", "é": "e",
-	}
-	for harf in esle.keys():
-		s = s.replace(harf, esle[harf])
-	# Harf ve rakam dışındaki her şey boşluk olsun.
-	var temiz := ""
-	for i in s.length():
-		var c := s[i]
-		if (c >= "a" and c <= "z") or (c >= "0" and c <= "9"):
-			temiz += c
-		else:
-			temiz += " "
-	# Fazla boşlukları tek boşluğa indir.
-	var kelimeler := temiz.split(" ", false)
-	return " " + " ".join(kelimeler) + " "
 
 
 # --- Kelime tanıma oranı: cümledeki kelimeler referans sözlükte var mı? ---
@@ -194,24 +158,6 @@ func _hash(parca: String) -> int:
 	return h % VEKTOR_BOYU
 
 
-# --- Olumsuzluk var mı? ---
-func olumsuz_mu(metin: String) -> bool:
-	var s := " " + sadelestir(metin) + " "
-	for kelime in OLUMSUZ_KELIMELER:
-		if s.contains(" " + kelime + " ") or s.contains(" " + kelime):
-			return true
-	for kelime in s.split(" ", false):
-		for ek in OLUMSUZ_EKLER:
-			# Kısa ekler kelimenin SONUNDA olmalı. Uzun ekler
-			# kelimenin içinde de olabilir: "oldurmeyecegim".
-			if ek.length() >= 5:
-				if kelime.contains(ek):
-					return true
-			elif kelime.ends_with(ek) and kelime.length() > ek.length() + 1:
-				return true
-	return false
-
-
 # --- Asıl analiz ---
 func analiz(metin: String) -> Dictionary:
 	var sonuc := {
@@ -266,30 +212,6 @@ func analiz(metin: String) -> Dictionary:
 	sonuc["olumsuz"] = olumsuz
 	sonuc["kapsama"] = tanima
 	return sonuc
-
-
-# --- Olumsuz cümlede kategoriyi düzelt ---
-func _olumsuz_cevir(kategori: String, metin: String) -> String:
-	var s := " " + sadelestir(metin) + " "
-	# "güzel değilsin" iltifat değil, kırıcı bir sözdür.
-	if (s.contains("degilsin") or s.contains("degilsiniz")) and (
-			s.contains(" guzel ") or s.contains(" tatli ") or
-			s.contains(" hos ") or s.contains(" zeki ")):
-		return "hakaret"
-	# "seni öldürmeyeceğim" tehdit değildir (fiil olumsuzu).
-	if kategori == "tehdit" and (s.contains("meyeceg") or s.contains("mayacag")
-			or s.contains("miyorum") or s.contains("muyorum")):
-		return "ilgisiz"
-	# "seni sevmiyorum" bir iltifat değil, kırıcı bir sözdür.
-	if kategori == "iltifat" or kategori == "flort":
-		return "hakaret"
-	# Olumsuzlanmış ağır söz de etkisini yitirir.
-	if kategori == "hakaret" or kategori == "tehdit" or kategori == "kufur_kaba_dil":
-		return "ilgisiz"
-	# "yardım etmeyeceğim" yardım teklifi sayılmaz.
-	if OLUMLU_KATEGORILER.has(kategori):
-		return "ilgisiz"
-	return kategori
 
 
 # --- İki normalize vektörün nokta çarpımı = cosine benzerliği ---

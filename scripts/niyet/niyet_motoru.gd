@@ -20,7 +20,20 @@ const NGRAM_SCRIPT := preload("res://scripts/niyet/karakter_ngram.gd")
 const EMBEDDING_YOLU := "res://scripts/niyet/embedding_analizci.gd"
 const AZAMI_KUYRUK := 8
 
-var _analizci = null
+# FAZ D3: ayarlardan seçilebilen analiz yolları.
+const MOD_OTOMATIK := 0     # vektör; anlaşılmazsa n-gram yedeği
+const MOD_EMBEDDING := 1    # yalnız kelime vektörü
+const MOD_NGRAM := 2        # yalnız karakter n-gram
+const MOD_ADLARI := [
+	"Otomatik (vektör + yedek)",
+	"Kelime vektörü",
+	"Karakter n-gram",
+]
+
+var _analizci = null          # seçili modun ana arka ucu
+var _embedding = null         # FAZ D3 arka ucu (varsa)
+var _ngram = null             # FAZ D2 yedek arka ucu
+var _mod := MOD_OTOMATIK
 var _aktif_ad := "yok"
 var _thread: Thread = null
 var _mesgul := false
@@ -29,29 +42,62 @@ var _nesil := 0
 var _kapandi := false
 
 
-func kur() -> void:
+# secim: 0 otomatik, 1 kelime vektörü, 2 karakter n-gram.
+# İstenen arka uç hazır değilse sırayla yedeğe düşer.
+func kur(secim: int = MOD_OTOMATIK) -> void:
+	_mod = clampi(secim, 0, 2)
 	_analizci = null
 	_aktif_ad = "yok"
+	_embedding = null
+	_ngram = null
 
-	# 1) Faz D3 kurulduysa ve hazırsa onu kullan.
+	# 1) FAZ D3 arka ucu: kelime vektörleri.
 	if ResourceLoader.exists(EMBEDDING_YOLU):
 		var betik = load(EMBEDDING_YOLU)
 		if betik != null:
 			var embedding = betik.new()
 			if embedding != null and embedding.hazir_mi():
-				_analizci = embedding
+				_embedding = embedding
 
-	# 2) Yoksa ya da hata verdiyse modelsiz analizciye dön.
-	if _analizci == null:
-		var ngram = NGRAM_SCRIPT.new()
-		if ngram.hazir_mi():
-			_analizci = ngram
+	# 2) FAZ D2 arka ucu: modelsiz n-gram (her zaman yedek).
+	var ngram = NGRAM_SCRIPT.new()
+	if ngram.hazir_mi():
+		_ngram = ngram
+
+	match _mod:
+		MOD_EMBEDDING:
+			_analizci = _embedding if _embedding != null else _ngram
+		MOD_NGRAM:
+			_analizci = _ngram if _ngram != null else _embedding
+		_:
+			# Otomatik: önce vektör, yoksa n-gram.
+			_analizci = _embedding if _embedding != null else _ngram
 
 	if _analizci == null:
 		push_warning("Niyet motoru: hiçbir analizci hazır değil")
 		return
-	_aktif_ad = _analizci.ad()
+	_aktif_ad = _secili_ad()
 	print("Niyet motoru hazır: %s" % _aktif_ad)
+
+
+func _secili_ad() -> String:
+	var istenen: String = MOD_ADLARI[_mod]
+	# Otomatik modda vektör yoksa yedek adı gösterilir.
+	if _mod == MOD_OTOMATIK and _embedding == null and _ngram != null:
+		return istenen + " — n-gram yedeği"
+	return istenen
+
+
+func mod() -> int:
+	return _mod
+
+
+func embedding_var_mi() -> bool:
+	return _embedding != null
+
+
+func yedek_var_mi() -> bool:
+	return _ngram != null
 
 
 func hazir_mi() -> bool:
@@ -99,6 +145,12 @@ func _isci(koylu, metin: String, nesil: int) -> void:
 	var sonuc := _bos_sonuc()
 	if _analizci != null:
 		sonuc = _analizci.analiz(metin)
+		# Otomatik mod: vektör anlamadıysa n-gram yedeği dener.
+		if _mod == MOD_OTOMATIK and _embedding != null and _ngram != null \
+				and not bool(sonuc.get("anlasildi", false)):
+			var yedek: Dictionary = _ngram.analiz(metin)
+			if bool(yedek.get("anlasildi", false)):
+				sonuc = yedek
 	call_deferred("_sonuc_geldi", koylu, sonuc, nesil)
 
 

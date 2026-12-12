@@ -50,6 +50,18 @@ const MSAA_ADLARI := ["Kapalı", "2×", "4×"]
 const OLCEK_DEGERLERI := [0.5, 0.6, 0.75, 1.0]
 const OLCEK_ADLARI := ["%50", "%60", "%75", "%100"]
 
+# --- FAZ D3: niyet analizcisi seçimi ---
+const NIYET_ADLARI := [
+	"Otomatik (vektör + yedek)",
+	"Kelime vektörü",
+	"Karakter n-gram",
+]
+const NIYET_ACIKLAMA := [
+	"Kelime vektörü dener; anlamazsa n-gram yedeği devreye girer.",
+	"Küçük ve hızlı kelime vektörü modeli kullanılır.",
+	"Model dosyası gerektirmez; her cihazda çalışır.",
+]
+
 # --- FAZ 6: kılıç kontrolü ve arayüz seçenekleri ---
 const KILIC_KONTROL_ADLARI := [
 	"Joystick",
@@ -93,6 +105,8 @@ var _crt_deger: Label
 var _kilic_secim: OptionButton
 var _kilic_aciklama: Label
 var _cinsiyet_secim: OptionButton
+var _niyet_secim: OptionButton
+var _niyet_aciklama: Label
 var _menzil_kaydirici: HSlider
 var _agirlik_kaydirici: HSlider
 var _saydamlik_kaydirici: HSlider
@@ -356,6 +370,15 @@ func _ayarlar_panel_olustur(ebeveyn: VBoxContainer) -> void:
 	_cinsiyet_secim.item_selected.connect(_cinsiyet_degisti)
 	_ayar_kutusu.add_child(_cinsiyet_secim)
 
+	# --- FAZ D3: NİYET ANALİZİ ---
+	_ayar_kutusu.add_child(_cizgi())
+	_ayar_kutusu.add_child(_yazi("Niyet analizi", YAZI_BOYUT, RENK_YAZI))
+	_niyet_secim = _secim(NIYET_ADLARI, 0)
+	_niyet_secim.item_selected.connect(_niyet_degisti)
+	_ayar_kutusu.add_child(_niyet_secim)
+	_niyet_aciklama = _yazi(str(NIYET_ACIKLAMA[0]), 18, RENK_SOLUK)
+	_ayar_kutusu.add_child(_niyet_aciklama)
+
 	# --- FAZ 6: ARAYÜZ ---
 	_ayar_kutusu.add_child(_cizgi())
 	_ayar_kutusu.add_child(_yazi("Arayüz", PANEL_BASLIK_BOYUT, RENK_ALTIN))
@@ -567,6 +590,8 @@ func ayarlari_yukle(ayarlar: Dictionary) -> void:
 	_saydamlik_kaydirici.value = float(ayarlar.get("arayuz_saydamligi", 1.0))
 	_sarsinti_kaydirici.value = float(ayarlar.get("sarsinti", 1.0))
 	_cinsiyet_secim.selected = clampi(int(ayarlar.get("cinsiyet", 0)), 0, 1)
+	_niyet_secim.selected = clampi(int(ayarlar.get("niyet_analizci", 0)), 0, 2)
+	_niyet_aciklama.text = str(NIYET_ACIKLAMA[_niyet_secim.selected])
 	_sessiz = false
 	_deger_yazilari()
 
@@ -656,6 +681,13 @@ func _cinsiyet_degisti(sira: int) -> void:
 		ayar_degisti.emit("cinsiyet", float(sira))
 
 
+# --- FAZ D3: niyet analizcisi ---
+func _niyet_degisti(sira: int) -> void:
+	_niyet_aciklama.text = str(NIYET_ACIKLAMA[clampi(sira, 0, 2)])
+	if not _sessiz:
+		ayar_degisti.emit("niyet_analizci", float(sira))
+
+
 # --- FAZ 6: bütün ayarları varsayılana döndür ---
 func _sifirla_bas() -> void:
 	var varsayilan := {
@@ -664,6 +696,7 @@ func _sifirla_bas() -> void:
 		"cozunurluk_olcegi": 0.8, "retro": 0.0, "kilic_kontrol": 0.0,
 		"kilic_menzil": 1.0, "kilic_agirlik": 0.0,
 		"arayuz_saydamligi": 1.0, "sarsinti": 1.0, "cinsiyet": 0.0,
+		"niyet_analizci": 0.0,
 	}
 	ayarlari_yukle(varsayilan)
 	_sessiz = true

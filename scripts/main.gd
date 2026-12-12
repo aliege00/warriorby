@@ -418,6 +418,8 @@ var _konusan_koylu = null         # şu an konuşulan köylü
 
 # --- FAZ D2: niyet motoru ve serbest sohbet ---
 var niyet_motoru                 # ayrı iplikte çalışan analiz motoru
+# FAZ D3: 0 otomatik (vektör + yedek), 1 kelime vektörü, 2 karakter n-gram
+var niyet_analizci := 0
 var etki_motoru                   # kategori -> puan değişimi
 var yanit_secici                  # şablon havuzundan cevap seçer
 var sohbet_paneli: Control        # serbest yazı paneli
@@ -1665,6 +1667,7 @@ func _menu_olustur() -> void:
 		"arayuz_saydamligi": arayuz_saydamligi,
 		"sarsinti": sarsinti_gucu,
 		"cinsiyet": cinsiyet,
+		"niyet_analizci": niyet_analizci,
 	})
 
 	# Slot yazılarını oku.
@@ -1959,6 +1962,11 @@ func _ayar_degisti(anahtar: String, deger: float) -> void:
 			cinsiyet = clampi(int(deger), 0, 1)
 			if kilic != null:
 				kilic.call("karakter_ayarla", cinsiyet)
+		# FAZ D3: niyet analizcisini hemen değiştir.
+		"niyet_analizci":
+			niyet_analizci = clampi(int(deger), 0, 2)
+			if niyet_motoru != null:
+				niyet_motoru.kur(niyet_analizci)
 	# FAZ 4: değişikliği hemen uygula.
 	_grafik_uygula()
 	_kilic_ayarlari_uygula()
@@ -2073,6 +2081,8 @@ func _ayarlari_kaydet() -> void:
 	dosya.set_value("oyun", "arayuz_saydamligi", arayuz_saydamligi)
 	dosya.set_value("oyun", "sarsinti", sarsinti_gucu)
 	dosya.set_value("oyun", "cinsiyet", cinsiyet)
+	# FAZ D3
+	dosya.set_value("oyun", "niyet_analizci", niyet_analizci)
 	dosya.save(AYAR_DOSYASI)
 
 
@@ -2095,6 +2105,8 @@ func _ayarlari_yukle() -> void:
 	arayuz_saydamligi = clampf(float(dosya.get_value("oyun", "arayuz_saydamligi", 1.0)), 0.35, 1.0)
 	sarsinti_gucu = clampf(float(dosya.get_value("oyun", "sarsinti", 1.0)), 0.0, 1.5)
 	cinsiyet = clampi(int(dosya.get_value("oyun", "cinsiyet", 0)), 0, 1)
+	# FAZ D3: eksikse otomatik mod (0) kullanılır.
+	niyet_analizci = clampi(int(dosya.get_value("oyun", "niyet_analizci", 0)), 0, 2)
 
 
 # --- Parçaları birbirine bağla ---
@@ -2536,7 +2548,7 @@ func _niyet_kur() -> void:
 	niyet_motoru = NIYET_MOTORU_SCRIPT.new()
 	niyet_motoru.name = "NiyetMotoru"
 	add_child(niyet_motoru)
-	niyet_motoru.kur()
+	niyet_motoru.kur(niyet_analizci)
 	etki_motoru = ETKI_MOTORU_SCRIPT.new()
 	yanit_secici = YANIT_SECICI_SCRIPT.new()
 	if not etki_motoru.hazir_mi():
