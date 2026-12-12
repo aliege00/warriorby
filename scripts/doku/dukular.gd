@@ -164,6 +164,35 @@ static func metal() -> ShaderMaterial:
 	return _ps1("metal", "metal", 1.1, Palet.renk("tas_koyu"), 0.55)
 
 
+# --- Ek dokular: hepsi palet tonlarıyla uyumlu ---
+static func kiremit() -> ShaderMaterial:
+	return _ps1("kiremit", "tas", 0.28, Palet.renk("kiremit"), 0.9)
+
+
+static func kerpic() -> ShaderMaterial:
+	return _ps1("kerpic", "toprak", 0.34, Palet.renk("kerpic"), 0.96)
+
+
+static func cobble() -> ShaderMaterial:
+	return _ps1("cobble", "tas", 0.18, Palet.renk("cobble"), 0.9)
+
+
+static func plaster() -> ShaderMaterial:
+	return _ps1("plaster", "toprak", 0.4, Palet.renk("plaster"), 0.98)
+
+
+static func bark() -> ShaderMaterial:
+	return _ps1("bark", "ahsap", 0.3, Palet.renk("kabuk"), 0.95)
+
+
+static func stone_light() -> ShaderMaterial:
+	return _ps1("stone_light", "tas", 0.32, Palet.renk("tas_acik"), 0.95)
+
+
+static func wood_dark() -> ShaderMaterial:
+	return _ps1("wood_dark", "ahsap", 0.45, Palet.renk("ahsap_koyu"), 0.92)
+
+
 # --- Çeşitlilik: aynı dokunun farklı tonu (her ev biraz farklı) ---
 static func tas_renk(renk: Color) -> ShaderMaterial:
 	var ton := renk

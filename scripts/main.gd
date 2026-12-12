@@ -140,6 +140,7 @@ const BAYRAK_SHADER := preload("res://shaders/bayrak.gdshader")
 const GUN_DONGUSU_SCRIPT := preload("res://scripts/dunya/gun_dongusu.gd")
 const KOY_URETICI := preload("res://scripts/dunya/koy_uretici.gd")
 const DUNYA_DILIMI := preload("res://scripts/dunya/dunya_dilimi.gd")
+const TEPE_SCRIPT := preload("res://scripts/dunya/tepe.gd")
 # --- FAZ H: para, işler ve dükkân ---
 const EKONOMI_SCRIPT := preload("res://scripts/ekonomi/ekonomi.gd")
 const IS_ISTASYONU_SCRIPT := preload("res://scripts/dunya/is_istasyonu.gd")
@@ -225,43 +226,91 @@ const YOLLAR := [
 const KOYLU_KONUSMALARI := [
 	[
 		["Kuleye tırmanan kimse geri dönmedi. Ama sen güçlü görünüyorsun.",
-			"Basamaklar dört kez dolanır. Yorulursan köşede dur."],
+			"Basamaklar dört kez dolanır. Yorulursan köşede dur.",
+			"Yanına iksir almayı unutma, gece çökmeden dön."],
 		["Kuleye çıktın! Bunu bütün köy konuşuyor.",
-			"Büyük kule artık bize korku vermiyor."],
+			"Büyük kule artık bize korku vermiyor.",
+			"Zirveden ne gördün? Bize anlat, dinlemeye doyamayız."],
 		["Altınların da birikmiş. Bir gün bize bir han yaparsın.",
-			"Seninle gurur duyuyoruz, şövalye."],
+			"Seninle gurur duyuyoruz, şövalye.",
+			"Kahramanımızın ismini çocuklara anlatıyoruz."],
 	],
 	[
 		["Kulenin taşları eski bir büyü taşır derler.",
-			"Dikkatli ol. Karanlık çökmeden dön."],
+			"Dikkatli ol. Karanlık çökmeden dön.",
+			"Kulenin etrafında garip sesler duyulurmuş."],
 		["Zirvenin rüzgârı nasıldı? Bize anlat.",
-			"Artık köyde herkes seni kahraman diye çağırıyor."],
+			"Artık köyde herkes seni kahraman diye çağırıyor.",
+			"Zirveden köyümüz nasıl görünüyor?"],
 		["Altın kesen dolmuş. Cömert bir kahraman ol.",
-			"Bir gün kulenin ardındaki diyarı da görürüz belki."],
+			"Bir gün kulenin ardındaki diyarı da görürüz belki.",
+			"Paylaşmayı bilen kahraman en büyük kahramandır."],
 	],
 	[
 		["Ben çocukken bu kule yoktu... ya da vardı, hatırlamıyorum.",
-			"Yaşlılar der ki zirvede bir bayrak dalgalanırmış."],
+			"Yaşlılar der ki zirvede bir bayrak dalgalanırmış.",
+			"Eski hikâyelerde kule bir deniz feneriydi."],
 		["Bu yaşımda bir kahraman gördüm. Sağ ol evlat.",
-			"Kule artık sessiz. İyi ki çıktın."],
+			"Kule artık sessiz. İyi ki çıktın.",
+			"Senin cesaretin bize umut verdi."],
 		["Altın iyidir ama dostluk daha iyidir. Bunu unutma.",
-			"Köyün kapısı sana hep açık."],
+			"Köyün kapısı sana hep açık.",
+			"Geldiğinde her zaman çayımız hazır."],
 	],
 	[
 		["Hanın ateşi sıcak. Otur, bir çorba iç.",
-			"Kuleye çıkacaksan yanına iksir al."],
+			"Kuleye çıkacaksan yanına iksir al.",
+			"Han sahibi seni ücretsiz ağırlar."],
 		["Kuleye çıkan kahraman buraya otursun! Çorba benden.",
-			"Köyün adını yükseklere taşıdın."],
+			"Köyün adını yükseklere taşıdın.",
+			"Seni gördükçe yüzümüz gülüyor."],
 		["Kesesinde altın, yüreğinde cesaret... Maşallah.",
-			"Yeni bir yolculuk mu düşünüyorsun?"],
+			"Yeni bir yolculuk mu düşünüyorsun?",
+			"Yolun açık olsun, her zaman bekleriz."],
 	],
 	[
 		["Şu kuleye bak. Dört tur rampa! Merdiven yapmak zor olmuş.",
-			"Ben olsam çıkmam. Ama sen çıkarsın."],
+			"Ben olsam çıkmam. Ama sen çıkarsın.",
+			"Merdivenler kaygan, adımını iyi at."],
 		["Zirveden aşağı baktın mı? Ben hâlâ cesaret edemem.",
-			"Kahraman sensin, ben sadece Ali."],
+			"Kahraman sensin, ben sadece Ali.",
+			"Yüksekte rüzgâr çok serttir, dikkat et."],
 		["Altınla ne yapacaksın? Bana bir kılıç alır mısın?",
-			"Şaka şaka... belki."],
+			"Şaka şaka... belki.",
+			"Bir gün ben de senin gibi güçlü olacağım."],
+	],
+	[
+		["Köyümüzün en cesur evladı sensin.",
+			"Kuleye çıkmana hep dua ettik.",
+			"Eve döndüğünde annem sana çorba pişirir."],
+		["Kuleyi fethetmen köyümüze güç verdi.",
+			"Artık çocuklarımız korkmadan uyuyor.",
+			"Senin gibi bir kahraman her köyde olmalı."],
+		["Altınlarınla köyümüze çeşme yaptır.",
+			"Bir han, bir okul, bir çeşme... hayalimiz bu.",
+			"Senin adını köy meydanına yazacağız."],
+	],
+	[
+		["Kulede ne buldun? Hazine mi, canavar mı?",
+			"Dönüşünde bize her şeyi anlat.",
+			"Kuledeki sırrı çözmelisin."],
+		["Kulenin içi nasıl? Karanlık mıydı?",
+			"Işık tutan bir meşale götür.",
+			"Zirvede bir bayrak gördün mü?"],
+		["Kuledeki altınları köye getir, hepimiz paylaşalım.",
+			"Bir kahraman paylaşmayı bilmelidir.",
+			"Köyümüz seninle büyüyor."],
+	],
+	[
+		["Eski bir şövalye misin? Zırhın nerede?",
+			"Kılıcın keskin görünüyor.",
+			"Bize kılıç kullanmayı öğret."],
+		["Kuleye kılıçla çıktın, tebrikler.",
+			"Şövalye unvanını hak ettin.",
+			"Bir gün biz de senin gibi olacağız."],
+		["Altınlarınla yeni bir kılıç al.",
+			"Daha güçlü bir kılıç seni durdurulmaz yapar.",
+			"Köyümüzün kahramanı, seni alkışlıyoruz."],
 	],
 ]
 
@@ -312,8 +361,17 @@ const MESALE_BASLANGIC := [
 ]
 # FAZ C: köy meydanını aydınlatan iki meşale.
 const MESALE_KOY := [
+	Vector3(-6.5, 0.0, -6.0),
+	Vector3(6.5, 0.0, -6.0),
+	Vector3(-6.5, 0.0, -16.0),
+	Vector3(6.5, 0.0, -16.0),
 	Vector3(-6.5, 0.0, -26.0),
 	Vector3(6.5, 0.0, -26.0),
+	Vector3(-6.5, 0.0, -36.0),
+	Vector3(6.5, 0.0, -36.0),
+	Vector3(-6.5, 0.0, -46.0),
+	Vector3(6.5, 0.0, -46.0),
+	Vector3(0.0, 0.0, -55.0),
 ]
 const KOMBO_SURESI := 1.8          # bu kadar saniye vuruş gelmezse kombo biter
 const IKSIR_SANSI := 0.35          # ölen düşmanın iksir düşürme şansı
@@ -559,6 +617,7 @@ func _ready() -> void:
 	_cimleri_olustur()            # FAZ E: chunk'lı MultiMesh çim
 	_detaylari_olustur()          # FAZ E: varil, sandık, çalı, çit
 	_kayalari_olustur()           # FAZ 8: dünyayı dolduran kayalar
+	TEPE_SCRIPT.olustur(dunya)    # FAZ OPT: tepeler ve uzak dağlar
 	_dunya_parcalari_olustur()    # FAZ F: 3 km dünyada parça yükleme
 	_dusmanlari_olustur()         # Patika ve kuledeki düşmanlar
 	_arayuz_olustur()             # Joystick + kamera alanı + düğmeler
@@ -742,14 +801,7 @@ func _alet_sec(ad: String) -> void:
 	if kilic == null:
 		return
 	kilic.call("alet_degistir", ad)
-	# Balta ve kazma iş için daha etkilidir; çekiç daha zayıftır.
-	var carpan := 1.0
-	match ad:
-		"balta", "kazma":
-			carpan = 1.35
-		"cekic":
-			carpan = 0.9
-	kilic.set("hasar_carpani", carpan)
+	# Hasar çarpanı artık kilic.alet_degistir içinde ayarlanır.
 	if alet_dugmesi != null:
 		var adlar := {"kilic": "KILIÇ", "balta": "BALTA",
 			"kazma": "KAZMA", "cekic": "ÇEKİÇ"}
@@ -1072,6 +1124,18 @@ func _kamera_olustur(hedef: Node3D) -> void:
 	kamera_egik.rotation_degrees = Vector3(KAMERA_EGIM, 0.0, 0.0)
 	kamera_mentesesi.add_child(kamera_egik)
 
+	# Ayaklar: birinci şahısta görünür olsun.
+	for i in 2:
+		var ayak := MeshInstance3D.new()
+		ayak.name = "Ayak_%d" % i
+		var ayak_mesh := BoxMesh.new()
+		ayak_mesh.size = Vector3(0.12, 0.08, 0.26)
+		ayak.mesh = ayak_mesh
+		var x := -0.14 if i == 0 else 0.14
+		ayak.position = Vector3(x, -GOZ_YUKSEKLIGI + 0.06, 0.28)
+		ayak.material_override = _renkli_malzeme(Color(0.18, 0.16, 0.14))
+		kamera_mentesesi.add_child(ayak)
+
 	# 3) Kamera: eğik menteşenin çocuğu. Böylece iki eksende de döner.
 	kamera = Camera3D.new()
 	kamera.name = "Kamera"
@@ -1181,7 +1245,7 @@ func _yol_parcasi(baslangic: Vector3, bitis: Vector3, indeks: int = 0) -> void:
 	plaka.add_to_group("yollar")
 	plaka.mesh = kutu
 	plaka.transform = Transform3D(Basis(yan, Vector3.UP, yon),
-		(baslangic + bitis) * 0.5 + Vector3(0.0, 0.03 + float(indeks) * 0.0008, 0.0))
+		(baslangic + bitis) * 0.5 + Vector3(0.0, 0.06, 0.0))
 	plaka.material_override = Dokular.tas(true)
 	_dunyaya_ekle(plaka)
 
@@ -1202,8 +1266,12 @@ func _agaclari_yay() -> void:
 		Vector3(0.0, 0.0, 36.0), Vector3(12.0, 0.0, 30.0),
 		Vector3(-14.0, 0.0, 28.0), Vector3(56.0, 0.0, -12.0),
 		Vector3(-58.0, 0.0, -10.0), Vector3(64.0, 0.0, -72.0),
-		Vector3(-66.0, 0.0, -74.0), Vector3(20.0, 0.0, 22.0),
+		Vector3(-66.0, 0.0, -74.0), 		Vector3(20.0, 0.0, 22.0),
 		Vector3(-20.0, 0.0, 20.0),
+		Vector3(14.0, 0.0, -6.0), Vector3(-14.0, 0.0, -10.0),
+		Vector3(28.0, 0.0, -40.0), Vector3(-30.0, 0.0, -42.0),
+		Vector3(46.0, 0.0, -20.0), Vector3(-48.0, 0.0, -24.0),
+		Vector3(38.0, 0.0, -62.0), Vector3(-40.0, 0.0, -66.0),
 	]
 	for yer in yerler:
 		Bitkiler.agac_ekle(dunya, yer)
@@ -1597,8 +1665,8 @@ func _kule_susle(kule: Dictionary, indeks: int) -> void:
 		var yaprak := SphereMesh.new()
 		yaprak.radius = rastgele.randf_range(0.22, 0.40)
 		yaprak.height = yaprak.radius * 2.0
-		yaprak.radial_segments = 8
-		yaprak.rings = 4
+		yaprak.radial_segments = 12
+		yaprak.rings = 6
 		var parca := _sus_mesh(yaprak, konum, sarmasik)
 		parca.scale = Vector3(1.0, 0.7, 0.45)
 
@@ -1624,7 +1692,7 @@ func _kule_susle(kule: Dictionary, indeks: int) -> void:
 	direk_mesh.top_radius = 0.045
 	direk_mesh.bottom_radius = 0.06
 	direk_mesh.height = 2.6
-	direk_mesh.radial_segments = 8
+	direk_mesh.radial_segments = 12
 	var demir := _renkli_malzeme(Color(0.25, 0.25, 0.27))
 	demir.metallic = 0.6
 	demir.roughness = 0.5
@@ -2308,6 +2376,7 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 	if harita != null:
 		harita.visible = false
 	var veri := _slot_oku(mod, slot)
+	_hikaye_yeni_oyun = (mod == "hikaye" and not bool(veri["dolu"]))
 	if oyuncu == null:
 		return
 	if bool(veri["dolu"]):
@@ -2378,15 +2447,138 @@ func _oyun_istendi(mod: String, slot: int) -> void:
 	if kilic_alani != null:
 		kilic_alani.call("_sifirla")
 	_menuyu_kapat()
-	_oyunu_baslat()
+	_yukleme_baslat()
 
 
 # --- Menüyü kapat ve arka plandaki 3D sahneyi durdur ---
+var _yukleme_katmani: CanvasLayer = null
+var _yukleme_etiketi: Label = null
+var _yukleme_zaman := 0.0
+var _yukleme_acik := false
+
+# Hikaye giriş durumu.
+var _hikaye_yeni_oyun := false
+var _hikaye_intro_aktif := false
+var _hikaye_intro_durum := 0
+var _hikaye_intro_zaman := 0.0
+var _hikaye_takipciler: Array = []
+var _hikaye_dovusenler: Array = []
+
 func _menuyu_kapat() -> void:
 	if ana_menu == null:
 		return
 	ana_menu.visible = false
 	ana_menu.call("arka_plani_durdur")
+
+
+func _yukleme_baslat() -> void:
+	if _yukleme_katmani == null:
+		_yukleme_katmani = CanvasLayer.new()
+		_yukleme_katmani.layer = 10
+		add_child(_yukleme_katmani)
+		var arka := ColorRect.new()
+		arka.color = Color(0.05, 0.04, 0.03, 1.0)
+		arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_yukleme_katmani.add_child(arka)
+		_yukleme_etiketi = Label.new()
+		_yukleme_etiketi.text = "YÜKLENİYOR..."
+		_yukleme_etiketi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_yukleme_etiketi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_yukleme_etiketi.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_yukleme_etiketi.add_theme_font_size_override("font_size", 34)
+		_yukleme_etiketi.add_theme_color_override("font_color", Color(0.86, 0.83, 0.75))
+		_yukleme_katmani.add_child(_yukleme_etiketi)
+	_yukleme_katmani.visible = true
+	_yukleme_acik = true
+	_yukleme_zaman = 0.0
+
+
+func _yukleme_guncelle(delta: float) -> void:
+	if not _yukleme_acik:
+		return
+	_yukleme_zaman += delta
+	if _yukleme_etiketi != null:
+		var nokta := int(_yukleme_zaman * 2.0) % 4
+		_yukleme_etiketi.text = "YÜKLENİYOR" + ".".repeat(nokta)
+	if _yukleme_zaman >= 1.5:
+		_yukleme_acik = false
+		if _yukleme_katmani != null:
+			_yukleme_katmani.visible = false
+		_oyunu_baslat()
+
+
+func _hikaye_intro_guncelle(delta: float) -> void:
+	if not _hikaye_intro_aktif:
+		return
+	_hikaye_intro_zaman += delta
+	if _hikaye_intro_durum == 0:
+		# 6 saniye kovalama, sonra gizlenme.
+		if _hikaye_intro_zaman >= 6.0:
+			for d in _hikaye_takipciler:
+				if is_instance_valid(d):
+					d.queue_free()
+			_hikaye_takipciler.clear()
+			_hikaye_intro_durum = 1
+			_hikaye_intro_zaman = 0.0
+			if kule_mesaji != null:
+				kule_mesaji.call("goster", "HİKAYE",
+					"Gizlendin. Patikadan geç.", 3.0)
+	elif _hikaye_intro_durum == 1:
+		# Oyuncu patikadan yeterince uzaklaşınca 2 düşmanla savaş.
+		if oyuncu != null and oyuncu.global_position.z < -20.0:
+			_hikaye_intro_durum = 2
+			_hikaye_intro_zaman = 0.0
+			_hikaye_dovusenler.clear()
+			var d1 := _dusman_olustur(Vector3(2.0, 0.1, -25.0), "asker")
+			var d2 := _dusman_olustur(Vector3(-2.0, 0.1, -25.0), "mizrakci")
+			_hikaye_dusman_bagla(d1)
+			_hikaye_dusman_bagla(d2)
+			_hikaye_dovusenler.append(d1)
+			_hikaye_dovusenler.append(d2)
+			if kule_mesaji != null:
+				kule_mesaji.call("goster", "HİKAYE",
+					"2 şövalyeyle savaş!", 3.0)
+	elif _hikaye_intro_durum == 2:
+		# Her iki düşman da ölünce intro biter.
+		var hepsi_oldu := true
+		for d in _hikaye_dovusenler:
+			if is_instance_valid(d):
+				hepsi_oldu = false
+		if hepsi_oldu:
+			_hikaye_intro_aktif = false
+			_hikaye_intro_durum = 3
+			if kule_mesaji != null:
+				kule_mesaji.call("goster", "HİKAYE",
+					"Kazandın. Yoluna devam et.", 3.0)
+
+
+func _hikaye_giris_baslat() -> void:
+	_hikaye_intro_aktif = true
+	_hikaye_intro_durum = 0
+	_hikaye_intro_zaman = 0.0
+	_hikaye_takipciler.clear()
+	_hikaye_dovusenler.clear()
+	# 3 takipçi şövalye oyuncunun arkasında doğar.
+	for i in 3:
+		var d := _dusman_olustur(Vector3(float(i - 1) * 2.0, 0.1, 8.0), "asker")
+		_hikaye_dusman_bagla(d)
+		_hikaye_takipciler.append(d)
+	if kule_mesaji != null:
+		kule_mesaji.call("goster", "HİKAYE",
+			"Şövalyeler seni kovalıyor. Gizlen!", 4.0)
+
+
+func _hikaye_dusman_bagla(d: Node) -> void:
+	if d == null or not is_instance_valid(d):
+		return
+	d.set("hedef", oyuncu)
+	d.set("kamera", kamera)
+	d.set("efektler", efektler)
+	d.set("guvenli_merkez", Vector3(0.0, 0.0, 0.0))
+	d.set("guvenli_yaricap", 0.0)
+	var s = d.get("_silahl")
+	if s != null:
+		s.set("rakip", oyuncu)
 
 
 # --- BAŞLA / DEVAM: menüyü kapat, oyunu çalıştır ---
@@ -2396,6 +2588,12 @@ func _oyunu_baslat() -> void:
 	if arayuz_katmani != null:
 		arayuz_katmani.visible = true     # joystick ve düğmeler geri gelsin
 	get_tree().paused = false
+	# Hikaye modunda kısa giriş senaryosu.
+	if _hikaye_yeni_oyun:
+		_hikaye_giris_baslat()
+	elif oyun_modu == "hikaye" and kule_mesaji != null:
+		kule_mesaji.call("goster", "HİKAYE",
+			"Şövalyeler seni kovalıyor. Patikadan geç ve 2 şövalyeyle savaş.", 3.0)
 	# Eğitim yalnızca hikaye modunda ve ilk başta başlar.
 	if oyun_modu == "hikaye" and not egitim_goruldu and not egitim_aktif:
 		_egitim_baslat()
@@ -2465,6 +2663,10 @@ func _etiket_ekle(katman: CanvasLayer, metin: String, ax: float, ay: float,
 
 # --- Her karede: görev tamamlandı mı? ---
 func _process(delta: float) -> void:
+	_yukleme_guncelle(delta)
+	if _yukleme_acik:
+		return
+	_hikaye_intro_guncelle(delta)
 	# FAZ F: gün-gece, hava, saat ve güvenli bölge.
 	if gun_dongusu != null:
 		gun_dongusu.call("guncelle", delta)

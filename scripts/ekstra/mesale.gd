@@ -10,7 +10,7 @@ extends Node3D
 var _alev: MeshInstance3D
 var _isik: OmniLight3D
 var _zaman := 0.0
-var _temel_enerji := 2.2
+var _temel_enerji := 1.8
 
 
 func _ready() -> void:
@@ -44,8 +44,8 @@ func _ready() -> void:
 	var alev_mesh := SphereMesh.new()
 	alev_mesh.radius = 0.18
 	alev_mesh.height = 0.55
-	alev_mesh.radial_segments = 8
-	alev_mesh.rings = 5
+	alev_mesh.radial_segments = 12
+	alev_mesh.rings = 6
 	_alev = MeshInstance3D.new()
 	_alev.mesh = alev_mesh
 	_alev.position = Vector3(0.0, 1.82, 0.0)
@@ -62,7 +62,7 @@ func _ready() -> void:
 	_isik = OmniLight3D.new()
 	_isik.position = Vector3(0.0, 1.95, 0.0)
 	_isik.light_color = Color(1.0, 0.62, 0.28)
-	_isik.omni_range = 7.5
+	_isik.omni_range = 5.5
 	_isik.light_energy = _temel_enerji
 	_isik.shadow_enabled = false
 	add_child(_isik)

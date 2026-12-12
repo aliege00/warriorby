@@ -185,6 +185,6 @@ static func _silindir(ebeveyn: Node3D, ust: float, alt: float, boy: float,
 	mesh.top_radius = ust
 	mesh.bottom_radius = alt
 	mesh.height = boy
-	mesh.radial_segments = kenar
+	mesh.radial_segments = maxi(kenar, 6)
 	mesh.rings = 1
 	return _parca(ebeveyn, mesh, konum, malzeme)

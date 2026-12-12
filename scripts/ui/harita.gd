@@ -47,7 +47,7 @@ func _ready() -> void:
 
 	_harita_alani = Control.new()
 	_harita_alani.name = "HaritaAlani"
-	_harita_alani.custom_minimum_size = Vector2(560.0, 560.0)
+	_harita_alani.custom_minimum_size = Vector2(720.0, 720.0)
 	_harita_alani.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_harita_alani.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_harita_alani.size_flags_stretch_ratio = 1.0

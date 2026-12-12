@@ -45,14 +45,14 @@ static func agaclari_olustur(ebeveyn: Node) -> void:
 	govde_mesh.top_radius = 0.19
 	govde_mesh.bottom_radius = 0.30
 	govde_mesh.height = 1.0
-	govde_mesh.radial_segments = 6
-	govde_mesh.rings = 1
+	govde_mesh.radial_segments = 12
+	govde_mesh.rings = 2
 
 	var yaprak_mesh := SphereMesh.new()
 	yaprak_mesh.radius = 1.0
 	yaprak_mesh.height = 2.0
-	yaprak_mesh.radial_segments = 6
-	yaprak_mesh.rings = 3
+	yaprak_mesh.radial_segments = 12
+	yaprak_mesh.rings = 6
 
 	var govde_mm := MultiMesh.new()
 	govde_mm.transform_format = MultiMesh.TRANSFORM_3D

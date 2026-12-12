@@ -140,7 +140,28 @@ static func olustur(ebeveyn: Node3D, ayar: Dictionary = {}) -> Dictionary:
 	bas.position = Vector3(0.0, 0.63, 0.0)
 	govde.add_child(bas)
 	# 8 yüzlü kafa: PS1'e uygun açısal.
-	_kure(bas, Vector3(0.098, 0.118, 0.098), Vector3(0.0, 0.105, 0.0), ten, 8, 4)
+	_kure(bas, Vector3(0.098, 0.118, 0.098), Vector3(0.0, 0.105, 0.0), ten, 10, 5)
+	# Yanaklar: hafif çıkıntı.
+	for x: float in [-0.072, 0.072]:
+		_kutu(bas, Vector3(0.028, 0.055, 0.026), Vector3(x, 0.062, -0.072), ten)
+
+	# Gözler: kadın daha büyük ve parlak, erkek daha küçük.
+	var goz_boy := 0.016 if cinsiyet == 1 else 0.013
+	var goz_mat := _basit(Color(0.10, 0.08, 0.06), 0.0, 0.35)
+	for x: float in [-0.040, 0.040]:
+		var goz := _kure(bas, Vector3(goz_boy, goz_boy, goz_boy * 0.6),
+			Vector3(x, 0.105, -0.092), goz_mat, 8, 4)
+		goz.name = "Goz"
+	# Kadınlara hafif kirpik (ince çizgi).
+	if cinsiyet == 1:
+		for x: float in [-0.040, 0.040]:
+			_kutu(bas, Vector3(0.026, 0.006, 0.006),
+				Vector3(x, 0.118, -0.098), sac)
+	# Erkeklere belirgin çene (zaten var, biraz güçlendir).
+	if cinsiyet == 0:
+		_kutu(bas, Vector3(0.10, 0.03, 0.03), Vector3(0.0, -0.012, -0.095), ten)
+	# Çene çıkıntısı: daha belirgin.
+	_kutu(bas, Vector3(0.085, 0.055, 0.045), Vector3(0.0, 0.012, -0.085), ten)
 	# Çene: dar blok.
 	_kutu(bas, Vector3(0.115, 0.075, 0.10), Vector3(0.0, 0.035, -0.012), ten)
 	# Burun ve kulaklar.
@@ -197,8 +218,10 @@ static func olustur(ebeveyn: Node3D, ayar: Dictionary = {}) -> Dictionary:
 # kalça. Abartı yok; yalnızca doğal silüet.
 static func olculer(cinsiyet: int) -> Dictionary:
 	if cinsiyet == 1:
-		return {"omuz_x": 0.155, "gogus": 0.28, "bel": 0.215, "kalca": 0.315}
-	return {"omuz_x": 0.19, "gogus": 0.34, "bel": 0.27, "kalca": 0.29}
+		# Kadın: dar omuz, ince bel, geniş kalça, daha narin.
+		return {"omuz_x": 0.15, "gogus": 0.29, "bel": 0.20, "kalca": 0.325}
+	# Erkek: geniş omuz, dar kalça, V silüet.
+	return {"omuz_x": 0.205, "gogus": 0.35, "bel": 0.26, "kalca": 0.285}
 
 
 # --- Üreteç parçalarını gizle (GLB varsa) ---
@@ -242,6 +265,12 @@ static func _kiyafet_katmanlari(govde: Node3D, giyim: String, cinsiyet: int,
 			# Önlük plakaları (tasset).
 			_kutu(govde, Vector3(0.20, 0.16, 0.03),
 				Vector3(0.0, -0.06, -0.10), zirh)
+	# Tunik/gömlek kıvrımları (kumaşta hafif dikey çizgiler).
+	if giyim != "zirh":
+		for i in 2:
+			_kutu(govde, Vector3(0.018, 0.30, 0.012),
+				Vector3(-0.03 + float(i) * 0.06, 0.22, -0.105), kumas)
+
 	if etek_boy > 0.0:
 		# Etek: aşağı doğru genişleyen 8 kenarlı silindir.
 		var ust := 0.16 if cinsiyet == 1 else 0.17
@@ -249,7 +278,15 @@ static func _kiyafet_katmanlari(govde: Node3D, giyim: String, cinsiyet: int,
 		if giyim == "gecelik" or giyim == "elbise":
 			alt = ust + 0.14
 		var etek := _silindir(govde, ust, alt, etek_boy,
-			Vector3(0.0, -etek_boy * 0.5 + 0.06, 0.0), kumas, 8)
+			Vector3(0.0, -etek_boy * 0.5 + 0.06, 0.0), kumas, 10)
+		# Etek kıvrımları (3 kat).
+		for i in 3:
+			var aci := float(i) * 120.0
+			var kivrim := _kutu(govde, Vector3(0.025, etek_boy * 0.85, 0.03),
+				Vector3(sin(deg_to_rad(aci)) * (ust + 0.02),
+					-etek_boy * 0.42 + 0.06,
+					cos(deg_to_rad(aci)) * (ust + 0.02)), kumas)
+			kivrim.rotation_degrees.y = aci
 		etek.name = "Etek"
 		liste.append(etek)
 	if giyim == "onluk":
@@ -296,8 +333,12 @@ static func _sac(bas: Node3D, sac: Material, cinsiyet: int, yas: int) -> void:
 	if cinsiyet == 1 or yas == 2:
 		_kutu(bas, Vector3(0.20, 0.22, 0.075), Vector3(0.0, 0.06, 0.085), sac)
 	if cinsiyet == 1:
+		# Kadın: uzun saç - arka panel + yan tutamlar + topuz.
+		_kutu(bas, Vector3(0.16, 0.26, 0.06), Vector3(0.0, 0.0, 0.10), sac)
+		for x: float in [-0.095, 0.095]:
+			_kutu(bas, Vector3(0.03, 0.20, 0.04), Vector3(x, 0.05, 0.095), sac)
 		# Toplanmış saç: arkada küçük topuz.
-		_kure(bas, Vector3(0.055, 0.06, 0.055), Vector3(0.0, 0.16, 0.12), sac, 6, 3)
+		_kure(bas, Vector3(0.06, 0.07, 0.06), Vector3(0.0, 0.17, 0.13), sac, 6, 3)
 	if yas == 2 and cinsiyet == 0:
 		_kutu(bas, Vector3(0.12, 0.09, 0.045), Vector3(0.0, -0.005, -0.085), sac)
 
@@ -330,9 +371,15 @@ static func _kol(govde: Node3D, x: float, y: float, zirhli: bool,
 	el.name = "ElSag" if x > 0.0 else "ElSol"
 	el.position = Vector3(0.0, -ON_KOL, 0.0)
 	dirsek.add_child(el)
-	# Parmaksız basit el.
-	_kutu(el, Vector3(0.075, 0.11, 0.06), Vector3(0.0, -0.05, -0.005), deri)
-	_kutu(el, Vector3(0.030, 0.055, 0.045), Vector3(0.045, -0.045, -0.02), deri)
+	# El: avuç + dört parmak + başparmak.
+	_kutu(el, Vector3(0.072, 0.045, 0.062), Vector3(0.0, -0.012, -0.005), deri)
+	for i in 4:
+		_kutu(el, Vector3(0.013, 0.062, 0.016),
+			Vector3(-0.026 + float(i) * 0.017, -0.062, -0.018), deri)
+	# Başparmak.
+	_kutu(el, Vector3(0.016, 0.040, 0.020), Vector3(0.040, -0.030, 0.005), deri)
+	# Bilek.
+	_silindir(dirsek, 0.038, 0.036, 0.04, Vector3(0.0, -ON_KOL + 0.02, 0.0), ten if not zirhli else zirh, 8)
 	return {"omuz": omuz, "dirsek": dirsek, "el": el}
 
 
@@ -357,9 +404,13 @@ static func _bacak(govde: Node3D, x: float, zirhli: bool, zirh: Material,
 	if zirhli:
 		_kutu(diz, Vector3(0.075, 0.06, 0.035),
 			Vector3(0.0, -0.03, -0.06), zirh)
-	# Ayak: açısal bot.
+	# Ayak: açısal bot + burun + topuk.
 	_kutu(diz, Vector3(0.115, 0.08, 0.26),
 		Vector3(0.0, -KAVAL - 0.005, -0.055), deri)
+	_kutu(diz, Vector3(0.105, 0.055, 0.10),
+		Vector3(0.0, -KAVAL - 0.025, -0.165), deri)
+	_kutu(diz, Vector3(0.095, 0.065, 0.06),
+		Vector3(0.0, -KAVAL + 0.01, 0.055), deri)
 	return {"kalca": kalca, "diz": diz}
 
 
@@ -449,7 +500,7 @@ static func _silindir(ebeveyn: Node3D, ust: float, alt: float, boy: float,
 	mesh.top_radius = ust
 	mesh.bottom_radius = alt
 	mesh.height = boy
-	mesh.radial_segments = kenar
+	mesh.radial_segments = maxi(kenar, 6)
 	mesh.rings = 1
 	return _parca(ebeveyn, mesh, konum, malzeme)
 
@@ -459,8 +510,8 @@ static func _kure(ebeveyn: Node3D, olcek: Vector3, konum: Vector3,
 	var mesh := SphereMesh.new()
 	mesh.radius = 1.0
 	mesh.height = 2.0
-	mesh.radial_segments = kenar
-	mesh.rings = halka
+	mesh.radial_segments = maxi(kenar, 8)
+	mesh.rings = maxi(halka, 4)
 	var parca := _parca(ebeveyn, mesh, konum, malzeme)
 	parca.scale = olcek
 	return parca

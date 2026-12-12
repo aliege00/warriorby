@@ -311,8 +311,10 @@ func _animasyon(delta: float) -> void:
 		var kafa_k := minf(1.0, 9.0 * delta)
 		_bas.rotation_degrees.z = lerpf(_bas.rotation_degrees.z, egik, kafa_k)
 
-	var bacak: float = sin(_faz) * 26.0 * oran
-	var kol: float = -bacak * 0.55
+	var bacak: float = sin(_faz) * 28.0 * oran
+	var kol: float = -bacak * 0.60
+	# FAZ H: daha doğal adım - ikinci harmonik ve kalça salınımı.
+	var kalca_sal: float = sin(_faz * 0.5) * 3.0 * (1.0 - oran * 0.3)
 	var k: float = minf(1.0, 9.0 * delta)
 
 	_kalca_sag.rotation_degrees.x = lerpf(_kalca_sag.rotation_degrees.x,
@@ -325,8 +327,8 @@ func _animasyon(delta: float) -> void:
 		maxf(0.0, sin(_faz + 3.7)) * 20.0 * oran, k)
 
 	# Kollar karşı salınır; dururken hafifçe önde durur.
-	var omuz_sag := Vector3(-10.0 + kol, 0.0, -6.0)
-	var omuz_sol := Vector3(-10.0 - kol, 0.0, 6.0)
+	var omuz_sag := Vector3(-10.0 + kol, kalca_sal * 0.4, -6.0)
+	var omuz_sol := Vector3(-10.0 - kol, -kalca_sal * 0.4, 6.0)
 	_omuz_sag.rotation_degrees = _omuz_sag.rotation_degrees.lerp(omuz_sag, k)
 	_omuz_sol.rotation_degrees = _omuz_sol.rotation_degrees.lerp(omuz_sol, k)
 	_dirsek_sag.rotation_degrees.x = lerpf(_dirsek_sag.rotation_degrees.x,
@@ -334,18 +336,22 @@ func _animasyon(delta: float) -> void:
 	_dirsek_sol.rotation_degrees.x = lerpf(_dirsek_sol.rotation_degrees.x,
 		-18.0, k)
 
-	# Gövde: adımda hafif iner, dururken nefes alır.
+	# Gövde: adımda hafif iner, dururken nefes alır; yürüyüşte kalça döner.
 	var nefes := sin(_zaman * 1.6) * 0.004
-	var adim := absf(sin(_faz)) * 0.025 * oran
+	var adim := absf(sin(_faz)) * 0.028 * oran
 	_govde.position.y = 0.92 + nefes - adim
+	_govde.rotation_degrees.y = lerpf(_govde.rotation_degrees.y, kalca_sal * 0.6, k)
 	# Yaşlı köylü biraz öne eğik durur.
 	_govde.rotation_degrees.x = lerpf(_govde.rotation_degrees.x,
 		(6.0 if yas == 2 else 1.0), k)
+	# Baş: hafif bob ve takip.
+	if _bas != null:
+		_bas.position.y = lerpf(_bas.position.y, 0.63 + nefes * 2.0 - adim * 0.5, k)
 
 	# FAZ G: dururken ağırlık bir bacaktan diğerine geçer.
 	var salinim := sin(_zaman * 0.8) * (1.0 - oran)
 	_govde.rotation_degrees.z = lerpf(_govde.rotation_degrees.z,
-		salinim * 1.6, k)
+		salinim * 1.6 + kalca_sal * 0.3, k)
 	_govde.position.x = lerpf(_govde.position.x, salinim * 0.012, k)
 
 	_jest_guncelle(delta, k)

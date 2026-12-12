@@ -17,6 +17,12 @@ const PALET := {
 	"tas_koyu": Color(0.33, 0.33, 0.32),      # koyu taş
 	"kirik_beyaz": Color(0.82, 0.79, 0.70),   # kirik beyaz
 	"pas": Color(0.45, 0.31, 0.26),           # pas kırmızısı
+	"kiremit": Color(0.46, 0.28, 0.22),       # kiremit kırmızısı
+	"kerpic": Color(0.52, 0.40, 0.28),        # kerpiç beji
+	"cobble": Color(0.42, 0.40, 0.37),         # parke taşı grisi
+	"plaster": Color(0.72, 0.68, 0.58),       # sıva beji
+	"kabuk": Color(0.26, 0.18, 0.12),         # ağaç kabuğu
+	"tas_acik": Color(0.62, 0.60, 0.56),      # açık taş
 	"koyu_mavi": Color(0.22, 0.26, 0.31),     # koyu mavi-gri
 	"ahsap": Color(0.38, 0.28, 0.18),         # ahşap
 	"ahsap_koyu": Color(0.24, 0.17, 0.11),    # koyu ahşap

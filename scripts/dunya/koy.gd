@@ -49,6 +49,11 @@ static func olustur(ebeveyn: Node) -> void:
 		var veri: Dictionary = ev_listesi[i]
 		_ev_olustur(kok, veri, "Ev%d" % (i + 1))
 	_han_olustur(kok)
+	_ambar_olustur(kok, Vector2(-16.0, -14.0))
+	_degirmen_olustur(kok, Vector2(16.0, -14.0))
+	_sapel_olustur(kok, Vector2(0.0, -52.0))
+	_atolye_olustur(kok, Vector2(-16.0, -40.0))
+	_firin_olustur(kok, Vector2(16.0, -40.0))
 	_kuyu_olustur(kok)
 	for i in STANTLAR.size():
 		_stant_olustur(kok, STANTLAR[i], i)
@@ -103,8 +108,8 @@ static func _ev_olustur(ebeveyn: Node, veri: Dictionary, ad: String) -> void:
 	var ev := Node3D.new()
 	ev.name = ad
 	ev.position = Vector3(konum.x, 0.0, konum.y)
-	# Kapı yerel +Z yönünde. yon = -1 ise -X'e (sokağa) döner.
-	ev.rotation_degrees.y = -90.0 * yon
+	# Kapı yerel +Z yönünde. yon = -1 ise -X'e (patikaya) döner.
+	ev.rotation_degrees.y = 90.0 * yon
 	ev.add_to_group("evler")
 	ebeveyn.add_child(ev)
 
@@ -145,7 +150,7 @@ static func _ev_olustur(ebeveyn: Node, veri: Dictionary, ad: String) -> void:
 		var parca := MeshInstance3D.new()
 		parca.mesh = panel
 		parca.position = Vector3(0.0, h + cati_yuk * 0.5, taraf * yari_derinlik * 0.5)
-		parca.rotation_degrees.x = -rad_to_deg(egim) * taraf
+		parca.rotation_degrees.x = rad_to_deg(egim) * taraf
 		parca.material_override = cati
 		ev.add_child(parca)
 	_parca(ev, Vector3(0.0, h + cati_yuk, 0.0), Vector3(g + 0.95, 0.12, 0.24), ahsap)
@@ -271,7 +276,7 @@ static func _kuyu_olustur(ebeveyn: Node) -> void:
 	cati.top_radius = 0.08
 	cati.bottom_radius = 1.25
 	cati.height = 0.9
-	cati.radial_segments = 4
+	cati.radial_segments = 8
 	var cati_parca := MeshInstance3D.new()
 	cati_parca.mesh = cati
 	cati_parca.position.y = 3.05
@@ -284,7 +289,7 @@ static func _kuyu_olustur(ebeveyn: Node) -> void:
 	halat.top_radius = 0.02
 	halat.bottom_radius = 0.02
 	halat.height = 1.1
-	halat.radial_segments = 6
+	halat.radial_segments = 8
 	var ip := MeshInstance3D.new()
 	ip.mesh = halat
 	ip.position.y = 2.0
@@ -326,8 +331,8 @@ static func _stant_olustur(ebeveyn: Node, yer: Vector2, indeks: int) -> void:
 	var urun := SphereMesh.new()
 	urun.radius = 0.11
 	urun.height = 0.22
-	urun.radial_segments = 8
-	urun.rings = 4
+	urun.radial_segments = 12
+	urun.rings = 6
 	for i in 4:
 		var meyve := MeshInstance3D.new()
 		meyve.mesh = urun
@@ -356,8 +361,8 @@ static func _fener_olustur(ebeveyn: Node, yer: Vector2) -> void:
 	var lamba := SphereMesh.new()
 	lamba.radius = 0.17
 	lamba.height = 0.34
-	lamba.radial_segments = 10
-	lamba.rings = 5
+	lamba.radial_segments = 12
+	lamba.rings = 6
 	var parca := MeshInstance3D.new()
 	parca.mesh = lamba
 	parca.position = Vector3(0.0, 2.5, 0.0)
@@ -385,6 +390,219 @@ static func _pencere(ebeveyn: Node, konum: Vector3, genislik: float, yukseklik: 
 		Vector3(genislik + 0.2, 0.1, 0.12), ahsap)
 	_parca(ebeveyn, konum + Vector3(0.0, 0.0, 0.05),
 		Vector3(0.06, yukseklik, 0.06), ahsap)
+
+
+# --- Ambar: geniş, alçak, ahşap çatılı depo ---
+static func _ambar_olustur(ebeveyn: Node, yer: Vector2) -> void:
+	var kok := Node3D.new()
+	kok.name = "Ambar"
+	kok.position = Vector3(yer.x, 0.0, yer.y)
+	ebeveyn.add_child(kok)
+	var g := 7.0
+	var d := 5.0
+	var h := 2.6
+	var duvar := Dokular.kerpic()
+	var ahsap := Dokular.ahsap()
+	_parca(kok, Vector3(0.0, h * 0.5, 0.0), Vector3(g, h, d), duvar)
+	# Alçak beşik çatı.
+	var cati := Dokular.kumas(Palet.renk("ahsap_koyu"))
+	for taraf in [-1.0, 1.0]:
+		var panel := BoxMesh.new()
+		panel.size = Vector3(g + 0.6, 0.14, d * 0.5 / cos(deg_to_rad(28.0)))
+		var parca := MeshInstance3D.new()
+		parca.mesh = panel
+		parca.position = Vector3(0.0, h + (d * 0.25 * tan(deg_to_rad(28.0))), taraf * d * 0.25)
+		parca.rotation_degrees.x = rad_to_deg(deg_to_rad(28.0)) * taraf
+		parca.material_override = cati
+		kok.add_child(parca)
+	# Kapı.
+	_parca(kok, Vector3(0.0, 1.0, d * 0.5 + 0.05), Vector3(1.6, 2.0, 0.12), ahsap)
+	# Çarpışma.
+	var govde := StaticBody3D.new()
+	var sekil := BoxShape3D.new()
+	sekil.size = Vector3(g, h, d)
+	var kutu := CollisionShape3D.new()
+	kutu.shape = sekil
+	kutu.position = Vector3(0.0, h * 0.5, 0.0)
+	govde.add_child(kutu)
+	kok.add_child(govde)
+
+
+# --- Değirmen: taş gövde + ahşap kanat ---
+static func _degirmen_olustur(ebeveyn: Node, yer: Vector2) -> void:
+	var kok := Node3D.new()
+	kok.name = "Degirmen"
+	kok.position = Vector3(yer.x, 0.0, yer.y)
+	ebeveyn.add_child(kok)
+	var tas := Dokular.stone_light()
+	var ahsap := Dokular.wood_dark()
+	# Silindirik gövde.
+	var govde_mesh := CylinderMesh.new()
+	govde_mesh.top_radius = 1.6
+	govde_mesh.bottom_radius = 2.0
+	govde_mesh.height = 4.0
+	govde_mesh.radial_segments = 12
+	var govde := MeshInstance3D.new()
+	govde.mesh = govde_mesh
+	govde.position.y = 2.0
+	govde.material_override = tas
+	kok.add_child(govde)
+	# Çatı (konik).
+	var cati_mesh := CylinderMesh.new()
+	cati_mesh.top_radius = 0.1
+	cati_mesh.bottom_radius = 2.1
+	cati_mesh.height = 1.6
+	cati_mesh.radial_segments = 12
+	var cati := MeshInstance3D.new()
+	cati.mesh = cati_mesh
+	cati.position.y = 4.8
+	cati.material_override = Dokular.kiremit()
+	kok.add_child(cati)
+	# Kanat (dört kol).
+	for i in 4:
+		var kanat := BoxMesh.new()
+		kanat.size = Vector3(0.18, 2.6, 0.6)
+		var parca := MeshInstance3D.new()
+		parca.mesh = kanat
+		parca.position = Vector3(0.0, 5.0, 0.0)
+		parca.rotation_degrees.z = float(i) * 90.0 + 45.0
+		parca.material_override = ahsap
+		kok.add_child(parca)
+	# Çarpışma.
+	var carpisma := StaticBody3D.new()
+	var sekil := CylinderShape3D.new()
+	sekil.radius = 2.0
+	sekil.height = 4.0
+	var kutu := CollisionShape3D.new()
+	kutu.shape = sekil
+	kutu.position.y = 2.0
+	carpisma.add_child(kutu)
+	kok.add_child(carpisma)
+
+
+# --- Şapel: küçük taş kilise ---
+static func _sapel_olustur(ebeveyn: Node, yer: Vector2) -> void:
+	var kok := Node3D.new()
+	kok.name = "Sapel"
+	kok.position = Vector3(yer.x, 0.0, yer.y)
+	ebeveyn.add_child(kok)
+	var tas := Dokular.tas(false)
+	var kiremit := Dokular.kiremit()
+	var g := 6.0
+	var d := 8.0
+	var h := 3.6
+	_parca(kok, Vector3(0.0, h * 0.5, 0.0), Vector3(g, h, d), tas)
+	# Beşik çatı (daha dik).
+	var egim := 42.0
+	var yari := d * 0.5
+	var cati_yuk := yari * tan(deg_to_rad(egim))
+	var panel_boy := yari / cos(deg_to_rad(egim))
+	for taraf in [-1.0, 1.0]:
+		var panel := BoxMesh.new()
+		panel.size = Vector3(g + 0.4, 0.18, panel_boy)
+		var parca := MeshInstance3D.new()
+		parca.mesh = panel
+		parca.position = Vector3(0.0, h + cati_yuk * 0.5, taraf * yari * 0.5)
+		parca.rotation_degrees.x = rad_to_deg(deg_to_rad(egim)) * taraf
+		parca.material_override = kiremit
+		kok.add_child(parca)
+	# Kule (çan kulesi).
+	_parca(kok, Vector3(0.0, h + 1.2, -d * 0.5 + 0.6), Vector3(1.6, 2.4, 1.6), tas)
+	_parca(kok, Vector3(0.0, h + 2.6, -d * 0.5 + 0.6), Vector3(1.2, 0.8, 1.2), kiremit)
+	# Kapı.
+	_parca(kok, Vector3(0.0, 1.1, d * 0.5 + 0.05), Vector3(1.2, 2.2, 0.12), Dokular.wood_dark())
+	# Çarpışma.
+	var govde := StaticBody3D.new()
+	var sekil := BoxShape3D.new()
+	sekil.size = Vector3(g, h, d)
+	var kutu := CollisionShape3D.new()
+	kutu.shape = sekil
+	kutu.position = Vector3(0.0, h * 0.5, 0.0)
+	govde.add_child(kutu)
+	kok.add_child(govde)
+
+
+# --- Atölye: küçük ahşap yapı ---
+static func _atolye_olustur(ebeveyn: Node, yer: Vector2) -> void:
+	var kok := Node3D.new()
+	kok.name = "Atolye"
+	kok.position = Vector3(yer.x, 0.0, yer.y)
+	ebeveyn.add_child(kok)
+	var ahsap := Dokular.ahsap()
+	var tas := Dokular.tas(true)
+	var g := 5.0
+	var d := 4.0
+	var h := 2.4
+	_parca(kok, Vector3(0.0, h * 0.5, 0.0), Vector3(g, h, d), ahsap)
+	# Taş temel.
+	_parca(kok, Vector3(0.0, 0.15, 0.0), Vector3(g + 0.2, 0.3, d + 0.2), tas)
+	# Çatı.
+	var cati := Dokular.kumas(Palet.renk("ahsap_koyu"))
+	for taraf in [-1.0, 1.0]:
+		var panel := BoxMesh.new()
+		panel.size = Vector3(g + 0.5, 0.14, d * 0.5 / cos(deg_to_rad(30.0)))
+		var parca := MeshInstance3D.new()
+		parca.mesh = panel
+		parca.position = Vector3(0.0, h + (d * 0.25 * tan(deg_to_rad(30.0))), taraf * d * 0.25)
+		parca.rotation_degrees.x = rad_to_deg(deg_to_rad(30.0)) * taraf
+		parca.material_override = cati
+		kok.add_child(parca)
+	# Kapı.
+	_parca(kok, Vector3(0.0, 1.0, d * 0.5 + 0.05), Vector3(1.0, 2.0, 0.12), ahsap)
+	# Çarpışma.
+	var govde := StaticBody3D.new()
+	var sekil := BoxShape3D.new()
+	sekil.size = Vector3(g, h, d)
+	var kutu := CollisionShape3D.new()
+	kutu.shape = sekil
+	kutu.position = Vector3(0.0, h * 0.5, 0.0)
+	govde.add_child(kutu)
+	kok.add_child(govde)
+
+
+# --- Fırın: küçük taş fırın ---
+static func _firin_olustur(ebeveyn: Node, yer: Vector2) -> void:
+	var kok := Node3D.new()
+	kok.name = "Firin"
+	kok.position = Vector3(yer.x, 0.0, yer.y)
+	ebeveyn.add_child(kok)
+	var tas := Dokular.tas(true)
+	var kiremit := Dokular.kiremit()
+	# Fırın gövdesi (kubbe benzeri).
+	var govde_mesh := CylinderMesh.new()
+	govde_mesh.top_radius = 1.0
+	govde_mesh.bottom_radius = 1.4
+	govde_mesh.height = 1.6
+	govde_mesh.radial_segments = 10
+	var govde := MeshInstance3D.new()
+	govde.mesh = govde_mesh
+	govde.position.y = 0.8
+	govde.material_override = tas
+	kok.add_child(govde)
+	# Çatı kubbesi.
+	var cati_mesh := SphereMesh.new()
+	cati_mesh.radius = 1.1
+	cati_mesh.height = 1.2
+	cati_mesh.radial_segments = 8
+	cati_mesh.rings = 4
+	var cati := MeshInstance3D.new()
+	cati.mesh = cati_mesh
+	cati.position.y = 1.9
+	cati.scale = Vector3(1.0, 0.6, 1.0)
+	cati.material_override = kiremit
+	kok.add_child(cati)
+	# Kapı (açık ağız).
+	_parca(kok, Vector3(0.0, 0.6, 1.35), Vector3(0.9, 1.0, 0.2), Dokular.wood_dark())
+	# Çarpışma.
+	var carpisma := StaticBody3D.new()
+	var sekil := CylinderShape3D.new()
+	sekil.radius = 1.4
+	sekil.height = 1.6
+	var kutu := CollisionShape3D.new()
+	kutu.shape = sekil
+	kutu.position.y = 0.8
+	carpisma.add_child(kutu)
+	kok.add_child(carpisma)
 
 
 # --- Görsel parça (çarpışmasız) ---

@@ -145,13 +145,13 @@ func _uygula() -> void:
 		else:
 			# Gece: ay ışığı gibi zayıf, mavi ışık.
 			gunes.rotation_degrees = Vector3(-58.0, 25.0 + zaman * 360.0, 0.0)
-			gunes.light_energy = 0.08 * isik_carpani
+			gunes.light_energy = 0.30 * isik_carpani
 			gunes.light_color = GECE_GUNES
 
 	if ortam != null:
-		ortam.ambient_light_energy = lerpf(0.045, 0.30, gunduz) * isik_carpani
+		ortam.ambient_light_energy = lerpf(0.22, 0.38, gunduz) * isik_carpani
 		ortam.fog_light_color = GUNDUZ_UFUK.lerp(GECE_UFUK, 1.0 - gunduz)
-		ortam.fog_light_energy = lerpf(0.16, 0.7, gunduz)
+		ortam.fog_light_energy = lerpf(0.24, 0.7, gunduz)
 		ortam.fog_density = sis * lerpf(1.15, 1.0, gunduz)
 		ortam.fog_sky_affect = lerpf(0.7, 0.45, gunduz)
 
@@ -164,4 +164,4 @@ func _uygula() -> void:
 				mat.ground_horizon_color = GECE_ZEMIN.lerp(GUNDUZ_ZEMIN, gunduz)
 				mat.ground_bottom_color = GECE_ZEMIN.darkened(0.4).lerp(
 					GUNDUZ_ZEMIN.darkened(0.35), gunduz)
-				mat.sky_energy_multiplier = lerpf(0.16, 0.60, gunduz) * isik_carpani
+				mat.sky_energy_multiplier = lerpf(0.42, 0.62, gunduz) * isik_carpani

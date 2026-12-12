@@ -24,6 +24,7 @@ const HAZIR_SECENEKLER := [
 	["Şaka", "saka"],
 	["Özür", "ozur"],
 	["Flört", "flort"],
+	["Veda", "veda"],
 ]
 
 var _baslik: Label

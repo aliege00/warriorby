@@ -192,6 +192,14 @@ func alet_degistir(ad: String) -> void:
 	if not ALET.ALETLER.has(ad):
 		return
 	alet_turu = ad
+	# Aletin hasar carpani: balta/kazma daha etkili, cekic daha zayif.
+	match ad:
+		"balta", "kazma":
+			hasar_carpani = 1.35
+		"cekic":
+			hasar_carpani = 0.9
+		_:
+			hasar_carpani = 1.0
 	if _bicak_govde != null:
 		_kilic_modeli(_bicak_govde)
 	# Kilic elde degilse aleti cek.

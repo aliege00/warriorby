@@ -365,6 +365,26 @@
         "Seninle konuşmak yine de güzel.",
         "Hadi bana biraz daha anlat."
       ]
+    },
+    "veda": {
+      "dusuk": [
+        "Görüşürüz. Yolun açık olsun.",
+        "Hoşça kal. Dikkatli yürü.",
+        "Güle güle. Kuleye dikkat et.",
+        "Sonra görüşürüz."
+      ],
+      "orta": [
+        "Görüşürüz dostum. Tekrar gel.",
+        "Hoşça kal. Hanımız her zaman açık.",
+        "Güle güle. Yine bekleriz.",
+        "Sağ salim dön."
+      ],
+      "yuksek": [
+        "Görüşürüz canım. Seni özleyeceğiz.",
+        "Hoşça kal. Her zaman kapımız açık.",
+        "Güle güle kahramanımız. Tekrar gel.",
+        "Seni bekliyor olacağız."
+      ]
     }
   },
   "kisilik": {

@@ -111,8 +111,8 @@ const KENAR_BAKIS := 0.95         # önüne bu kadar ileride zemin arar
 const KENAR_DERINLIK := 1.5
 const KENAR_ADIM := 0.45          # zemin bundan fazla alçaksa adım atmaz
 # FAZ A: geri itme çok küçük. Hafif vuruş ~0.5 m, ağır vuruş ~1 m.
-const ITME_GUCU := 4.0             # hafif vuruşta geri itme
-const AGIR_ITME_GUCU := 8.0        # ağır vuruşta en fazla 1 metre
+const ITME_GUCU := 1.5             # hafif vuruşta geri itme
+const AGIR_ITME_GUCU := 3.0        # ağır vuruşta en fazla 1 metre
 const ITME_SONUM := 8.0
 const PARLAMA_SURESI := 0.12      # vuruşta beyaz parlama
 const OLU_SURESI := 3.0           # ölümden sonra kaybolma süresi
@@ -304,8 +304,8 @@ func _kalkan_olustur() -> void:
 	var halka_mesh := TorusMesh.new()
 	halka_mesh.outer_radius = 0.30
 	halka_mesh.inner_radius = 0.265
-	halka_mesh.rings = 24
-	halka_mesh.ring_segments = 8
+	halka_mesh.rings = 16
+	halka_mesh.ring_segments = 6
 	var halka := MeshInstance3D.new()
 	halka.mesh = halka_mesh
 	halka.position = Vector3(-0.05, -0.38, -0.115)
@@ -972,8 +972,11 @@ func _animasyon_guncelle(delta: float) -> void:
 	_diz_sol.rotation_degrees.x = lerpf(_diz_sol.rotation_degrees.x, diz_sol, k)
 	_diz_sag.rotation_degrees.x = lerpf(_diz_sag.rotation_degrees.x, diz_sag, k)
 
-	# 6) Gövde inip kalkar (adım atışı)
-	_govde.position.y = lerpf(_govde.position.y, 0.92 + salinim + 0.015, k)
+	# 6) Gövde inip kalkar (adım atışı) + hafif nefes
+	var nefes := sin(_zaman * 1.9) * 0.006 * (1.0 - oran * 0.5)
+	_govde.position.y = lerpf(_govde.position.y, 0.92 + salinim + 0.015 + nefes, k)
+	_govde.rotation_degrees.z = lerpf(_govde.rotation_degrees.z,
+		sin(_yurume_faz * 0.5) * 2.0 * oran, k)
 
 
 # ============================================================
@@ -1042,6 +1045,7 @@ func hasar_al(miktar: float, kaynak_konum: Vector3,
 	# 3) Normal hasar
 	can = maxf(can - gercek, 0.0)
 	_parlama = PARLAMA_SURESI
+	_efekt_kan(vurus_noktasi)
 	_saldiri_hakki = false
 	_kombo_kalan = 0
 	# Uyum: düşman vuruş yedikçe daha dikkatli olur.
@@ -1091,6 +1095,14 @@ func _efekt_kivilcim(nokta: Vector3) -> void:
 		yer = global_position + Vector3(0.0, 1.1, 0.0)
 	efektler.call("kivilcim", yer)
 	efektler.call("cinlama")
+
+func _efekt_kan(nokta: Vector3) -> void:
+	if efektler == null:
+		return
+	var yer := nokta
+	if yer == Vector3.ZERO:
+		yer = global_position + Vector3(0.0, 1.1, 0.0)
+	efektler.call("kan", yer)
 
 
 # --- Sendele: kollar düşer, gövde geriye yatar ---
@@ -1274,8 +1286,8 @@ func _kure(ebeveyn: Node3D, yaricap: float, konum: Vector3,
 	var mesh := SphereMesh.new()
 	mesh.radius = yaricap
 	mesh.height = yaricap * 2.0
-	mesh.radial_segments = 10
-	mesh.rings = 5
+	mesh.radial_segments = 12
+	mesh.rings = 6
 	var parca := MeshInstance3D.new()
 	parca.mesh = mesh
 	parca.position = konum
@@ -1290,7 +1302,7 @@ func _silindir(ebeveyn: Node3D, ust: float, alt: float, boy: float,
 	mesh.top_radius = ust
 	mesh.bottom_radius = alt
 	mesh.height = boy
-	mesh.radial_segments = 8
+	mesh.radial_segments = 10
 	var parca := MeshInstance3D.new()
 	parca.mesh = mesh
 	parca.position = konum

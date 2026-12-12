@@ -17,7 +17,7 @@ const CHUNK_BOYU := 20.0
 const ALAN_SOL := Vector2(-80.0, -100.0)   # x, z baslangic
 const ALAN_BOYU := Vector2(160.0, 140.0)   # x, z boyut
 const CIM_MESAFESI := 45.0                  # bu mesafedeki chunk'lar cizilir
-const TUTAM_BASI := 55                      # chunk basina tutam (yogunluk 1)
+const TUTAM_BASI := 90                      # chunk basina tutam (yogunluk 1)
 const VARSAYILAN_YOGUNLUK := 1.0
 
 static var _chunklar: Array = []            # {dugum, merkez}
@@ -48,7 +48,7 @@ static func olustur(ebeveyn: Node, yollar: Array, binalar: Array,
 	malzeme.set_shader_parameter("doku", doku)
 	malzeme.set_shader_parameter("salinim", 0.07)
 	malzeme.set_shader_parameter("hiz", 1.4)
-	malzeme.set_shader_parameter("boy", 0.8)
+	malzeme.set_shader_parameter("boy", 0.5)
 
 	var tutam_mesh := _tutam_meshi()
 	var sutun := int(ceil(ALAN_BOYU.x / CHUNK_BOYU))
@@ -166,15 +166,14 @@ static func _tutam_meshi() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_duzlem_ekle(st, 0.0)
-	_duzlem_ekle(st, PI * 0.5)
 	st.generate_normals()
 	return st.commit()
 
 
 static func _duzlem_ekle(st: SurfaceTool, aci: float) -> void:
 	var yan := Vector3(-sin(aci), 0.0, cos(aci))
-	var yari := 0.32
-	var boy := 0.8
+	var yari := 0.10
+	var boy := 0.5
 	var p0 := -yan * yari
 	var p1 := yan * yari
 	var p2 := yan * yari + Vector3.UP * boy

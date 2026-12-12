@@ -70,8 +70,8 @@ static func _varil(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 	govde.top_radius = 0.30
 	govde.bottom_radius = 0.26
 	govde.height = 0.9
-	govde.radial_segments = 8
-	govde.rings = 1
+	govde.radial_segments = 12
+	govde.rings = 2
 	var govde_mesh := MeshInstance3D.new()
 	govde_mesh.mesh = govde
 	govde_mesh.position.y = 0.45
@@ -84,7 +84,7 @@ static func _varil(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 		cember.top_radius = 0.315
 		cember.bottom_radius = 0.315
 		cember.height = 0.07
-		cember.radial_segments = 8
+		cember.radial_segments = 12
 		var cember_mesh := MeshInstance3D.new()
 		cember_mesh.mesh = cember
 		cember_mesh.position.y = y
@@ -96,7 +96,7 @@ static func _varil(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 	kapak.top_radius = 0.24
 	kapak.bottom_radius = 0.24
 	kapak.height = 0.05
-	kapak.radial_segments = 8
+	kapak.radial_segments = 12
 	var kapak_mesh := MeshInstance3D.new()
 	kapak_mesh.mesh = kapak
 	kapak_mesh.position.y = 0.91
@@ -162,8 +162,8 @@ static func _odun_yigini(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 			kutuk.top_radius = 0.13
 			kutuk.bottom_radius = 0.13
 			kutuk.height = 1.1
-			kutuk.radial_segments = 6
-			kutuk.rings = 1
+			kutuk.radial_segments = 8
+			kutuk.rings = 2
 			var parca := MeshInstance3D.new()
 			parca.mesh = kutuk
 			parca.rotation_degrees.z = 90.0
@@ -194,8 +194,8 @@ static func _cali(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 		var kume := SphereMesh.new()
 		kume.radius = boy * r.randf_range(0.35, 0.55)
 		kume.height = kume.radius * 1.6
-		kume.radial_segments = 5
-		kume.rings = 3
+		kume.radial_segments = 8
+		kume.rings = 5
 		var parca := MeshInstance3D.new()
 		parca.mesh = kume
 		parca.position = Vector3(

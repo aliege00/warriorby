@@ -11,10 +11,10 @@ extends RefCounted
 # ============================================================
 
 const CHUNK_BOYU := 100.0
-const YUKLEME_MESAFESI := 220.0      # bu yarıçaptaki parçalar yüklenir
-const BOSALTMA_MESAFESI := 340.0     # bundan uzak parçalar silinir
-const AGAC_SAYISI := 7               # parça başına ağaç denemesi
-const KAYA_SAYISI := 2
+const YUKLEME_MESAFESI := 200.0      # bu yarıçaptaki parçalar yüklenir
+const BOSALTMA_MESAFESI := 300.0     # bundan uzak parçalar silinir
+const AGAC_SAYISI := 6               # parça başına ağaç denemesi
+const KAYA_SAYISI := 1
 # FAZ G: ağaçlar birbirinin içine girmesin diye en az bu kadar
 # uzakta dururlar. Yoksa iki ağaç üst üste binip "bozuk" görünüyordu.
 const AGAC_ARALIK := 3.6
@@ -332,13 +332,13 @@ static func _meshleri_hazirla() -> void:
 	govde.top_radius = 0.18
 	govde.bottom_radius = 0.28
 	govde.height = 1.0
-	govde.radial_segments = 6
-	govde.rings = 1
+	govde.radial_segments = 8
+	govde.rings = 2
 	var yaprak := SphereMesh.new()
 	yaprak.radius = 1.0
 	yaprak.height = 2.0
-	yaprak.radial_segments = 6
-	yaprak.rings = 3
+	yaprak.radial_segments = 12
+	yaprak.rings = 6
 
 	var yaprak_malzeme := ShaderMaterial.new()
 	yaprak_malzeme.shader = RUZGAR_SHADER

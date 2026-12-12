@@ -55,8 +55,8 @@ func kivilcim(nokta: Vector3, yon: Vector3 = Vector3.UP) -> void:
 	var kure := SphereMesh.new()
 	kure.radius = 1.0
 	kure.height = 2.0
-	kure.radial_segments = 4
-	kure.rings = 2
+	kure.radial_segments = 6
+	kure.rings = 3
 	parca.mesh = kure
 
 	var malzeme := StandardMaterial3D.new()
@@ -93,8 +93,8 @@ func toz(nokta: Vector3) -> void:
 	var kure := SphereMesh.new()
 	kure.radius = 1.0
 	kure.height = 2.0
-	kure.radial_segments = 6
-	kure.rings = 4
+	kure.radial_segments = 8
+	kure.rings = 5
 	parca.mesh = kure
 
 	var malzeme := StandardMaterial3D.new()
@@ -107,6 +107,42 @@ func toz(nokta: Vector3) -> void:
 	add_child(parca)
 	parca.emitting = true
 	_temizle(parca, 1.4)
+
+
+# ============================================================
+# KAN: gövdeye vuruşta çıkan kısa kan sıçraması
+# ============================================================
+func kan(nokta: Vector3) -> void:
+	var parca := CPUParticles3D.new()
+	parca.one_shot = true
+	parca.amount = 12
+	parca.lifetime = 0.45
+	parca.direction = Vector3.UP
+	parca.spread = 55.0
+	parca.initial_velocity_min = 1.0
+	parca.initial_velocity_max = 2.8
+	parca.gravity = Vector3(0.0, -9.8, 0.0)
+	parca.scale_amount_min = 0.03
+	parca.scale_amount_max = 0.09
+	parca.color = Color(0.42, 0.12, 0.10, 0.9)
+
+	var kure := SphereMesh.new()
+	kure.radius = 1.0
+	kure.height = 2.0
+	kure.radial_segments = 6
+	kure.rings = 3
+	parca.mesh = kure
+
+	var malzeme := StandardMaterial3D.new()
+	malzeme.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	malzeme.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	malzeme.albedo_color = Color(0.45, 0.12, 0.10, 0.85)
+	parca.material_override = malzeme
+
+	parca.position = nokta
+	add_child(parca)
+	parca.emitting = true
+	_temizle(parca, 1.2)
 
 
 # --- Parçacık düğümünü kısa süre sonra sil ---
