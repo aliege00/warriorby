@@ -26,8 +26,6 @@ const IS_BASLANGIC := 9.5            # işe gidiş
 const IS_BITIS := 17.0              # işten dönüş
 const UYKU_SAATI := 21.0            # eve çekilme
 const UYANMA_SAATI := 6.5
-const GORUS_MESAFESI := 120.0        # bu uzaklıktan sonra köylü çizilmez
-
 var _anim_sayaci := 0
 
 # --- Ayarlar: main.gd doldurur ---
@@ -143,8 +141,9 @@ func _ready() -> void:
 	_diz_sag = sonuc["diz_sag"]
 	_diz_sol = sonuc["diz_sol"]
 	_koken.rotation.y = randf_range(0.0, TAU)
-	# FAZ F: uzak köylüleri çizme (kalabalıkta hız için).
-	_gorus_mesafesi_ayarla(_koken, GORUS_MESAFESI)
+	# Uzak köylüyü main.gd toptan gizler. Parça bazında görüş
+	# mesafesi kullanılmaz; yoksa gövdenin bazı parçaları erken
+	# kaybolur ve karakter içi boş görünür.
 
 	# 3) Gözler: küçük koyu noktalar.
 	var goz := StandardMaterial3D.new()
@@ -255,18 +254,6 @@ func _program_guncelle() -> void:
 		_hedef_konum = is_noktasi
 	else:
 		_hedef_konum = toplanma_noktasi
-
-
-# --- FAZ F: modelin bütün parçalarına görüş mesafesi yaz ---
-func _gorus_mesafesi_ayarla(dugum: Node, mesafe: float) -> void:
-	if dugum == null:
-		return
-	if dugum is GeometryInstance3D:
-		var geo := dugum as GeometryInstance3D
-		geo.visibility_range_end = mesafe
-		geo.visibility_range_end_margin = 10.0
-	for cocuk in dugum.get_children():
-		_gorus_mesafesi_ayarla(cocuk, mesafe)
 
 
 # --- FAZ D: dostluk puanı ekle (0 - 100 arası) ---

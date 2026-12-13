@@ -28,7 +28,8 @@ varying vec2 afin_uv;
 void vertex() {
 	// Dunya uzayindaki konum ve normal (triplanar icin).
 	dunya_konum = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	dunya_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// Egik olcekli karakter parcalarinda normal dogru kalsin.
+	dunya_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	afin_uv = UV * doku_olcek;
 
 	// Kokse titremesi: ekran izgarasina yuvarla. PS1 donemindeki

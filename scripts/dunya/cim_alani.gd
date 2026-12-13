@@ -123,6 +123,8 @@ static func olustur(ebeveyn: Node, yollar: Array, binalar: Array,
 # --- Chunk gorunurlugunu oyuncuya gore guncelle (her kare cagrilir) ---
 static func guncelle(oyuncu_konum: Vector3, oyuncu_hiz: float = 0.0,
 		oyuncu_yon: Vector3 = Vector3.ZERO) -> void:
+	if _chunklar.is_empty():
+		return
 	# Çim shader'ı oyuncuya her karede tepki verir.
 	if _malzeme != null and is_instance_valid(_malzeme):
 		_malzeme.set_shader_parameter("oyuncu_konum", oyuncu_konum)
@@ -158,6 +160,14 @@ static func mesafe_ayarla(mesafe: float) -> void:
 
 static func chunk_sayisi() -> int:
 	return _chunklar.size()
+
+
+static func malzeme() -> ShaderMaterial:
+	return _malzeme
+
+
+static func chunk_listesi() -> Array:
+	return _chunklar
 
 
 # --- Patika ve bina altinda cim olmasin ---
