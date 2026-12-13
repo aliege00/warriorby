@@ -43,10 +43,14 @@ func _calis() -> void:
 		sahne.msaa = 0 if onayar == 0 else 1
 		sahne.cozunurluk_olcegi = 0.6 if onayar == 0 else 0.85
 		sahne.call("_grafik_uygula")
-		_kontrol("on ayar %d ortam isigi pozitif" % onayar,
-			float(sahne.ortam.ambient_light_energy) > 0.2)
+		# Gun-gece dongusu on ayarin isik tabanini korur (test_l).
+		var taban: Dictionary = GrafikAyarlari.isik_tabani(onayar)
+		_kontrol("on ayar %d ortam isigi tabani" % onayar,
+			float(sahne.ortam.ambient_light_energy) >= float(taban["ortam"]) - 0.001)
+		_kontrol("on ayar %d gunes isigi tabani" % onayar,
+			float(sahne.gunes.light_energy) >= float(taban["gunes"]) - 0.001)
 		_kontrol("on ayar %d gunes isigi pozitif" % onayar,
-			float(sahne.gunes.light_energy) > 0.5)
+			float(sahne.gunes.light_energy) > 0.35)
 
 	# 2) Dusuk on ayar: karakter parcalari gorunur malzemeli.
 	sahne.grafik_onayar = 0

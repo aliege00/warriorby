@@ -918,6 +918,10 @@ func _grafik_uygula() -> void:
 		GrafikAyarlari.isik_ayarla(gunes, grafik_onayar, golge_kalitesi)
 	if dunya != null:
 		dunya.msaa_3d = GrafikAyarlari.msaa_modu(msaa)
+	# FAZ OPT: gün-gece döngüsü ön ayarın ışık tabanını kullansın.
+	# Yoksa döngü her karede ön ayarın ışığını eziyordu.
+	if gun_dongusu != null and is_instance_valid(gun_dongusu):
+		gun_dongusu.call("onayar_ayarla", grafik_onayar)
 	# FAZ E: bütün dünya malzemelerinde köşe titremesi / afin doku.
 	Dokular.ps1_ayarla(kopse_titremesi, afin_doku)
 	CimAlani.mesafe_ayarla(CIM_MESAFESI)

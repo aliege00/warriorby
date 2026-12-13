@@ -35,6 +35,9 @@ const GUNDUZ_ZEMIN := Color(0.44, 0.44, 0.38)
 const GECE_ZEMIN := Color(0.05, 0.06, 0.07)
 
 var zaman := 0.0                      # günün oranı: 0.0 - 1.0
+# Grafik ön ayarı (0 düşük, 1 orta, 2 yüksek). Işık tabanını seçer.
+# main.gd _grafik_uygula() içinde yazılır.
+var onayar := 1
 var prolog := true                    # prolog zaman çarpanı açık mı?
 var hava := "güneşli"
 var ortam: Environment = null
@@ -85,6 +88,12 @@ func hava_degistir(yeni_hava: String) -> void:
 	hava_degisti.emit(hava)
 
 
+# --- Grafik ön ayarı: ışık tabanları değişir (menüden) ---
+func onayar_ayarla(yeni_onayar: int) -> void:
+	onayar = clampi(yeni_onayar, 0, 2)
+	_uygula()
+
+
 # --- Saati elle ayarla (kayıt yükleme için) ---
 func saat_ayarla(yeni_saat: float) -> void:
 	zaman = fposmod(yeni_saat / 24.0, 1.0)
@@ -132,26 +141,36 @@ func _uygula() -> void:
 	var gunduz := clampf(y * 1.3 + 0.38, 0.0, 1.0)
 	var isik_carpani := float(HAVA_ISIK[clampi(_hava_indeks, 0, HAVA_ISIK.size() - 1)])
 	var sis := float(HAVA_SIS[clampi(_hava_indeks, 0, HAVA_SIS.size() - 1)])
+	# FAZ OPT: ön ayarın ışık tabanı. Gün-gece ve hava bunun altına inmez.
+	var taban: Dictionary = GrafikAyarlari.isik_tabani(onayar)
+	isik_carpani = maxf(isik_carpani, float(taban["hava"]))
 
 	if gunes != null:
 		if y >= -0.02:
 			gunes.rotation_degrees = Vector3(
 				-lerpf(12.0, 78.0, clampf(y, 0.0, 1.0)),
 				25.0 + zaman * 360.0, 0.0)
-			gunes.light_energy = lerpf(0.05, 0.86, clampf(y * 1.5, 0.0, 1.0)) * isik_carpani
+			gunes.light_energy = maxf(float(taban["gunes"]),
+				lerpf(0.05, 0.86, clampf(y * 1.5, 0.0, 1.0)) * isik_carpani)
 			# Gün batımında ışık turuncuya döner.
 			gunes.light_color = GUNDUZ_GUNES.lerp(GUNBATIMI_GUNES,
 				1.0 - clampf(y * 3.0, 0.0, 1.0))
 		else:
 			# Gece: ay ışığı gibi zayıf, mavi ışık.
 			gunes.rotation_degrees = Vector3(-58.0, 25.0 + zaman * 360.0, 0.0)
-			gunes.light_energy = 0.45 * isik_carpani
+			gunes.light_energy = maxf(float(taban["gunes_gece"]),
+				0.45 * isik_carpani)
 			gunes.light_color = GECE_GUNES
 
 	if ortam != null:
-		ortam.ambient_light_energy = lerpf(0.30, 0.38, gunduz) * isik_carpani
-		ortam.fog_light_color = GUNDUZ_UFUK.lerp(GECE_UFUK, 1.0 - gunduz)
-		ortam.fog_light_energy = lerpf(0.32, 0.7, gunduz)
+		ortam.ambient_light_energy = maxf(float(taban["ortam"]),
+			lerpf(0.30, 0.38, gunduz) * isik_carpani)
+		# Gece sisi nesneleri karartıp içi boş göstermesin: ön ayar
+		# rengi açık sise doğru iter.
+		ortam.fog_light_color = GUNDUZ_UFUK.lerp(GECE_UFUK,
+			1.0 - gunduz).lerp(GUNDUZ_UFUK, float(taban["sis_karisim"]))
+		ortam.fog_light_energy = maxf(float(taban["sis_isik"]),
+			lerpf(0.32, 0.7, gunduz))
 		ortam.fog_density = sis * lerpf(1.15, 1.0, gunduz)
 		ortam.fog_sky_affect = lerpf(0.7, 0.45, gunduz)
 
@@ -164,4 +183,5 @@ func _uygula() -> void:
 				mat.ground_horizon_color = GECE_ZEMIN.lerp(GUNDUZ_ZEMIN, gunduz)
 				mat.ground_bottom_color = GECE_ZEMIN.darkened(0.4).lerp(
 					GUNDUZ_ZEMIN.darkened(0.35), gunduz)
-				mat.sky_energy_multiplier = lerpf(0.55, 0.62, gunduz) * isik_carpani
+				mat.sky_energy_multiplier = maxf(float(taban["gok"]),
+					lerpf(0.55, 0.62, gunduz) * isik_carpani)

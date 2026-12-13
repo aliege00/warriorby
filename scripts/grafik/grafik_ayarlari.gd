@@ -71,6 +71,24 @@ static func ortam_ayarla(ortam: Environment, onayar: int) -> void:
 	ortam.volumetric_fog_enabled = false
 
 
+# --- FAZ OPT: isik tabani ---
+# Gun-gece dongusu her karede isigi yazar. Bu taban, on ayarin ve
+# gecenin altina inmemesi gereken en dusuk degerleri verir. Boylece
+# dusuk on ayar gercekten uygulanir ve aksam karakterler kararmaz.
+# Sira: 0 dusuk, 1 orta, 2 yuksek.
+static func isik_tabani(onayar: int) -> Dictionary:
+	var o: int = clampi(onayar, 0, 2)
+	return {
+		"gunes": [0.50, 0.46, 0.42][o],
+		"gunes_gece": [0.62, 0.55, 0.48][o],
+		"ortam": [0.40, 0.36, 0.32][o],
+		"gok": [0.62, 0.58, 0.55][o],
+		"sis_isik": [0.48, 0.42, 0.36][o],
+		"sis_karisim": [0.50, 0.40, 0.30][o],
+		"hava": [0.82, 0.76, 0.72][o],
+	}
+
+
 # --- Parlaklik kaydiricisi (0.7 - 1.3) ---
 static func parlaklik_uygula(ortam: Environment, parlaklik: float) -> void:
 	if ortam == null:
