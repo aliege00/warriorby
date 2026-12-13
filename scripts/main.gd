@@ -1445,7 +1445,30 @@ func _fps_guncelle(delta: float) -> void:
 	var cizim := int(Performance.get_monitor(
 		Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var dugum := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-	fps_yazisi.text = "FPS %d | Çizim %d | Düğüm %d" % [fps, cizim, dugum]
+	fps_yazisi.text = "FPS %d | Çizim %d | Düğüm %d\n%s" % [fps, cizim, dugum,
+		_isik_metni()]
+
+
+# --- FAZ OPT: ışık, sis ve çim hızı ---
+# Ön ayar ışık tabanının telefonda gerçekten uygulandığını gösterir.
+# Çim hızı, çim shader'ına giden değerin kendisidir.
+func _isik_metni() -> String:
+	var gunes_isik := 0.0
+	var ortam_isik := 0.0
+	var sis := 0.0
+	var cim_hiz := 0.0
+	if gunes != null:
+		gunes_isik = gunes.light_energy
+	if ortam != null:
+		ortam_isik = ortam.ambient_light_energy
+		sis = ortam.fog_density
+	var malzeme := CimAlani.malzeme()
+	if malzeme != null:
+		var deger = malzeme.get_shader_parameter("oyuncu_hiz")
+		if deger != null:
+			cim_hiz = float(deger)
+	return "Güneş %.2f | Ortam %.2f | Sis %.4f | Çim hızı %.1f" % [
+		gunes_isik, ortam_isik, sis, cim_hiz]
 
 
 # ============================================================
