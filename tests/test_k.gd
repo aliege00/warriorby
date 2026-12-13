@@ -106,7 +106,7 @@ func _calis() -> void:
 	var malzeme = CimAlani.malzeme()
 	_kontrol("cim materiali var", malzeme is ShaderMaterial)
 	if malzeme is ShaderMaterial:
-		CimAlani.guncelle(Vector3(4.0, 0.0, 5.0), 5.0, Vector3(1.0, 0.0, 0.0))
+		CimAlani.guncelle(Vector3(4.0, 0.0, 5.0), Vector3(5.0, 0.0, 0.0))
 		var konum: Vector3 = malzeme.get_shader_parameter("oyuncu_konum")
 		var hiz: float = malzeme.get_shader_parameter("oyuncu_hiz")
 		var yon: Vector2 = malzeme.get_shader_parameter("oyuncu_yon")

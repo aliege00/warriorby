@@ -1446,29 +1446,28 @@ func _fps_guncelle(delta: float) -> void:
 		Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var dugum := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	fps_yazisi.text = "FPS %d | Çizim %d | Düğüm %d\n%s" % [fps, cizim, dugum,
-		_isik_metni()]
+		_sahne_metni()]
 
 
 # --- FAZ OPT: ışık, sis ve çim hızı ---
-# Ön ayar ışık tabanının telefonda gerçekten uygulandığını gösterir.
-# Çim hızı, çim shader'ına giden değerin kendisidir.
-func _isik_metni() -> String:
-	var gunes_isik := 0.0
-	var ortam_isik := 0.0
-	var sis := 0.0
-	var cim_hiz := 0.0
-	if gunes != null:
-		gunes_isik = gunes.light_energy
-	if ortam != null:
-		ortam_isik = ortam.ambient_light_energy
-		sis = ortam.fog_density
+# Her yenilemede canlı objelerden okunur; ön ayar ışık tabanının
+# telefonda gerçekten uygulandığını gösterir. Çim hızı, çim
+# shader'ına giden değerin kendisidir.
+# Gunes ve ortam _ready() icinde kurulur; bu yazi ilk kareden sonra
+# yazilir. Bu yuzden koruma gerekmez.
+func _sahne_metni() -> String:
+	return "Ön ayar %d | Güneş %.2f | Ortam %.2f | Sis %.4f | Çim hızı %.1f" % [
+		grafik_onayar, gunes.light_energy, ortam.ambient_light_energy,
+		ortam.fog_density, _cim_hizi()]
+
+
+# --- Çim shader'ına giden oyuncu hızı ---
+func _cim_hizi() -> float:
 	var malzeme := CimAlani.malzeme()
-	if malzeme != null:
-		var deger = malzeme.get_shader_parameter("oyuncu_hiz")
-		if deger != null:
-			cim_hiz = float(deger)
-	return "Güneş %.2f | Ortam %.2f | Sis %.4f | Çim hızı %.1f" % [
-		gunes_isik, ortam_isik, sis, cim_hiz]
+	if malzeme == null:
+		return 0.0
+	var deger = malzeme.get_shader_parameter("oyuncu_hiz")
+	return 0.0 if deger == null else float(deger)
 
 
 # ============================================================
@@ -2735,8 +2734,7 @@ func _process(delta: float) -> void:
 	# FAZ E: yalnızca yakın çim chunk'ları görünür kalsın.
 	# Çim, oyuncunun hızına ve yönüne göre yatar.
 	if oyuncu != null:
-		CimAlani.guncelle(oyuncu.global_position, oyuncu.velocity.length(),
-			oyuncu.velocity)
+		CimAlani.guncelle(oyuncu.global_position, oyuncu.velocity)
 	_fps_guncelle(delta)
 
 	# FAZ 7: kombo süresi dolunca sayacı sıfırla.

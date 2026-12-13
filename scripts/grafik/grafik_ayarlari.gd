@@ -86,6 +86,8 @@ static func isik_tabani(onayar: int) -> Dictionary:
 		"sis_isik": [0.48, 0.42, 0.36][o],
 		"sis_karisim": [0.50, 0.40, 0.30][o],
 		"hava": [0.82, 0.76, 0.72][o],
+		# Sis yogunlugu ust siniri. Hava sisi bunu asamaz.
+		"sis_ust": [0.0120, 0.0100, 0.0085][o],
 	}
 
 

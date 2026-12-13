@@ -163,15 +163,19 @@ func _uygula() -> void:
 			gunes.light_color = GECE_GUNES
 
 	if ortam != null:
+		# Gece taban, gunduz daha aydinlik ortam. Gunesli gunde ortam
+		# yukselir; boylece isik gune gore gercekten degisir.
 		ortam.ambient_light_energy = maxf(float(taban["ortam"]),
-			lerpf(0.30, 0.38, gunduz) * isik_carpani)
+			lerpf(0.30, 0.48, gunduz) * isik_carpani)
 		# Gece sisi nesneleri karartıp içi boş göstermesin: ön ayar
 		# rengi açık sise doğru iter.
 		ortam.fog_light_color = GUNDUZ_UFUK.lerp(GECE_UFUK,
 			1.0 - gunduz).lerp(GUNDUZ_UFUK, float(taban["sis_karisim"]))
 		ortam.fog_light_energy = maxf(float(taban["sis_isik"]),
 			lerpf(0.32, 0.7, gunduz))
-		ortam.fog_density = sis * lerpf(1.15, 1.0, gunduz)
+		# On ayarin sis ust siniri. Sisli havada bile bu deger asilmaz.
+		ortam.fog_density = minf(float(taban["sis_ust"]),
+			sis * lerpf(1.15, 1.0, gunduz))
 		ortam.fog_sky_affect = lerpf(0.7, 0.45, gunduz)
 
 		var gokyuzu := ortam.sky

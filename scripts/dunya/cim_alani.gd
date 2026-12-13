@@ -121,18 +121,20 @@ static func olustur(ebeveyn: Node, yollar: Array, binalar: Array,
 
 
 # --- Chunk gorunurlugunu oyuncuya gore guncelle (her kare cagrilir) ---
-static func guncelle(oyuncu_konum: Vector3, oyuncu_hiz: float = 0.0,
-		oyuncu_yon: Vector3 = Vector3.ZERO) -> void:
+# oyuncu_hiz_vektoru: oyuncunun hiz vektoru. Cim yalnizca yatay hiza
+# egilir; dusey hiz (dusme, ziplama) cime egilme vermez.
+static func guncelle(oyuncu_konum: Vector3,
+		oyuncu_hiz_vektoru: Vector3 = Vector3.ZERO) -> void:
 	if _chunklar.is_empty():
 		return
 	# Çim shader'ı oyuncuya her karede tepki verir.
 	if _malzeme != null and is_instance_valid(_malzeme):
 		_malzeme.set_shader_parameter("oyuncu_konum", oyuncu_konum)
-		_malzeme.set_shader_parameter("oyuncu_hiz", clampf(oyuncu_hiz, 0.0, 8.0))
-		var yon := Vector2(oyuncu_yon.x, oyuncu_yon.z)
-		if yon.length_squared() > 0.0001:
-			yon = yon.normalized()
-		_malzeme.set_shader_parameter("oyuncu_yon", yon)
+		var yatay := Vector2(oyuncu_hiz_vektoru.x, oyuncu_hiz_vektoru.z)
+		_malzeme.set_shader_parameter("oyuncu_hiz",
+			clampf(yatay.length(), 0.0, 8.0))
+		_malzeme.set_shader_parameter("oyuncu_yon",
+			yatay.normalized() if yatay.length_squared() > 0.0001 else Vector2.ZERO)
 
 	var merkez_koord := Vector2i(
 		int(floor(oyuncu_konum.x / CHUNK_BOYU)),
