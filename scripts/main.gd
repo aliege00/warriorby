@@ -892,8 +892,11 @@ func _koyluleri_seyrelt(delta: float) -> void:
 	for sira in mesafeler.size():
 		var oge: Dictionary = mesafeler[sira]
 		var k = oge["k"]
-		k.visible = sira < KOYLU_GORUNUR_SAYISI \
+		var gorunur: bool = sira < KOYLU_GORUNUR_SAYISI \
 			and float(oge["d"]) <= KOYLU_GORUNUR_MESAFE
+		k.visible = gorunur
+		# FAZ OPT: gizli koylude fizik ve animasyon durur (kare suresi duser).
+		k.call("uzak_ayarla", not gorunur)
 
 
 # --- FAZ F: gün-gece döngüsünü kur ---

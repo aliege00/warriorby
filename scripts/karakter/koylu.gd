@@ -27,6 +27,8 @@ const IS_BITIS := 17.0              # işten dönüş
 const UYKU_SAATI := 21.0            # eve çekilme
 const UYANMA_SAATI := 6.5
 var _anim_sayaci := 0
+# FAZ OPT: cizilmeyen koylu icin fizik ve animasyon durur (buyuk kazanc).
+var uzak := false
 
 # --- Ayarlar: main.gd doldurur ---
 var cinsiyet := 0                   # 0 erkek, 1 kadın
@@ -160,6 +162,18 @@ func _ready() -> void:
 		parca.position = Vector3(x, 0.075, -0.096)
 		parca.material_override = goz
 		_bas.add_child(parca)
+
+
+# --- FAZ OPT: cizilmeyen koyluyu uyut / uyandir ---
+# main.gd her 0.4 saniyede yalnizca en yakin koyluleri cizer. Cizilmeyen
+# koylu icin fizik ve animasyon bosuna calismasin.
+func uzak_ayarla(deger: bool) -> void:
+	if uzak == deger:
+		return
+	uzak = deger
+	set_physics_process(not uzak)
+	if uzak:
+		velocity = Vector3.ZERO
 
 
 func _physics_process(delta: float) -> void:
