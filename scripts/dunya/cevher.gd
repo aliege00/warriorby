@@ -78,12 +78,8 @@ func _kir() -> void:
 	_govde.visible = false
 	kirildi.emit(global_position, CEVHER_ADET)
 	for i in CEVHER_ADET:
-		var esya := TOPLA.new()
-		esya.set("tur", "cevher")
-		esya.set("deger", 1.0)
-		esya.position = global_position + Vector3(
-			-0.35 + float(i) * 0.7, 0.2, 0.5)
-		get_parent().add_child(esya)
+		TOPLA.al("cevher", 1.0, global_position + Vector3(
+			-0.35 + float(i) * 0.7, 0.2, 0.5), get_parent())
 	await get_tree().create_timer(YENIDEN_DOLMA).timeout
 	if not is_instance_valid(self):
 		return

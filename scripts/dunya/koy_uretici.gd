@@ -5,7 +5,7 @@ extends RefCounted
 #   - Evler artık elle tek tek yazılmaz. Burada tohum (seed)
 #     ile üretilir: genişlik, derinlik, yükseklik, çatı ve
 #     sokaktan biraz kayma her evde farklıdır.
-#   - Köyde 25-35 bina, 50-60 köylü olur (aşağıdaki sabitler).
+#   - Köyde 25-35 bina, 30-40 köylü olur (aşağıdaki sabitler).
 #   - Aynı tohum her zaman aynı köyü verir (kayıtlar bozulmaz).
 #   - İlk köylü MUHTAR'dır; kapıda durur, oyuncuyu karşılar.
 #
@@ -14,7 +14,7 @@ extends RefCounted
 
 const TOHUM := 6021
 const EV_SAYISI := 30                 # 25 - 35 arası
-const KOYLU_SAYISI := 56              # 50 - 60 arası
+const KOYLU_SAYISI := 34              # 30 - 40 arası (mobil için azaltıldı)
 const SOKAK_X := [11.0, -11.0, 24.0, -24.0, 37.0, -37.0]
 const Z_BAS := -6.0
 const Z_ADIM := 10.5

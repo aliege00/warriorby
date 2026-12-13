@@ -40,8 +40,8 @@ static func olustur(ebeveyn: Node) -> void:
 		var mesh := SphereMesh.new()
 		mesh.radius = yaricap
 		mesh.height = yukseklik * 2.0
-		mesh.radial_segments = 12
-		mesh.rings = 6
+		mesh.radial_segments = 8
+		mesh.rings = 4
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.position = Vector3(yer.x, yukseklik * 0.35, yer.z)
@@ -68,7 +68,7 @@ static func olustur(ebeveyn: Node) -> void:
 		mesh.top_radius = 0.1
 		mesh.bottom_radius = taban
 		mesh.height = yukseklik
-		mesh.radial_segments = 16
+		mesh.radial_segments = 10
 		mesh.rings = 2
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
@@ -77,3 +77,32 @@ static func olustur(ebeveyn: Node) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 1200.0
 		kok.add_child(mi)
+
+	# 3) Küçük tümsekler: araziye doğal dalgalanma verir.
+	var bump_konumlari := [
+		Vector3(-18.0, 0.0, -8.0), Vector3(24.0, 0.0, -12.0),
+		Vector3(-28.0, 0.0, 22.0), Vector3(32.0, 0.0, 18.0),
+		Vector3(-10.0, 0.0, 38.0), Vector3(14.0, 0.0, 42.0),
+		Vector3(-40.0, 0.0, -30.0), Vector3(44.0, 0.0, -28.0),
+		Vector3(8.0, 0.0, -52.0), Vector3(-12.0, 0.0, -58.0),
+		Vector3(55.0, 0.0, 8.0), Vector3(-58.0, 0.0, 12.0),
+	]
+	for i in bump_konumlari.size():
+		var yer: Vector3 = bump_konumlari[i]
+		var r := RandomNumberGenerator.new()
+		r.seed = TOHUM + 2000 + i * 13
+		var yaricap := r.randf_range(2.0, 4.5)
+		var yukseklik := r.randf_range(0.4, 1.1)
+		var mesh := SphereMesh.new()
+		mesh.radius = yaricap
+		mesh.height = yukseklik * 2.0
+		mesh.radial_segments = 8
+		mesh.rings = 3
+		var mi2 := MeshInstance3D.new()
+		mi2.mesh = mesh
+		mi2.position = Vector3(yer.x, yukseklik * 0.3, yer.z)
+		mi2.scale = Vector3(1.0, yukseklik / yaricap, 1.0)
+		mi2.material_override = toprak
+		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi2.visibility_range_end = 180.0
+		kok.add_child(mi2)

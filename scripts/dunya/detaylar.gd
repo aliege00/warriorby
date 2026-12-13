@@ -27,6 +27,11 @@ const CALI_YERLERI := [
 	Vector2(-23.0, -32.0), Vector2(19.0, -47.0), Vector2(-19.0, -55.0),
 	Vector2(4.0, 12.0), Vector2(-8.0, 14.0), Vector2(30.0, 10.0),
 	Vector2(-32.0, -6.0), Vector2(28.0, -64.0), Vector2(-28.0, -70.0),
+	# FAZ OPT: orman kenarlarında daha çok çalı.
+	Vector2(44.0, -18.0), Vector2(-46.0, -20.0), Vector2(52.0, -48.0),
+	Vector2(-54.0, -52.0), Vector2(40.0, 18.0), Vector2(-42.0, 16.0),
+	Vector2(64.0, -6.0), Vector2(-66.0, -4.0), Vector2(60.0, -76.0),
+	Vector2(-62.0, -80.0), Vector2(18.0, 34.0), Vector2(-20.0, 32.0),
 ]
 const CIT_YERLERI := [
 	Vector2(-20.0, -3.0), Vector2(-23.0, -16.0), Vector2(-26.0, -30.0),

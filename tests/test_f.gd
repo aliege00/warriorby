@@ -61,9 +61,9 @@ func _calis() -> void:
 			break
 	_kontrol("ev boyutları değişir", boyut_farkli)
 
-	# 3) Köylüler: 50-60, ilk köylü muhtar.
+	# 3) Köylüler: 30-40 (mobil için azaltıldı), ilk köylü muhtar.
 	var koyler: Array = KOY_URETICI.koyluler()
-	_kontrol("köylü sayısı 50-60", koyler.size() >= 50 and koyler.size() <= 60)
+	_kontrol("köylü sayısı 30-40", koyler.size() >= 30 and koyler.size() <= 40)
 	_kontrol("ilk köylü muhtar", str(koyler[0]["ad"]).begins_with("Muhtar"))
 	_kontrol("muhtar programlı değil", bool(koyler[0]["program"]) == false)
 	_kontrol("köylü program noktaları var", koyler[1].has("ev")

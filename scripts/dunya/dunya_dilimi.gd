@@ -32,6 +32,8 @@ const DETAYLAR := preload("res://scripts/dunya/detaylar.gd")
 
 static var _kok: Node3D = null
 static var _yuklu: Dictionary = {}    # Vector2i -> Node3D
+static var _son_merkez := Vector2i(999999, 999999)
+static var _ilk_guncelleme := true
 static var _yollar: Array = []
 static var _binalar: Array = []
 static var _boy_paketi: Dictionary = {}
@@ -48,6 +50,8 @@ static func kur(ebeveyn: Node, yollar: Array, binalar: Array) -> void:
 	ebeveyn.add_child(_kok)
 	_yollar = yollar.duplicate()
 	_binalar = binalar.duplicate()
+	_son_merkez = Vector2i(999999, 999999)
+	_ilk_guncelleme = true
 	_meshleri_hazirla()
 
 
@@ -58,6 +62,15 @@ static func guncelle(oyuncu_konum: Vector3) -> void:
 	var merkez := Vector2i(
 		int(floor(oyuncu_konum.x / CHUNK_BOYU)),
 		int(floor(oyuncu_konum.z / CHUNK_BOYU)))
+
+	# Aynı parça merkezindeyken yükleme/boşaltma döngüsünü atla.
+	var merkez_degisti := _ilk_guncelleme or merkez != _son_merkez
+	_son_merkez = merkez
+	_ilk_guncelleme = false
+
+	if not merkez_degisti:
+		_carpismalari_guncelle(oyuncu_konum)
+		return
 	var yaricap := int(ceil(YUKLEME_MESAFESI / CHUNK_BOYU))
 
 	# Yeni parçaları yükle.
@@ -186,6 +199,8 @@ static func temizle() -> void:
 		_kok.queue_free()
 	_kok = null
 	_yuklu.clear()
+	_son_merkez = Vector2i(999999, 999999)
+	_ilk_guncelleme = true
 
 
 # --- Bir parça: ağaç gövdeleri, yaprakları ve kayalar (MultiMesh) ---

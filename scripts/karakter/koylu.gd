@@ -20,13 +20,13 @@ const BEKLEME_SURESI := 3.5         # kaç saniyede yeni hedef seçer
 const BAKIS_MENZILI := 4.0          # oyuncuya bu mesafede döner
 # FAZ E: uzaktaki köylünün animasyonu seyrek, çok uzaktaki donar.
 const ANIM_SEYREK_MESAFE := 25.0
-const DONMA_MESAFE := 70.0
+const DONMA_MESAFE := 58.0
 # FAZ F: köylü günlük programı (saat aralıkları).
 const IS_BASLANGIC := 9.5            # işe gidiş
 const IS_BITIS := 17.0              # işten dönüş
 const UYKU_SAATI := 21.0            # eve çekilme
 const UYANMA_SAATI := 6.5
-const GORUS_MESAFESI := 140.0        # bu uzaklıktan sonra köylü çizilmez
+const GORUS_MESAFESI := 120.0        # bu uzaklıktan sonra köylü çizilmez
 
 var _anim_sayaci := 0
 

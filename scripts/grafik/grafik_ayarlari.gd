@@ -26,19 +26,19 @@ static func ortam_ayarla(ortam: Environment, onayar: int) -> void:
 	# 1) Tonemap: filmic gorunum, dusuk pozlama. Goruntu soluk kalsin.
 	ortam.tonemap_mode = (Environment.TONE_MAPPER_ACES if o == 2
 		else Environment.TONE_MAPPER_FILMIC)
-	ortam.tonemap_exposure = [0.82, 0.88, 0.94][o]
+	ortam.tonemap_exposure = [0.92, 0.92, 0.96][o]
 	ortam.tonemap_white = 5.0
 
 	# 1b) Renk ayari: hafif kontrast, dusuk doygunluk (ortaçag paleti).
 	ortam.adjustment_enabled = true
 	ortam.adjustment_brightness = 1.0
 	ortam.adjustment_contrast = [0.98, 1.02, 1.04][o]
-	ortam.adjustment_saturation = [0.86, 0.92, 0.96][o]
+	ortam.adjustment_saturation = [0.90, 0.94, 0.97][o]
 
 	# 2) Ortam isigi: gokyuzunden gelen yumusak isik.
 	ortam.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	ortam.ambient_light_sky_contribution = 1.0
-	ortam.ambient_light_energy = [0.16, 0.24, 0.30][o]
+	ortam.ambient_light_energy = [0.28, 0.31, 0.34][o]
 	ortam.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	# 3) Gokyuzu renkleri: soluk, dogal tonlar.
@@ -58,7 +58,7 @@ static func ortam_ayarla(ortam: Environment, onayar: int) -> void:
 	ortam.fog_enabled = true
 	ortam.fog_light_color = Color(0.62, 0.65, 0.65)
 	ortam.fog_light_energy = 0.7
-	ortam.fog_density = [0.0060, 0.0036, 0.0022][o]
+	ortam.fog_density = [0.0040, 0.0032, 0.0022][o]
 	ortam.fog_aerial_perspective = 0.35
 	ortam.fog_sky_affect = 0.45
 

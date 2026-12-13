@@ -124,6 +124,14 @@ static func _ev_olustur(ebeveyn: Node, veri: Dictionary, ad: String) -> void:
 	govde.add_child(kutu)
 	ev.add_child(govde)
 
+	# Occluder (FAZ OPT): bina arkasındaki nesneleri gizler.
+	var okluder := OccluderInstance3D.new()
+	var okluder_sekil := BoxOccluder3D.new()
+	okluder_sekil.size = Vector3(g, h, d)
+	okluder.occluder = okluder_sekil
+	okluder.position = Vector3(0.0, h * 0.5, 0.0)
+	ev.add_child(okluder)
+
 	# 2) Taş duvarlar. FAZ E: her ev biraz farklı taş tonunda.
 	var duvar_tonu := Palet.ton("tas", tohum, 0.07)
 	_parca(ev, Vector3(0.0, h * 0.5, 0.0), Vector3(g, h, d),
@@ -250,7 +258,7 @@ static func _kuyu_olustur(ebeveyn: Node) -> void:
 	dis.top_radius = 1.0
 	dis.bottom_radius = 1.05
 	dis.height = 1.0
-	dis.radial_segments = 16
+	dis.radial_segments = 10
 	var tas := MeshInstance3D.new()
 	tas.mesh = dis
 	tas.position.y = 0.5
@@ -261,7 +269,7 @@ static func _kuyu_olustur(ebeveyn: Node) -> void:
 	ic.top_radius = 0.72
 	ic.bottom_radius = 0.72
 	ic.height = 0.2
-	ic.radial_segments = 16
+	ic.radial_segments = 10
 	var su := MeshInstance3D.new()
 	su.mesh = ic
 	su.position.y = 0.95
@@ -331,7 +339,7 @@ static func _stant_olustur(ebeveyn: Node, yer: Vector2, indeks: int) -> void:
 	var urun := SphereMesh.new()
 	urun.radius = 0.11
 	urun.height = 0.22
-	urun.radial_segments = 12
+	urun.radial_segments = 10
 	urun.rings = 6
 	for i in 4:
 		var meyve := MeshInstance3D.new()
@@ -361,7 +369,7 @@ static func _fener_olustur(ebeveyn: Node, yer: Vector2) -> void:
 	var lamba := SphereMesh.new()
 	lamba.radius = 0.17
 	lamba.height = 0.34
-	lamba.radial_segments = 12
+	lamba.radial_segments = 10
 	lamba.rings = 6
 	var parca := MeshInstance3D.new()
 	parca.mesh = lamba
@@ -441,7 +449,7 @@ static func _degirmen_olustur(ebeveyn: Node, yer: Vector2) -> void:
 	govde_mesh.top_radius = 1.6
 	govde_mesh.bottom_radius = 2.0
 	govde_mesh.height = 4.0
-	govde_mesh.radial_segments = 12
+	govde_mesh.radial_segments = 10
 	var govde := MeshInstance3D.new()
 	govde.mesh = govde_mesh
 	govde.position.y = 2.0
@@ -452,7 +460,7 @@ static func _degirmen_olustur(ebeveyn: Node, yer: Vector2) -> void:
 	cati_mesh.top_radius = 0.1
 	cati_mesh.bottom_radius = 2.1
 	cati_mesh.height = 1.6
-	cati_mesh.radial_segments = 12
+	cati_mesh.radial_segments = 10
 	var cati := MeshInstance3D.new()
 	cati.mesh = cati_mesh
 	cati.position.y = 4.8

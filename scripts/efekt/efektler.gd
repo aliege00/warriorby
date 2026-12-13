@@ -21,6 +21,7 @@ var _kalan := 0                 # üretilecek kare sayısı
 var _t := 0.0                   # ses zamanı (saniye)
 var _hitstop_bitis := 0        # hit-stop bitiş anı (milisaniye, gerçek zaman)
 var _hitstop_orani := HITSTOP_ORANI   # FAZ 7: yavaşlık oranı
+var _havuz: Array[CPUParticles3D] = []   # FAZ OPT: parçacık havuzu
 
 
 func _ready() -> void:
@@ -36,10 +37,32 @@ func _ready() -> void:
 
 
 # ============================================================
+# PARÇACIK HAVUZU (FAZ OPT)
+# ============================================================
+func _parca_al() -> CPUParticles3D:
+	if _havuz.is_empty():
+		return CPUParticles3D.new()
+	var parca := _havuz.pop_back() as CPUParticles3D
+	parca.visible = true
+	return parca
+
+
+func _havuza_ekle(parca: CPUParticles3D) -> void:
+	if not is_instance_valid(parca):
+		return
+	parca.emitting = false
+	parca.visible = false
+	if parca.get_parent() == self:
+		remove_child(parca)
+	if not _havuz.has(parca):
+		_havuz.append(parca)
+
+
+# ============================================================
 # KIVILCIM: kılıç temas noktasında kısa parlak izler
 # ============================================================
 func kivilcim(nokta: Vector3, yon: Vector3 = Vector3.UP) -> void:
-	var parca := CPUParticles3D.new()
+	var parca := _parca_al()
 	parca.one_shot = true
 	parca.amount = 18
 	parca.lifetime = 0.32
@@ -77,7 +100,7 @@ func kivilcim(nokta: Vector3, yon: Vector3 = Vector3.UP) -> void:
 # TOZ: gövdeye vuruşta kısa toz bulutu (kan yok)
 # ============================================================
 func toz(nokta: Vector3) -> void:
-	var parca := CPUParticles3D.new()
+	var parca := _parca_al()
 	parca.one_shot = true
 	parca.amount = 14
 	parca.lifetime = 0.5
@@ -113,7 +136,7 @@ func toz(nokta: Vector3) -> void:
 # KAN: gövdeye vuruşta çıkan kısa kan sıçraması
 # ============================================================
 func kan(nokta: Vector3) -> void:
-	var parca := CPUParticles3D.new()
+	var parca := _parca_al()
 	parca.one_shot = true
 	parca.amount = 12
 	parca.lifetime = 0.45
@@ -149,8 +172,8 @@ func kan(nokta: Vector3) -> void:
 func _temizle(dugum: Node, saniye: float) -> void:
 	var zaman := get_tree().create_timer(saniye, false)
 	zaman.timeout.connect(func() -> void:
-		if is_instance_valid(dugum):
-			dugum.queue_free()
+		if is_instance_valid(dugum) and dugum is CPUParticles3D:
+			_havuza_ekle(dugum as CPUParticles3D)
 	)
 
 

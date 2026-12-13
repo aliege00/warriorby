@@ -1,4 +1,5 @@
 extends Area3D
+class_name Topla
 # ============================================================
 # FAZ 7: TOPLANABİLİR EŞYA (altın ve can iksiri)
 #
@@ -17,6 +18,8 @@ var _mesh: MeshInstance3D
 var _zaman := 0.0
 var _alindi := false
 
+static var _havuz: Array[Area3D] = []
+
 
 func _ready() -> void:
 	collision_layer = 0
@@ -29,6 +32,9 @@ func _ready() -> void:
 	carpisma.shape = sekil
 	add_child(carpisma)
 
+	_mesh = MeshInstance3D.new()
+	_mesh.name = "Model"
+	add_child(_mesh)
 	_model_olustur()
 	body_entered.connect(_giris)
 	# FAZ H: Ağaç ve maden kendi eşyasını düşürür. Bu eşyalar da
@@ -42,10 +48,6 @@ func _ready() -> void:
 
 # --- Görsel: altın = altın para, iksir = kırmızı şişe ---
 func _model_olustur() -> void:
-	_mesh = MeshInstance3D.new()
-	_mesh.name = "Model"
-	add_child(_mesh)
-
 	if tur == "odun":
 		# FAZ H: kesilmiş ağaçtan düşen kütükler.
 		var ahsap := _malzeme(Color(0.42, 0.29, 0.16), 0.7)
@@ -115,6 +117,56 @@ func _malzeme(renk: Color, puruzluluk: float) -> StandardMaterial3D:
 	return malzeme
 
 
+static func al(tur: String, deger: float, konum: Vector3,
+		ebeveyn: Node) -> Area3D:
+	var esya: Area3D
+	if _havuz.is_empty():
+		esya = load("res://scripts/ekstra/topla.gd").new()
+	else:
+		esya = _havuz.pop_back() as Area3D
+	if esya.get_parent() != null:
+		esya.get_parent().remove_child(esya)
+	if not esya.is_inside_tree():
+		ebeveyn.add_child(esya)
+	if esya.has_method("_hazirla"):
+		esya.call("_hazirla", tur, deger)
+	esya.position = konum
+	esya.visible = true
+	esya.set_process(true)
+	return esya
+
+
+func _hazirla(yeni_tur: String, yeni_deger: float) -> void:
+	tur = yeni_tur
+	deger = yeni_deger
+	_alindi = false
+	_zaman = 0.0
+	if _mesh != null:
+		_mesh.rotation = Vector3.ZERO
+		_mesh.position = Vector3.ZERO
+	_temizle_model()
+	_model_olustur()
+
+
+func _temizle_model() -> void:
+	if _mesh == null:
+		return
+	for c in _mesh.get_children():
+		c.queue_free()
+	_mesh.mesh = null
+
+
+func _havuza_ekle(dugum: Node) -> void:
+	if not is_instance_valid(dugum):
+		return
+	visible = false
+	set_process(false)
+	if get_parent() != null:
+		get_parent().remove_child(self)
+	if not _havuz.has(self):
+		_havuz.append(self)
+
+
 func _process(delta: float) -> void:
 	_zaman += delta
 	if _mesh == null:
@@ -138,4 +190,4 @@ func _giris(govde: Node3D) -> void:
 		return
 	_alindi = true
 	toplandi.emit(tur, deger)
-	queue_free()
+	_havuza_ekle(self)

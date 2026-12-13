@@ -23,6 +23,9 @@ const VARSAYILAN_YOGUNLUK := 1.0
 static var _chunklar: Array = []            # {dugum, merkez}
 static var _kok: Node3D = null
 static var _mesafe := CIM_MESAFESI
+static var _son_merkez := Vector2i(999999, 999999)
+static var _ilk_guncelleme := true
+static var _malzeme: ShaderMaterial = null
 
 
 # --- Butun cim alanini kur ---
@@ -31,6 +34,9 @@ static var _mesafe := CIM_MESAFESI
 static func olustur(ebeveyn: Node, yollar: Array, binalar: Array,
 		yogunluk: float = VARSAYILAN_YOGUNLUK) -> Node3D:
 	_chunklar.clear()
+	_malzeme = null
+	_ilk_guncelleme = true
+	_son_merkez = Vector2i(999999, 999999)
 	if ebeveyn == null:
 		return null
 	_kok = Node3D.new()
@@ -46,9 +52,14 @@ static func olustur(ebeveyn: Node, yollar: Array, binalar: Array,
 	var malzeme := ShaderMaterial.new()
 	malzeme.shader = CIM_SHADER
 	malzeme.set_shader_parameter("doku", doku)
-	malzeme.set_shader_parameter("salinim", 0.07)
-	malzeme.set_shader_parameter("hiz", 1.4)
+	malzeme.set_shader_parameter("salinim", 0.05)
+	malzeme.set_shader_parameter("hiz", 1.0)
 	malzeme.set_shader_parameter("boy", 0.5)
+	malzeme.set_shader_parameter("oyuncu_konum", Vector3.ZERO)
+	malzeme.set_shader_parameter("oyuncu_yon", Vector2.ZERO)
+	malzeme.set_shader_parameter("oyuncu_hiz", 0.0)
+	malzeme.set_shader_parameter("etki_yaricap", 2.2)
+	_malzeme = malzeme
 
 	var tutam_mesh := _tutam_meshi()
 	var sutun := int(ceil(ALAN_BOYU.x / CHUNK_BOYU))
@@ -110,7 +121,24 @@ static func olustur(ebeveyn: Node, yollar: Array, binalar: Array,
 
 
 # --- Chunk gorunurlugunu oyuncuya gore guncelle (her kare cagrilir) ---
-static func guncelle(oyuncu_konum: Vector3) -> void:
+static func guncelle(oyuncu_konum: Vector3, oyuncu_hiz: float = 0.0,
+		oyuncu_yon: Vector3 = Vector3.ZERO) -> void:
+	# Çim shader'ı oyuncuya her karede tepki verir.
+	if _malzeme != null and is_instance_valid(_malzeme):
+		_malzeme.set_shader_parameter("oyuncu_konum", oyuncu_konum)
+		_malzeme.set_shader_parameter("oyuncu_hiz", clampf(oyuncu_hiz, 0.0, 8.0))
+		var yon := Vector2(oyuncu_yon.x, oyuncu_yon.z)
+		if yon.length_squared() > 0.0001:
+			yon = yon.normalized()
+		_malzeme.set_shader_parameter("oyuncu_yon", yon)
+
+	var merkez_koord := Vector2i(
+		int(floor(oyuncu_konum.x / CHUNK_BOYU)),
+		int(floor(oyuncu_konum.z / CHUNK_BOYU)))
+	if not _ilk_guncelleme and merkez_koord == _son_merkez:
+		return
+	_son_merkez = merkez_koord
+	_ilk_guncelleme = false
 	var xz := Vector2(oyuncu_konum.x, oyuncu_konum.z)
 	for veri in _chunklar:
 		var dugum: Node3D = veri["dugum"]

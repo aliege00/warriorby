@@ -124,8 +124,8 @@ static func agaclari_olustur(ebeveyn: Node) -> void:
 	var malzeme := ShaderMaterial.new()
 	malzeme.shader = RUZGAR_SHADER
 	malzeme.set_shader_parameter("renk", Color.WHITE)
-	malzeme.set_shader_parameter("salinim", 0.10)
-	malzeme.set_shader_parameter("hiz", 0.9)
+	malzeme.set_shader_parameter("salinim", 0.07)
+	malzeme.set_shader_parameter("hiz", 0.7)
 	malzeme.set_shader_parameter("boy", 1.1)
 	var yaprak_dugum := MultiMeshInstance3D.new()
 	yaprak_dugum.name = "AgacYapraklari"

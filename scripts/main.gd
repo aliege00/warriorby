@@ -411,8 +411,8 @@ const MUHTAR_MENZIL := 9.0            # muhtar bu mesafede karşılar
 const SAAT_YENILEME := 0.25           # saat yazısı kaç saniyede yenilenir
 const YAGMUR_YOGUNLUK := 0.55         # yağmur ekran kaplaması
 const DUNYA_GORUS_MESAFESI := 700.0   # kamera bu kadar uzağı görür
-const KOYLU_GORUNUR_SAYISI := 22       # aynı anda çizilen en fazla köylü
-const KOYLU_GORUNUR_MESAFE := 70.0     # bundan uzak köylü çizilmez
+const KOYLU_GORUNUR_SAYISI := 14       # aynı anda çizilen en fazla köylü
+const KOYLU_GORUNUR_MESAFE := 58.0     # bundan uzak köylü çizilmez
 const KOYLU_SEYRELTME := 0.4           # seyreltme kaç saniyede bir
 
 # --- Ayar ve kayıt dosyaları ---
@@ -589,6 +589,7 @@ func _ready() -> void:
 	# FAZ H: dünyadaki toplanabilir eşyalar bu düğüme bağlanır.
 	add_to_group("oyun_kontrol")
 	_ayarlari_yukle()             # Kayıtlı ayarları oku (menüden önce)
+	Engine.physics_ticks_per_second = 45
 	_ekonomi_kur()                # FAZ H: para ve beceri
 	_ps1_gorunum_olustur()        # Küçük ekran + CRT katmanı (önce kurulmalı)
 	_ortam_olustur()              # Gökyüzü + ortam ışığı
@@ -820,6 +821,7 @@ func _ps1_gorunum_olustur() -> void:
 	dunya.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # her kare yenile
 	dunya.msaa_3d = GrafikAyarlari.msaa_modu(msaa)
 	dunya.handle_input_locally = false                              # dokunmayı kendine almasın
+	dunya.use_occlusion_culling = true                              # occlusion culling
 	add_child(dunya)
 
 	# 2) Bu görüntüyü ekrana büyüten katman.
@@ -869,7 +871,7 @@ func _ps1_gorunum_olustur() -> void:
 	katman.add_child(yagmur_kaplama)
 
 
-# --- FAZ F: 56 köylüden yalnızca en yakınlarını çiz ---
+# --- FAZ F: 34 köylüden yalnızca en yakınlarını çiz ---
 # Böylece kalabalıkta çizim yükü artmaz. Yakın köylü hep görünür.
 func _koyluleri_seyrelt(delta: float) -> void:
 	if koyluler.is_empty() or oyuncu == null:
@@ -1252,8 +1254,9 @@ func _yol_parcasi(baslangic: Vector3, bitis: Vector3, indeks: int = 0) -> void:
 
 # --- FAZ 8: geniş dünyaya ek ağaçlar ---
 func _agaclari_yay() -> void:
-	# FAZ C: 200 m'lik dünyanın dört bir yanına ağaçlar.
-	# Köyün, patikanın ve kulenin üstüne ağaç konmaz.
+	# FAZ C: dünyanın dört bir yanına ağaçlar. FAZ OPT: daha sık
+	# ormanlar ve farklı kümeler eklendi. Köyün, patikanın ve
+	# kulenin üstüne ağaç konmaz.
 	var yerler := [
 		Vector3(26.0, 0.0, 14.0), Vector3(-28.0, 0.0, 16.0),
 		Vector3(40.0, 0.0, 2.0), Vector3(-42.0, 0.0, -2.0),
@@ -1272,6 +1275,25 @@ func _agaclari_yay() -> void:
 		Vector3(28.0, 0.0, -40.0), Vector3(-30.0, 0.0, -42.0),
 		Vector3(46.0, 0.0, -20.0), Vector3(-48.0, 0.0, -24.0),
 		Vector3(38.0, 0.0, -62.0), Vector3(-40.0, 0.0, -66.0),
+		# Dış orman kuşağı.
+		Vector3(72.0, 0.0, 18.0), Vector3(78.0, 0.0, -8.0),
+		Vector3(70.0, 0.0, -40.0), Vector3(74.0, 0.0, -66.0),
+		Vector3(58.0, 0.0, -90.0), Vector3(36.0, 0.0, -104.0),
+		Vector3(8.0, 0.0, -108.0), Vector3(-10.0, 0.0, -106.0),
+		Vector3(-38.0, 0.0, -102.0), Vector3(-60.0, 0.0, -90.0),
+		Vector3(-76.0, 0.0, -62.0), Vector3(-80.0, 0.0, -30.0),
+		Vector3(-78.0, 0.0, 4.0), Vector3(-68.0, 0.0, 26.0),
+		Vector3(-52.0, 0.0, 38.0), Vector3(-34.0, 0.0, 44.0),
+		Vector3(-4.0, 0.0, 48.0), Vector3(24.0, 0.0, 44.0),
+		Vector3(48.0, 0.0, 34.0), Vector3(66.0, 0.0, 28.0),
+		Vector3(92.0, 0.0, -20.0), Vector3(94.0, 0.0, -52.0),
+		Vector3(-92.0, 0.0, -18.0), Vector3(-94.0, 0.0, -50.0),
+		Vector3(88.0, 0.0, -92.0), Vector3(-90.0, 0.0, -94.0),
+		Vector3(50.0, 0.0, -110.0), Vector3(-52.0, 0.0, -112.0),
+		Vector3(84.0, 0.0, 52.0), Vector3(-86.0, 0.0, 50.0),
+		Vector3(56.0, 0.0, 64.0), Vector3(-58.0, 0.0, 62.0),
+		Vector3(104.0, 0.0, 28.0), Vector3(-106.0, 0.0, 24.0),
+		Vector3(112.0, 0.0, -78.0), Vector3(-114.0, 0.0, -82.0),
 	]
 	for yer in yerler:
 		Bitkiler.agac_ekle(dunya, yer)
@@ -2684,8 +2706,10 @@ func _process(delta: float) -> void:
 	_is_yerleri_guncelle()
 
 	# FAZ E: yalnızca yakın çim chunk'ları görünür kalsın.
+	# Çim, oyuncunun hızına ve yönüne göre yatar.
 	if oyuncu != null:
-		CimAlani.guncelle(oyuncu.global_position)
+		CimAlani.guncelle(oyuncu.global_position, oyuncu.velocity.length(),
+			oyuncu.velocity)
 	_fps_guncelle(delta)
 
 	# FAZ 7: kombo süresi dolunca sayacı sıfırla.
@@ -3897,7 +3921,7 @@ func _sohbetleri_uygula() -> void:
 			koyluler[i].set("dostluk", clampi(adet * DOSTLUK_KONUSMA, 0, 100))
 
 
-# --- FAZ F: 56 köylüyü yerleştir ---
+# --- FAZ F: 34 köylüyü yerleştir ---
 # İlk köylü muhtardır. Her köylü evine, işine ve toplanma
 # noktasına sahiptir; günün saatine göre program uygular.
 # Hepsi yetişkin. Erkek, kadın, genç ve yaşlı çeşitleri var.

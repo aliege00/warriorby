@@ -44,8 +44,8 @@ func _ready() -> void:
 	var alev_mesh := SphereMesh.new()
 	alev_mesh.radius = 0.18
 	alev_mesh.height = 0.55
-	alev_mesh.radial_segments = 12
-	alev_mesh.rings = 6
+	alev_mesh.radial_segments = 8
+	alev_mesh.rings = 4
 	_alev = MeshInstance3D.new()
 	_alev.mesh = alev_mesh
 	_alev.position = Vector3(0.0, 1.82, 0.0)

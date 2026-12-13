@@ -16,8 +16,10 @@ window/handheld/orientation=0
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+occlusion_culling/use_occlusion_culling=true
 
 [physics]
 
+common/physics_ticks_per_second=45
 common/physics_interpolation=true
 common/physics_jitter_fix=0.0

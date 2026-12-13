@@ -86,12 +86,8 @@ func _devir() -> void:
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	kesildi.emit(global_position, ODUN_ADET)
 	for i in ODUN_ADET:
-		var esya := TOPLA.new()
-		esya.set("tur", "odun")
-		esya.set("deger", 1.0)
-		esya.position = global_position + Vector3(
-			-0.5 + float(i) * 0.5, 0.2, 0.4)
-		get_parent().add_child(esya)
+		TOPLA.al("odun", 1.0, global_position + Vector3(
+			-0.5 + float(i) * 0.5, 0.2, 0.4), get_parent())
 	# Bir süre sonra ağaç yeniden doğar.
 	await get_tree().create_timer(YENIDEN_DOGRAMA).timeout
 	if not is_instance_valid(self):

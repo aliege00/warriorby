@@ -142,5 +142,7 @@ static func birlestir(kok: Node3D) -> MeshInstance3D:
 	var sonuc := MeshInstance3D.new()
 	sonuc.name = "BirlesikMesh"
 	sonuc.mesh = birlesik
+	sonuc.visibility_range_end = 260.0
+	sonuc.visibility_range_end_margin = 20.0
 	kok.add_child(sonuc)
 	return sonuc
