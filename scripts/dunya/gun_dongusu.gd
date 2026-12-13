@@ -21,7 +21,9 @@ const HAVA_DURUMLARI := ["güneşli", "bulutlu", "yağmurlu", "sisli"]
 
 # Hava durumunun ışığa ve sise etkisi (sıra HAVA_DURUMLARI ile aynı).
 const HAVA_ISIK := [1.0, 0.78, 0.58, 0.62]
-const HAVA_SIS := [0.0018, 0.0028, 0.0044, 0.0110]
+# FAZ OPT: sis yoğunluğu. Değerler görüş mesafesine göre seçildi:
+# 140 m'de nesneler sise karışır, kesik kenar görünmez.
+const HAVA_SIS := [0.0032, 0.0042, 0.0056, 0.0110]
 
 const GECE_GUNES := Color(0.52, 0.60, 0.78)
 const GUNDUZ_GUNES := Color(1.0, 0.94, 0.84)
@@ -45,6 +47,9 @@ var gunes: DirectionalLight3D = null
 
 var _hava_sayac := 0.0
 var _hava_indeks := 0
+# FAZ OPT: sis yumuşak akar. Hava değişince sıçrama olmaz.
+var _sis_akim := 0.0
+const SIS_YUMUSAMA := 2.5
 
 
 # --- Döngüyü başlat: ortam ve güneş düğümlerini bağla ---
@@ -74,7 +79,7 @@ func guncelle(delta: float) -> void:
 		hava = HAVA_DURUMLARI[_hava_indeks]
 		hava_degisti.emit(hava)
 
-	_uygula()
+	_uygula(delta)
 
 
 # --- Havayı hemen değiştir (test ve hikâye için) ---
@@ -136,7 +141,8 @@ func yukseklik() -> float:
 
 
 # --- Işık ve gökyüzünü ayarla ---
-func _uygula() -> void:
+# gecen: son çağrıdan bu yana geçen süre. 0 ise değerler hemen yazılır.
+func _uygula(gecen: float = 0.0) -> void:
 	var y := yukseklik()
 	var gunduz := clampf(y * 1.3 + 0.38, 0.0, 1.0)
 	var isik_carpani := float(HAVA_ISIK[clampi(_hava_indeks, 0, HAVA_ISIK.size() - 1)])
@@ -174,8 +180,15 @@ func _uygula() -> void:
 		ortam.fog_light_energy = maxf(float(taban["sis_isik"]),
 			lerpf(0.32, 0.7, gunduz))
 		# On ayarin sis ust siniri. Sisli havada bile bu deger asilmaz.
-		ortam.fog_density = minf(float(taban["sis_ust"]),
+		var sis_hedef := minf(float(taban["sis_ust"]),
 			sis * lerpf(1.15, 1.0, gunduz))
+		# FAZ OPT: sis yumusak akar; hava degisince sıçrama olmaz.
+		if gecen > 0.0:
+			_sis_akim = lerpf(_sis_akim, sis_hedef,
+				minf(1.0, gecen * SIS_YUMUSAMA))
+		else:
+			_sis_akim = sis_hedef
+		ortam.fog_density = minf(float(taban["sis_ust"]), _sis_akim)
 		ortam.fog_sky_affect = lerpf(0.7, 0.45, gunduz)
 
 		var gokyuzu := ortam.sky

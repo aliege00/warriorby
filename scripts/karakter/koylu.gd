@@ -29,6 +29,12 @@ const UYANMA_SAATI := 6.5
 var _anim_sayaci := 0
 # FAZ OPT: cizilmeyen koylu icin fizik ve animasyon durur (buyuk kazanc).
 var uzak := false
+# FAZ OPT: animasyon yazimi mesafeye gore seyreltilir. Yakindaki koylu
+# her fizik karesinde, orta uzakliktaki 2, uzaktaki 3 karede bir yazar.
+const YAKIN_ANIM := 8.0            # bundan yakinsa her kare
+const ORTA_ANIM := 22.0            # bundan yakinsa 2 karede bir
+var _anim_delta := 0.0             # birlestirilmis delta
+var _oyuncu_uzaklik := 999.0
 
 # --- Ayarlar: main.gd doldurur ---
 var cinsiyet := 0                   # 0 erkek, 1 kadın
@@ -176,16 +182,33 @@ func uzak_ayarla(deger: bool) -> void:
 		velocity = Vector3.ZERO
 
 
+# FAZ OPT: animasyon bu karede yazilsin mi?
+# Uzak koylu daha seyrek yazar; boylece telefon gereksiz düğüm
+# yazimi yapmaz. Birikmis delta verilir, animasyon hizi ayni kalir.
+func _animasyon_uygula() -> void:
+	var aralik := 1
+	if not konusuyor:
+		if _oyuncu_uzaklik > ORTA_ANIM:
+			aralik = 3
+		elif _oyuncu_uzaklik > YAKIN_ANIM:
+			aralik = 2
+	if aralik > 1 and _anim_sayaci % aralik != 0:
+		return
+	var d := _anim_delta
+	_anim_delta = 0.0
+	_animasyon(d)
+
+
 func _physics_process(delta: float) -> void:
+	_anim_sayaci += 1
+	_anim_delta += delta
 	# FAZ E: çok uzaktaki köylü hareket etmez (hız için).
+	_oyuncu_uzaklik = 999.0
 	if hedef != null and is_instance_valid(hedef) and not konusuyor:
 		var uzaklik := global_position.distance_to(hedef.global_position)
+		_oyuncu_uzaklik = uzaklik
 		if uzaklik > DONMA_MESAFE:
 			return
-		if uzaklik > ANIM_SEYREK_MESAFE:
-			_anim_sayaci += 1
-			if _anim_sayaci % 3 != 0:
-				return
 
 	_zaman += delta
 
@@ -204,10 +227,12 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= YERCEKIMI * delta
 		else:
 			velocity.y = 0.0
-		move_and_slide()
+		# FAZ OPT: duran koylu icin fizik adimi atlanir.
+		if not is_on_floor() or velocity.length_squared() > 0.0004:
+			move_and_slide()
 		if hedef != null and is_instance_valid(hedef):
 			_yuzle(hedef.global_position, delta)
-		_animasyon(delta)
+		_animasyon_uygula()
 		return
 
 	# 1) Yerçekimi.
@@ -235,7 +260,10 @@ func _physics_process(delta: float) -> void:
 		istek = fark.normalized() * YURUME_HIZI
 	velocity.x = move_toward(velocity.x, istek.x, IVME * delta)
 	velocity.z = move_toward(velocity.z, istek.z, IVME * delta)
-	move_and_slide()
+	# FAZ OPT: duran koylu icin fizik adimi atlanir. Yerde ve hizsiz
+	# koylu move_and_slide cagirmaz; kare suresi duser.
+	if not is_on_floor() or velocity.length_squared() > 0.0004:
+		move_and_slide()
 
 	_yuruyor = Vector2(velocity.x, velocity.z).length() > 0.2
 
@@ -248,7 +276,7 @@ func _physics_process(delta: float) -> void:
 		if oyuncu_fark.length() < BAKIS_MENZILI:
 			_yuzle(hedef.global_position, delta)
 
-	_animasyon(delta)
+	_animasyon_uygula()
 
 
 # --- FAZ F: günlük program ---

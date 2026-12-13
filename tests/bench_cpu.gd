@@ -23,20 +23,29 @@ func _initialize() -> void:
 	call_deferred("_calis")
 
 
+# Her olcum 3 kez yapilir; gurultuyu atip en iyi (en hizli) turu aliriz.
+const TEKRAR := 3
+
+
 func _olc(ad: String, cagri: Callable) -> void:
-	for i in 3:
-		cagri.call()
-	var bas := Time.get_ticks_usec()
-	for i in TUR:
-		cagri.call()
-	var sure := Time.get_ticks_usec() - bas
+	var en_iyi := -1
+	for tekrar in TEKRAR:
+		for i in 5:
+			cagri.call()
+		var bas := Time.get_ticks_usec()
+		for i in TUR:
+			cagri.call()
+		var sure := Time.get_ticks_usec() - bas
+		if en_iyi < 0 or sure < en_iyi:
+			en_iyi = sure
 	var kayit = olcumler.get(ad, [0, 0])
-	kayit[0] += sure
+	kayit[0] += en_iyi
 	kayit[1] += TUR
 	olcumler[ad] = kayit
 
 
 var koylu_calisan := 0
+var ornek_koylu = null
 
 
 func _koylu_physics() -> void:
@@ -84,7 +93,24 @@ func _calis() -> void:
 	_olc("CimAlani.guncelle", func(): CimAlani.guncelle(
 		sahne.oyuncu.global_position, sahne.oyuncu.velocity))
 	_olc("_fps_guncelle", func(): sahne.call("_fps_guncelle", KARE))
-	# 3) Fizik taraflari.
+	# 3) Bir koylunun ic dagilimi.
+	ornek_koylu = null
+	for k in sahne.koyluler:
+		if k != null and is_instance_valid(k) and k.is_physics_processing():
+			ornek_koylu = k
+			break
+	if ornek_koylu != null:
+		_olc("koylu 1: tam _physics_process",
+			func(): ornek_koylu.call("_physics_process", KARE))
+		_olc("koylu 1: _animasyon",
+			func(): ornek_koylu.call("_animasyon", KARE))
+		_olc("koylu 1: _bas_takip",
+			func(): ornek_koylu.call("_bas_takip", KARE, 0.1))
+		_olc("koylu 1: _program_guncelle",
+			func(): ornek_koylu.call("_program_guncelle"))
+		_olc("koylu 1: move_and_slide",
+			func(): ornek_koylu.call("move_and_slide"))
+	# 4) Fizik taraflari.
 	_olc("koylu._physics_process (hepsi)", _koylu_physics)
 	_olc("dusman._physics_process (hepsi)", _dusman_physics)
 	_olc("oyuncu._physics_process", _oyuncu_physics)

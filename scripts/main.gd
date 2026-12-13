@@ -403,6 +403,9 @@ const PS1_YUKSEKLIK := 180
 const PIKSEL_OLCEGI := 0.75
 const PS1_RENK_SAYISI := 40.0
 const CIM_MESAFESI := 45.0        # cim yalnizca bu mesafede cizilir
+# FAZ OPT: gorunur mesafe. Bundan uzak agac, kaya ve cali yumusakca
+# silinir. Sis bu sinirla birlikte calisir; kesik kenar gorunmez.
+const GORUS_MESAFESI := 140.0
 
 # --- FAZ F: gün-gece, güvenli bölge, muhtar, hava ---
 const SAAT_BASLANGIC := 17.6          # oyun akşam başlar
@@ -411,6 +414,8 @@ const MUHTAR_MENZIL := 9.0            # muhtar bu mesafede karşılar
 const SAAT_YENILEME := 0.25           # saat yazısı kaç saniyede yenilenir
 const YAGMUR_YOGUNLUK := 0.55         # yağmur ekran kaplaması
 const DUNYA_GORUS_MESAFESI := 700.0   # kamera bu kadar uzağı görür
+# GORUS_MESAFESI: daglar ve gokyuzu icin kamera uzakligi degismez;
+# agac, kaya ve cali GORUS_MESAFESI'nde yumusakca kaybolur.
 const KOYLU_GORUNUR_SAYISI := 14       # aynı anda çizilen en fazla köylü
 const KOYLU_GORUNUR_MESAFE := 58.0     # bundan uzak köylü çizilmez
 const KOYLU_SEYRELTME := 0.4           # seyreltme kaç saniyede bir
@@ -928,6 +933,7 @@ func _grafik_uygula() -> void:
 	# FAZ E: bütün dünya malzemelerinde köşe titremesi / afin doku.
 	Dokular.ps1_ayarla(kopse_titremesi, afin_doku)
 	CimAlani.mesafe_ayarla(CIM_MESAFESI)
+	DUNYA_DILIMI.gorus_ayarla(GORUS_MESAFESI)
 	Engine.max_fps = fps_siniri
 	if fps_yazisi != null:
 		fps_yazisi.visible = fps_gosterge

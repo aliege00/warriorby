@@ -104,5 +104,9 @@ static func olustur(ebeveyn: Node) -> void:
 		mi2.scale = Vector3(1.0, yukseklik / yaricap, 1.0)
 		mi2.material_override = toprak
 		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi2.visibility_range_end = 180.0
+		# FAZ OPT: gorus mesafesinde yumusak silinme.
+		mi2.visibility_range_end = 140.0
+		mi2.visibility_range_end_margin = 20.0
+		mi2.visibility_range_fade_mode = \
+			GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		kok.add_child(mi2)

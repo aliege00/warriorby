@@ -11,6 +11,9 @@ extends RefCounted
 # ============================================================
 
 const CHUNK_BOYU := 100.0
+# FAZ OPT: görüş mesafesi. Bu mesafeden uzak ağaç, kaya ve çalı
+# yumuşakça silinir; kesik kenar görünmez. main.gd yazar.
+const GORUS_MESAFESI := 140.0
 const YUKLEME_MESAFESI := 200.0      # bu yarıçaptaki parçalar yüklenir
 const BOSALTMA_MESAFESI := 300.0     # bundan uzak parçalar silinir
 const AGAC_SAYISI := 6               # parça başına ağaç denemesi
@@ -33,6 +36,7 @@ const DETAYLAR := preload("res://scripts/dunya/detaylar.gd")
 static var _kok: Node3D = null
 static var _yuklu: Dictionary = {}    # Vector2i -> Node3D
 static var _son_merkez := Vector2i(999999, 999999)
+static var _gorus := GORUS_MESAFESI
 static var _ilk_guncelleme := true
 static var _yollar: Array = []
 static var _binalar: Array = []
@@ -299,7 +303,7 @@ static func _parca_olustur(koord: Vector2i) -> Node3D:
 		var dugum := MultiMeshInstance3D.new()
 		dugum.multimesh = mm
 		dugum.material_override = _boy_paketi["govde_malzeme"]
-		dugum.visibility_range_end = YUKLEME_MESAFESI + 60.0
+		_gorunum_araligi(dugum)
 		dugum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		parca.add_child(dugum)
 
@@ -308,7 +312,7 @@ static func _parca_olustur(koord: Vector2i) -> Node3D:
 		var dugum2 := MultiMeshInstance3D.new()
 		dugum2.multimesh = mm2
 		dugum2.material_override = _boy_paketi["yaprak_malzeme"]
-		dugum2.visibility_range_end = YUKLEME_MESAFESI + 60.0
+		_gorunum_araligi(dugum2)
 		dugum2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		parca.add_child(dugum2)
 
@@ -317,10 +321,30 @@ static func _parca_olustur(koord: Vector2i) -> Node3D:
 		var dugum3 := MultiMeshInstance3D.new()
 		dugum3.multimesh = mm3
 		dugum3.material_override = _boy_paketi["kaya_malzeme"]
-		dugum3.visibility_range_end = YUKLEME_MESAFESI + 60.0
+		_gorunum_araligi(dugum3)
 		parca.add_child(dugum3)
 
 	return parca
+
+
+# --- FAZ OPT: görüş mesafesini ayarla (grafik ayarı değişince) ---
+static func gorus_ayarla(mesafe: float) -> void:
+	_gorus = clampf(mesafe, 60.0, 400.0)
+	for parca in _yuklu.values():
+		if parca == null or not is_instance_valid(parca):
+			continue
+		for cocuk in parca.get_children():
+			if cocuk is MultiMeshInstance3D \
+					and cocuk.visibility_range_end > 0.0:
+				_gorunum_araligi(cocuk)
+
+
+# --- FAZ OPT: mesafe sınırı + yumuşak silinme ---
+static func _gorunum_araligi(dugum: GeometryInstance3D) -> void:
+	dugum.visibility_range_end = _gorus
+	dugum.visibility_range_end_margin = 20.0
+	dugum.visibility_range_fade_mode = \
+		GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 static func _multimesh(mesh: Mesh, donusumler: Array[Transform3D],

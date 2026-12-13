@@ -117,7 +117,11 @@ static func agaclari_olustur(ebeveyn: Node) -> void:
 	govde_dugum.multimesh = govde_mm
 	govde_dugum.material_override = Dokular.ahsap()
 	govde_dugum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	govde_dugum.visibility_range_end = 170.0
+	# FAZ OPT: gorus mesafesinde yumusak silinme.
+	govde_dugum.visibility_range_end = 140.0
+	govde_dugum.visibility_range_end_margin = 20.0
+	govde_dugum.visibility_range_fade_mode = \
+		GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	kok.add_child(govde_dugum)
 
 	# Yaprak MultiMesh: ruzgar shader'i.
@@ -132,7 +136,10 @@ static func agaclari_olustur(ebeveyn: Node) -> void:
 	yaprak_dugum.multimesh = yaprak_mm
 	yaprak_dugum.material_override = malzeme
 	yaprak_dugum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	yaprak_dugum.visibility_range_end = 170.0
+	yaprak_dugum.visibility_range_end = 140.0
+	yaprak_dugum.visibility_range_end_margin = 20.0
+	yaprak_dugum.visibility_range_fade_mode = \
+		GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	kok.add_child(yaprak_dugum)
 
 	_bekleyen.clear()
