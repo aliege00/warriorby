@@ -14,8 +14,13 @@ const CHUNK_BOYU := 100.0
 # FAZ OPT: görüş mesafesi. Bu mesafeden uzak ağaç, kaya ve çalı
 # yumuşakça silinir; kesik kenar görünmez. main.gd yazar.
 const GORUS_MESAFESI := 140.0
-const YUKLEME_MESAFESI := 200.0      # bu yarıçaptaki parçalar yüklenir
-const BOSALTMA_MESAFESI := 300.0     # bundan uzak parçalar silinir
+# FAZ OPT: yukleme yaricapi gorus mesafesiyle ayni. Parca, en yakin
+# noktasi GORUS_MESAFESI'ne girdiginde yuklenir. Boylece agaclar tam
+# sisin icinde (görünmezken) olusur; sinira ani giris olmaz.
+const YUKLEME_MESAFESI := GORUS_MESAFESI
+# Silme esigi: parca merkezi bu mesafeyi asinca silinir. Pay, sinirda
+# yukle/sil titremesi olmasin diye bir parca boyu kadardir.
+const BOSALTMA_MESAFESI := GORUS_MESAFESI + CHUNK_BOYU
 const AGAC_SAYISI := 6               # parça başına ağaç denemesi
 const KAYA_SAYISI := 1
 # FAZ G: ağaçlar birbirinin içine girmesin diye en az bu kadar
@@ -67,15 +72,12 @@ static func guncelle(oyuncu_konum: Vector3) -> void:
 		int(floor(oyuncu_konum.x / CHUNK_BOYU)),
 		int(floor(oyuncu_konum.z / CHUNK_BOYU)))
 
-	# Aynı parça merkezindeyken yükleme/boşaltma döngüsünü atla.
-	var merkez_degisti := _ilk_guncelleme or merkez != _son_merkez
+	# FAZ OPT: yukleme ve silme her karede taranir. Eskiden yalnizca
+	# oyuncu yeni bir 100 m'lik parçaya girince taranirdi; bu yuzden
+	# parca gorus mesafesinin icinde (100 m'de) yuklenip ani belirirdi.
 	_son_merkez = merkez
 	_ilk_guncelleme = false
-
-	if not merkez_degisti:
-		_carpismalari_guncelle(oyuncu_konum)
-		return
-	var yaricap := int(ceil(YUKLEME_MESAFESI / CHUNK_BOYU))
+	var yaricap := int(ceil(YUKLEME_MESAFESI / CHUNK_BOYU)) + 1
 
 	# Yeni parçaları yükle.
 	for dx in range(-yaricap, yaricap + 1):
@@ -90,8 +92,10 @@ static func guncelle(oyuncu_konum: Vector3) -> void:
 			if absf(parca_merkez.x) > YARIM_DUNYA \
 					or absf(parca_merkez.y) > YARIM_DUNYA:
 				continue
-			var oyuncu_xz := Vector2(oyuncu_konum.x, oyuncu_konum.z)
-			if oyuncu_xz.distance_to(parca_merkez) > YUKLEME_MESAFESI + CHUNK_BOYU * 0.75:
+			# FAZ OPT: parcanin en yakin noktasi olculur (merkez degil).
+			# Yoksa merkez 200 m'deyken icindeki agaclar 140 m'de
+			# gorunur ve bosuna yuklu kalirdi.
+			if _en_yakin_mesafe(oyuncu_konum, koord) > YUKLEME_MESAFESI:
 				continue
 			_yuklu[koord] = _parca_olustur(koord)
 
@@ -112,6 +116,23 @@ static func guncelle(oyuncu_konum: Vector3) -> void:
 
 	# FAZ G: çarpışmaları yalnızca yakın parçalarda tut.
 	_carpismalari_guncelle(oyuncu_konum)
+
+
+# --- FAZ OPT: oyuncudan parcanin en yakin noktasina uzaklik ---
+static func _en_yakin_mesafe(oyuncu_konum: Vector3, koord: Vector2i) -> float:
+	var parca_merkez := Vector2(
+		(float(koord.x) + 0.5) * CHUNK_BOYU,
+		(float(koord.y) + 0.5) * CHUNK_BOYU)
+	var dx := maxf(absf(oyuncu_konum.x - parca_merkez.x) - CHUNK_BOYU * 0.5,
+		0.0)
+	var dz := maxf(absf(oyuncu_konum.z - parca_merkez.y) - CHUNK_BOYU * 0.5,
+		0.0)
+	return Vector2(dx, dz).length()
+
+
+# --- Test için: yuklu parca koordinatlari ---
+static func yuklu_koordlar() -> Array:
+	return _yuklu.keys()
 
 
 static func parca_sayisi() -> int:
