@@ -33,8 +33,17 @@ var uzak := false
 # her fizik karesinde, orta uzakliktaki 2, uzaktaki 3 karede bir yazar.
 const YAKIN_ANIM := 8.0            # bundan yakinsa her kare
 const ORTA_ANIM := 22.0            # bundan yakinsa 2 karede bir
+# FAZ OPT: oyuncudan uzak, ama hala gorunen koylu her 3 karede bir
+# calisir (dusmandaki ayni yontem). Gecen sure biriktirilir; hiz ve
+# animasyon yavaslamaz.
+const UZAK_MESAFE := 20.0          # bundan uzak koylu seyrek calisir
+const UZAK_ARALIK := 3             # her 3 fizik karesinde bir kez
+const DURMA_HIZ2 := 0.0004         # hiz karesi bunun altindaysa duruyor
 var _anim_delta := 0.0             # birlestirilmis delta
 var _oyuncu_uzaklik := 999.0
+var _seyrek := 0                   # seyrek calisma sayaci
+var _seyrek_calisma := 0           # tam calisan kare sayisi (olcum icin)
+var _seyrek_kare := false          # bu kare seyrek calisma mi?
 
 # --- Ayarlar: main.gd doldurur ---
 var cinsiyet := 0                   # 0 erkek, 1 kadın
@@ -187,7 +196,8 @@ func uzak_ayarla(deger: bool) -> void:
 # yazimi yapmaz. Birikmis delta verilir, animasyon hizi ayni kalir.
 func _animasyon_uygula() -> void:
 	var aralik := 1
-	if not konusuyor:
+	# Seyrek karede delta zaten 3 kat; ikinci bir seyreltme yapilmaz.
+	if not konusuyor and not _seyrek_kare:
 		if _oyuncu_uzaklik > ORTA_ANIM:
 			aralik = 3
 		elif _oyuncu_uzaklik > YAKIN_ANIM:
@@ -200,16 +210,25 @@ func _animasyon_uygula() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_anim_sayaci += 1
-	_anim_delta += delta
-	# FAZ E: çok uzaktaki köylü hareket etmez (hız için).
 	_oyuncu_uzaklik = 999.0
 	if hedef != null and is_instance_valid(hedef) and not konusuyor:
-		var uzaklik := global_position.distance_to(hedef.global_position)
-		_oyuncu_uzaklik = uzaklik
-		if uzaklik > DONMA_MESAFE:
+		_oyuncu_uzaklik = global_position.distance_to(hedef.global_position)
+	# FAZ E: çok uzaktaki köylü hareket etmez (hız için).
+	if _oyuncu_uzaklik > DONMA_MESAFE:
+		return
+	# FAZ OPT: oyuncudan uzaksa her 3 karede bir çalış.
+	# Geçen süre delta ile telafi edilir.
+	_seyrek_kare = false
+	if _oyuncu_uzaklik > UZAK_MESAFE:
+		_seyrek += 1
+		if _seyrek % UZAK_ARALIK != 0:
 			return
+		delta *= float(UZAK_ARALIK)
+		_seyrek_kare = true
+	_seyrek_calisma += 1
 
+	_anim_sayaci += 1
+	_anim_delta += delta
 	_zaman += delta
 
 	# FAZ D2: duygular yavaşça yatışır.
@@ -228,7 +247,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.y = 0.0
 		# FAZ OPT: duran koylu icin fizik adimi atlanir.
-		if not is_on_floor() or velocity.length_squared() > 0.0004:
+		if not _duruyor():
 			move_and_slide()
 		if hedef != null and is_instance_valid(hedef):
 			_yuzle(hedef.global_position, delta)
@@ -262,7 +281,7 @@ func _physics_process(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, istek.z, IVME * delta)
 	# FAZ OPT: duran koylu icin fizik adimi atlanir. Yerde ve hizsiz
 	# koylu move_and_slide cagirmaz; kare suresi duser.
-	if not is_on_floor() or velocity.length_squared() > 0.0004:
+	if not _duruyor():
 		move_and_slide()
 
 	_yuruyor = Vector2(velocity.x, velocity.z).length() > 0.2
@@ -277,6 +296,11 @@ func _physics_process(delta: float) -> void:
 			_yuzle(hedef.global_position, delta)
 
 	_animasyon_uygula()
+
+
+# --- FAZ OPT: govde yerinde ve hizsiz mi? ---
+func _duruyor() -> bool:
+	return is_on_floor() and velocity.length_squared() < DURMA_HIZ2
 
 
 # --- FAZ F: günlük program ---

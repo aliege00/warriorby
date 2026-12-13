@@ -45,15 +45,31 @@ func _olc(ad: String, cagri: Callable) -> void:
 
 
 var koylu_calisan := 0
+var koylu_tam := 0          # bu karede tam calisan koylu sayisi
+var koylu_mesafeler: Array = []   # fizik calisan koylu uzakliklari
+var koylu_merkez := Vector3.ZERO  # koylu olcumunun sabit merkezi
 var ornek_koylu = null
 var ornek_dusman = null
 
 
 func _koylu_physics() -> void:
 	koylu_calisan = 0
+	koylu_tam = 0
+	koylu_mesafeler.clear()
 	for k in sahne.koyluler:
 		if k != null and is_instance_valid(k) and k.is_physics_processing():
-			k.call("_physics_process", KARE)
+			var d: Vector3 = k.global_position - koylu_merkez
+			d.y = 0.0
+			koylu_mesafeler.append(d.length())
+			# Eski surumde _seyrek_calisma yok; 0 sayilir.
+			var once = k.get("_seyrek_calisma")
+			k._physics_process(KARE)
+			var simdi = k.get("_seyrek_calisma")
+			if once == null:
+				once = 0
+			if simdi == null:
+				simdi = 0
+			koylu_tam += int(simdi) - int(once)
 			koylu_calisan += 1
 
 
@@ -101,6 +117,9 @@ func _calis() -> void:
 			ornek_koylu = k
 			break
 	if ornek_koylu != null:
+		# Ornek koyluyu sabit yakin noktaya koy: olcum tekrarlanabilir olsun.
+		ornek_koylu.global_position = sahne.oyuncu.global_position \
+			+ Vector3(0.0, 0.0, 4.0)
 		_olc("koylu 1: tam _physics_process",
 			func(): ornek_koylu.call("_physics_process", KARE))
 		_olc("koylu 1: _animasyon",
@@ -111,6 +130,13 @@ func _calis() -> void:
 			func(): ornek_koylu.call("_program_guncelle"))
 		_olc("koylu 1: move_and_slide",
 			func(): ornek_koylu.call("move_and_slide"))
+		# Ayni koylu uzakta: 3 karede 1 tam calisir. Cagri basina ortalama.
+		ornek_koylu.global_position = sahne.oyuncu.global_position \
+			+ Vector3(0.0, 0.0, 40.0)
+		if "_seyrek" in ornek_koylu:
+			ornek_koylu.set("_seyrek", 0)
+		_olc("koylu 1: uzak _physics_process (ort.)",
+			func(): ornek_koylu.call("_physics_process", KARE))
 	# 3b) Bir dusmanin ic dagilimi.
 	ornek_dusman = null
 	for d in sahne.dusmanlar:
@@ -138,6 +164,23 @@ func _calis() -> void:
 			func(): ornek_dusman.call("_saldiri_izni"))
 
 	# 4) Fizik taraflari.
+	# Koylu olcumunu tekrarlanabilir yap: fizigi calisan koyluleri
+	# merkezden 5, 8.5, 12 ... 50 m uzakliga koy ve yerlerinde dondur.
+	# Boylece once ve sonra ayni dagilim olculur.
+	var sira := 0
+	koylu_merkez = sahne.oyuncu.global_position
+	for k in sahne.koyluler:
+		if k != null and is_instance_valid(k) and k.is_physics_processing():
+			var f: Vector3 = k.global_position - koylu_merkez
+			f.y = 0.0
+			if f.length() < 0.1:
+				f = Vector3(0.0, 0.0, 1.0)
+			k.global_position = koylu_merkez \
+				+ f.normalized() * (5.0 + 3.5 * sira)
+			k.set("programli", false)
+			k.set("_hedef_konum", k.global_position)
+			k.set("_bekleme", 9999.0)
+			sira += 1
 	_olc("koylu._physics_process (hepsi)", _koylu_physics)
 	_olc("dusman._physics_process (hepsi)", _dusman_physics)
 	_olc("oyuncu._physics_process", _oyuncu_physics)
@@ -152,6 +195,18 @@ func _calis() -> void:
 	for s in satirlar:
 		print("%-34s %10.2f %7.1f%%" % [str(s["ad"]), float(s["us"]),
 			float(s["us"]) / 16666.0 * 100.0])
+	# Seyrek calisma orani: 60 karede kac koylu gercekten calisiyor?
+	var tam_toplam := 0
+	for i in 60:
+		_koylu_physics()
+		tam_toplam += koylu_tam
 	print("Fizigi calisan koylu: ", koylu_calisan, " / ", sahne.koyluler.size())
+	print("Tam calisan koylu / kare (ort.): %.2f" % (float(tam_toplam) / 60.0))
+	if not koylu_mesafeler.is_empty():
+		koylu_mesafeler.sort()
+		print("Koylu uzakligi (m): en yakin %.1f | ortanca %.1f | en uzak %.1f" % [
+			float(koylu_mesafeler[0]),
+			float(koylu_mesafeler[koylu_mesafeler.size() / 2]),
+			float(koylu_mesafeler[koylu_mesafeler.size() - 1])])
 	print("NOT: cizim (GPU) olculemez; bu makinede renderer yok.")
 	quit(0)
