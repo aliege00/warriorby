@@ -133,6 +133,13 @@ const UYUM_BLOK := 0.45           # uyumun bloğa katkısı
 const BLEF_SANS := 0.28           # hazırlıkta yönü son anda değiştirme (feint)
 
 # --- Saldırı sırası ---
+# FAZ OPT: oyuncudan uzak düşman her karede çalışmaz. Ölçümde
+# _physics_process maliyetinin çoğu, oyuncudan 120-800 m uzakta
+# duran düşmanlara gidiyordu.
+const UZAK_MESAFE := 45.0         # bu mesafeden uzak düşman seyrek çalışır
+const UZAK_ARALIK := 3           # her 3 fizik karesinde bir kez
+const DURMA_HIZ2 := 0.0004       # hız karesi bunun altındaysa duruyor
+
 const SALDIRAN_SAYISI := 2        # aynı anda en fazla kaç düşman saldırır
 const SENDELE_SURE := 1.6         # parry sonrası uzun açık kalma
 const GERI_TEPME_SURE := 0.6      # kılıç çarpışması sonrası geri tepme
@@ -195,6 +202,8 @@ var _olu_sayac := 0.0
 var _ev := Vector3.ZERO              # doğduğu yer (devriye merkezi)
 var _devriye_hedef := Vector3.ZERO
 var _devriye_bekle := 0.0
+var _seyrek := 0                     # FAZ OPT: seyrek çalışma sayacı
+var _seyrek_calisma := 0             # tam çalışan kare sayısı (ölçüm için)
 
 # --- FAZ 2: ayni kilic kontrolcusu + yorgunluk ---
 var _durum_toplam := 0.0             # baslayan durumun toplam suresi
@@ -521,6 +530,18 @@ func _bari_olustur() -> void:
 # HER FİZİK KARESİ
 # ============================================================
 func _physics_process(delta: float) -> void:
+	# 0a) FAZ OPT: oyuncudan uzaksa her 3 karede bir çalış.
+	# Geçen süre biriktirilir; hız ve animasyon yavaşlamaz.
+	if hedef != null and is_instance_valid(hedef):
+		var uzaklik := hedef.global_position - global_position
+		uzaklik.y = 0.0
+		if uzaklik.length_squared() > UZAK_MESAFE * UZAK_MESAFE:
+			_seyrek += 1
+			if _seyrek % UZAK_ARALIK != 0:
+				return
+			delta *= float(UZAK_ARALIK)
+	_seyrek_calisma += 1
+
 	# 0) Ölmüşse yere yıkıl ve kaybol.
 	if _olu:
 		_olum_guncelle(delta)
@@ -562,7 +583,9 @@ func _physics_process(delta: float) -> void:
 		_hiz_uygula(delta, Vector3.ZERO)
 		_koken.rotation_degrees.z = lerpf(_koken.rotation_degrees.z, 80.0,
 			minf(1.0, 7.0 * delta))
-		move_and_slide()
+		# FAZ OPT: duran gövde için move_and_slide çağrılmaz.
+		if not _duruyor():
+			move_and_slide()
 		_silah_guncelle(delta)
 		_sag_kol_ik()
 		_bar_yonlendir()
@@ -576,7 +599,9 @@ func _physics_process(delta: float) -> void:
 
 	# 4) Akıcı hız: hedef hıza ivmeyle yaklaş (ani durup kalkma yok).
 	_hiz_uygula(delta, istek)
-	move_and_slide()
+	# FAZ OPT: duran gövde için move_and_slide çağrılmaz.
+	if not _duruyor():
+		move_and_slide()
 
 	# 5) Yön, animasyon, can barı
 	_donus(delta)
@@ -585,6 +610,12 @@ func _physics_process(delta: float) -> void:
 	_silah_guncelle(delta)
 	_sag_kol_ik()
 	_bar_yonlendir()
+
+
+# --- FAZ OPT: gövde yerinde ve itme yok mu? ---
+func _duruyor() -> bool:
+	return is_on_floor() and velocity.length_squared() < DURMA_HIZ2 \
+		and _itme.length_squared() < 0.0001
 
 
 # --- İvmeli hız uygulama ---

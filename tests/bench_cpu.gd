@@ -46,6 +46,7 @@ func _olc(ad: String, cagri: Callable) -> void:
 
 var koylu_calisan := 0
 var ornek_koylu = null
+var ornek_dusman = null
 
 
 func _koylu_physics() -> void:
@@ -110,6 +111,32 @@ func _calis() -> void:
 			func(): ornek_koylu.call("_program_guncelle"))
 		_olc("koylu 1: move_and_slide",
 			func(): ornek_koylu.call("move_and_slide"))
+	# 3b) Bir dusmanin ic dagilimi.
+	ornek_dusman = null
+	for d in sahne.dusmanlar:
+		if d != null and is_instance_valid(d):
+			ornek_dusman = d
+			break
+	if ornek_dusman != null:
+		_olc("dusman 1: tam _physics_process",
+			func(): ornek_dusman.call("_physics_process", KARE))
+		_olc("dusman 1: _durum_guncelle",
+			func(): ornek_dusman.call("_durum_guncelle", KARE))
+		_olc("dusman 1: _animasyon_guncelle",
+			func(): ornek_dusman.call("_animasyon_guncelle", KARE))
+		_olc("dusman 1: _silah_guncelle",
+			func(): ornek_dusman.call("_silah_guncelle", KARE))
+		_olc("dusman 1: _sag_kol_ik",
+			func(): ornek_dusman.call("_sag_kol_ik"))
+		_olc("dusman 1: _bar_yonlendir",
+			func(): ornek_dusman.call("_bar_yonlendir"))
+		_olc("dusman 1: move_and_slide",
+			func(): ornek_dusman.call("move_and_slide"))
+		_olc("dusman 1: _guvenli_bolgede",
+			func(): ornek_dusman.call("_guvenli_bolgede"))
+		_olc("dusman 1: _saldiri_izni",
+			func(): ornek_dusman.call("_saldiri_izni"))
+
 	# 4) Fizik taraflari.
 	_olc("koylu._physics_process (hepsi)", _koylu_physics)
 	_olc("dusman._physics_process (hepsi)", _dusman_physics)
