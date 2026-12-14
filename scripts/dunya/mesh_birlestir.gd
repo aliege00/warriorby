@@ -49,7 +49,7 @@ static func tumunu_birlestir(kok: Node3D) -> int:
 				var st := SurfaceTool.new()
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				gruplar[anahtar] = st
-			(gruplar[anahtar] as SurfaceTool).append_from(mi.mesh, s, xform)
+			_ekle(gruplar[anahtar] as SurfaceTool, mi.mesh, s, xform)
 
 	var birlesik := ArrayMesh.new()
 	for anahtar in gruplar:
@@ -74,6 +74,51 @@ static func tumunu_birlestir(kok: Node3D) -> int:
 	sonuc.mesh = birlesik
 	kok.add_child(sonuc)
 	return parcalar.size()
+
+
+# ============================================================
+# TEK YÜZEY EKLE
+# SurfaceTool.append_from normalleri ölçekli dönüşümde bozar
+# (ör. sarmaşık Vector3(1, 0.7, 0.45) ölçeği). Burada normaller
+# ters-transpoz ile dönüştürülür; böylece düz gölge korunur.
+# ============================================================
+static func _ekle(st: SurfaceTool, mesh: Mesh, s: int,
+		xform: Transform3D) -> void:
+	var d: Array = mesh.surface_get_arrays(s)
+	if d.size() <= Mesh.ARRAY_VERTEX or d[Mesh.ARRAY_VERTEX] == null:
+		return
+	var v: PackedVector3Array = d[Mesh.ARRAY_VERTEX]
+	if v.is_empty():
+		return
+	var n := PackedVector3Array()
+	if d.size() > Mesh.ARRAY_NORMAL and d[Mesh.ARRAY_NORMAL] != null:
+		n = d[Mesh.ARRAY_NORMAL]
+	var uv := PackedVector2Array()
+	if d.size() > Mesh.ARRAY_TEX_UV and d[Mesh.ARRAY_TEX_UV] != null:
+		uv = d[Mesh.ARRAY_TEX_UV]
+	var col := PackedColorArray()
+	if d.size() > Mesh.ARRAY_COLOR and d[Mesh.ARRAY_COLOR] != null:
+		col = d[Mesh.ARRAY_COLOR]
+	var idx = d[Mesh.ARRAY_INDEX] if d.size() > Mesh.ARRAY_INDEX else null
+	var ucg := PackedInt32Array()
+	if idx is PackedInt32Array and not (idx as PackedInt32Array).is_empty():
+		ucg = idx as PackedInt32Array
+	else:
+		for i in range(0, v.size() - 2, 3):
+			ucg.append(i)
+			ucg.append(i + 1)
+			ucg.append(i + 2)
+	var normal_basis := xform.basis.inverse().transposed()
+	for t in ucg.size() / 3:
+		for k in 3:
+			var i := ucg[t * 3 + k]
+			if n.size() > i:
+				st.set_normal((normal_basis * n[i]).normalized())
+			else:
+				st.set_normal(Vector3.UP)
+			st.set_uv(uv[i] if uv.size() > i else Vector2.ZERO)
+			st.set_color(col[i] if col.size() > i else Color.WHITE)
+			st.add_vertex(xform * v[i])
 
 
 static func _topla(dugum: Node, liste: Array) -> void:
@@ -117,7 +162,7 @@ static func birlestir(kok: Node3D) -> MeshInstance3D:
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				gruplar[anahtar] = st
 			var st2: SurfaceTool = gruplar[anahtar]
-			st2.append_from(mesh, s, mi.transform)
+			_ekle(st2, mesh, s, mi.transform)
 
 	if gruplar.is_empty():
 		return null

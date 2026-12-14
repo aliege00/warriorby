@@ -9,6 +9,7 @@ class_name Tepe
 # ============================================================
 
 const TOHUM := 91827
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 
 
 # --- Tepeleri ve dağları kur ---
@@ -36,12 +37,8 @@ static func olustur(ebeveyn: Node) -> void:
 		r.seed = TOHUM + i * 17
 		var yaricap := r.randf_range(6.0, 12.0)
 		var yukseklik := r.randf_range(1.8, 3.6)
-		# Kubbe: yarım küre benzeri (küre, yarısına kadar kesilmiş gibi).
-		var mesh := SphereMesh.new()
-		mesh.radius = yaricap
-		mesh.height = yukseklik * 2.0
-		mesh.radial_segments = 8
-		mesh.rings = 4
+		# Kubbe: açısal, düz yüzlü küre.
+		var mesh := LOWPOLY.kure_mesh(yaricap, 8, 4)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.position = Vector3(yer.x, yukseklik * 0.35, yer.z)
@@ -64,12 +61,8 @@ static func olustur(ebeveyn: Node) -> void:
 		r.seed = TOHUM + 1000 + i * 31
 		var taban := r.randf_range(35.0, 60.0)
 		var yukseklik := r.randf_range(28.0, 52.0)
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.1
-		mesh.bottom_radius = taban
-		mesh.height = yukseklik
-		mesh.radial_segments = 10
-		mesh.rings = 2
+		# Uzak dağ: 7 kenarlı açısal koni.
+		var mesh := LOWPOLY.prizma_mesh(0.1, taban, yukseklik, 7)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.position = Vector3(yer.x, yukseklik * 0.5, yer.z)
@@ -93,11 +86,7 @@ static func olustur(ebeveyn: Node) -> void:
 		r.seed = TOHUM + 2000 + i * 13
 		var yaricap := r.randf_range(2.0, 4.5)
 		var yukseklik := r.randf_range(0.4, 1.1)
-		var mesh := SphereMesh.new()
-		mesh.radius = yaricap
-		mesh.height = yukseklik * 2.0
-		mesh.radial_segments = 8
-		mesh.rings = 3
+		var mesh := LOWPOLY.kure_mesh(yaricap, 6, 3)
 		var mi2 := MeshInstance3D.new()
 		mi2.mesh = mesh
 		mi2.position = Vector3(yer.x, yukseklik * 0.3, yer.z)

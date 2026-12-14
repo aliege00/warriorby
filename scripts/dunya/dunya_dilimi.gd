@@ -37,6 +37,7 @@ const TOHUM := 7331
 const YARIM_DUNYA := 1500.0          # 3 km haritanın yarısı
 const RUZGAR_SHADER := preload("res://shaders/ruzgar.gdshader")
 const DETAYLAR := preload("res://scripts/dunya/detaylar.gd")
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 
 static var _kok: Node3D = null
 static var _yuklu: Dictionary = {}    # Vector2i -> Node3D
@@ -388,17 +389,9 @@ static func _multimesh(mesh: Mesh, donusumler: Array[Transform3D],
 static func _meshleri_hazirla() -> void:
 	if not _boy_paketi.is_empty():
 		return
-	var govde := CylinderMesh.new()
-	govde.top_radius = 0.18
-	govde.bottom_radius = 0.28
-	govde.height = 1.0
-	govde.radial_segments = 8
-	govde.rings = 2
-	var yaprak := SphereMesh.new()
-	yaprak.radius = 1.0
-	yaprak.height = 2.0
-	yaprak.radial_segments = 12
-	yaprak.rings = 6
+	# FAZ N: gövde 6 kenar, yaprak açısal küre.
+	var govde := LOWPOLY.prizma_mesh(0.18, 0.28, 1.0, 6)
+	var yaprak := LOWPOLY.kure_mesh(1.0, 8, 4)
 
 	var yaprak_malzeme := ShaderMaterial.new()
 	yaprak_malzeme.shader = RUZGAR_SHADER

@@ -69,7 +69,8 @@ void fragment() {
 			+ texture(doku, uv_z).rgb * n.z;
 	}
 
-	c *= renk.rgb * boya_farki(dunya_konum);
+	// FAZ N: vertex rengi (pişmiş ışık / el boyaması) taban tonu çarpar.
+	c *= renk.rgb * COLOR.rgb * boya_farki(dunya_konum);
 	ALBEDO = c;
 	ROUGHNESS = puruzluluk;
 	SPECULAR = 0.04;

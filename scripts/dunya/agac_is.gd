@@ -13,6 +13,7 @@ extends StaticBody3D
 signal kesildi(konum: Vector3, adet: int)
 
 const TOPLA := preload("res://scripts/ekstra/topla.gd")
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 const CAN := 60.0
 const YENIDEN_DOGRAMA := 25.0      # saniye
 const ODUN_ADET := 3
@@ -52,13 +53,9 @@ func _malzeme(renk: Color) -> StandardMaterial3D:
 
 
 func _silindir(ust: float, alt: float, boy: float, konum: Vector3,
-		malzeme: Material, kenar: int = 8) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = ust
-	mesh.bottom_radius = alt
-	mesh.height = boy
-	mesh.radial_segments = kenar
-	mesh.rings = 1
+		malzeme: Material, kenar: int = 6) -> MeshInstance3D:
+	# FAZ N: hazır CylinderMesh yerine açısal prizma.
+	var mesh := LOWPOLY.prizma_mesh(ust, alt, boy, clampi(kenar, 3, 8))
 	var parca := MeshInstance3D.new()
 	parca.mesh = mesh
 	parca.position = konum

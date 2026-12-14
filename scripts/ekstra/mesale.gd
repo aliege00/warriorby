@@ -1,4 +1,5 @@
 extends Node3D
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 # ============================================================
 # FAZ 7: DÜNYA MEŞALESİ (süs)
 #
@@ -15,10 +16,8 @@ var _temel_enerji := 1.8
 
 func _ready() -> void:
 	# 1) Ahşap direk
-	var direk := CylinderMesh.new()
-	direk.top_radius = 0.07
-	direk.bottom_radius = 0.11
-	direk.height = 1.5
+	# FAZ N: 6 kenarlı açısal direk.
+	var direk := LOWPOLY.prizma_mesh(0.07, 0.11, 1.5, 6)
 	var direk_mesh := MeshInstance3D.new()
 	direk_mesh.mesh = direk
 	direk_mesh.position = Vector3(0.0, 0.75, 0.0)
@@ -26,10 +25,8 @@ func _ready() -> void:
 	add_child(direk_mesh)
 
 	# 2) Demir kase
-	var kase := CylinderMesh.new()
-	kase.top_radius = 0.24
-	kase.bottom_radius = 0.13
-	kase.height = 0.24
+	# FAZ N: 8 kenarlı kase (içi boş görünmez, üstü açık).
+	var kase := LOWPOLY.prizma_mesh(0.24, 0.13, 0.24, 8)
 	var kase_mesh := MeshInstance3D.new()
 	kase_mesh.mesh = kase
 	kase_mesh.position = Vector3(0.0, 1.55, 0.0)
@@ -41,11 +38,7 @@ func _ready() -> void:
 	add_child(kase_mesh)
 
 	# 3) Alev: turuncu, kendi ışığı olan küre
-	var alev_mesh := SphereMesh.new()
-	alev_mesh.radius = 0.18
-	alev_mesh.height = 0.55
-	alev_mesh.radial_segments = 8
-	alev_mesh.rings = 4
+	var alev_mesh := LOWPOLY.kure_mesh(0.18, 6, 3)
 	_alev = MeshInstance3D.new()
 	_alev.mesh = alev_mesh
 	_alev.position = Vector3(0.0, 1.82, 0.0)

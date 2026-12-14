@@ -11,6 +11,8 @@ class_name Topla
 
 signal toplandi(tur: String, deger: float)
 
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
+
 var tur := "altin"
 var deger := 1.0
 
@@ -52,11 +54,7 @@ func _model_olustur() -> void:
 		# FAZ H: kesilmiş ağaçtan düşen kütükler.
 		var ahsap := _malzeme(Color(0.42, 0.29, 0.16), 0.7)
 		for i in 2:
-			var kutuk := CylinderMesh.new()
-			kutuk.top_radius = 0.09
-			kutuk.bottom_radius = 0.10
-			kutuk.height = 0.42
-			kutuk.radial_segments = 6
+			var kutuk := LOWPOLY.prizma_mesh(0.09, 0.10, 0.42, 6)
 			var parca := MeshInstance3D.new()
 			parca.mesh = kutuk
 			parca.position = Vector3(-0.06 + float(i) * 0.12, 0.0, 0.0)
@@ -79,15 +77,10 @@ func _model_olustur() -> void:
 		_mesh.add_child(parca2)
 		_mesh.position = Vector3(0.0, 0.55, 0.0)
 	elif tur == "iksir":
-		var sis := CapsuleMesh.new()
-		sis.radius = 0.13
-		sis.height = 0.34
-		_mesh.mesh = sis
+		# FAZ N: kapsül yerine açısal şişe gövdesi.
+		_mesh.mesh = LOWPOLY.prizma_mesh(0.11, 0.13, 0.30, 8)
 		_mesh.material_override = _malzeme(Color(0.85, 0.12, 0.12), 0.5)
-		var boyun := CylinderMesh.new()
-		boyun.top_radius = 0.05
-		boyun.bottom_radius = 0.07
-		boyun.height = 0.10
+		var boyun := LOWPOLY.prizma_mesh(0.05, 0.07, 0.10, 8)
 		var boyun_mesh := MeshInstance3D.new()
 		boyun_mesh.mesh = boyun
 		boyun_mesh.position = Vector3(0.0, 0.2, 0.0)
@@ -95,11 +88,7 @@ func _model_olustur() -> void:
 		_mesh.add_child(boyun_mesh)
 		_mesh.position = Vector3(0.0, 0.75, 0.0)
 	else:
-		var para := CylinderMesh.new()
-		para.top_radius = 0.16
-		para.bottom_radius = 0.16
-		para.height = 0.035
-		para.radial_segments = 12
+		var para := LOWPOLY.prizma_mesh(0.16, 0.16, 0.035, 12)
 		_mesh.mesh = para
 		_mesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		_mesh.material_override = _malzeme(Color(1.0, 0.82, 0.25), 0.3)

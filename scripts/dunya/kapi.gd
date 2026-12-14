@@ -1,4 +1,5 @@
 extends StaticBody3D
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 # ============================================================
 # FAZ A: KAPI
 # Ahşap kapı, taş çerçeve ve basamaklar. Hepsi çarpışmalıdır.
@@ -61,9 +62,7 @@ func _ready() -> void:
 		_mentese.add_child(kusak)
 
 	var tokmak := MeshInstance3D.new()
-	var tokmak_mesh := SphereMesh.new()
-	tokmak_mesh.radius = 0.06
-	tokmak_mesh.height = 0.12
+	var tokmak_mesh := LOWPOLY.kure_mesh(0.06, 6, 3)
 	tokmak.mesh = tokmak_mesh
 	tokmak.position = Vector3(GENISLIK - 0.22, 1.05, KALINLIK * 0.6)
 	tokmak.material_override = _mat(DEMIR_RENK, 0.8, 0.4)

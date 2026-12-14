@@ -1,5 +1,6 @@
 extends RefCounted
 class_name Detaylar
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 # ============================================================
 # FAZ E: KUCUK ORTAM DETAYLARI
 #
@@ -71,12 +72,8 @@ static func _varil(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 	ebeveyn.add_child(varil)
 
 	var renk := Palet.ton("ahsap", tohum, 0.08)
-	var govde := CylinderMesh.new()
-	govde.top_radius = 0.30
-	govde.bottom_radius = 0.26
-	govde.height = 0.9
-	govde.radial_segments = 12
-	govde.rings = 2
+	# FAZ N: 8 kenarlı açısal varil.
+	var govde := LOWPOLY.prizma_mesh(0.30, 0.26, 0.9, 8)
 	var govde_mesh := MeshInstance3D.new()
 	govde_mesh.mesh = govde
 	govde_mesh.position.y = 0.45
@@ -85,11 +82,7 @@ static func _varil(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 
 	var demir := Dokular.metal()
 	for y in [0.18, 0.72]:
-		var cember := CylinderMesh.new()
-		cember.top_radius = 0.315
-		cember.bottom_radius = 0.315
-		cember.height = 0.07
-		cember.radial_segments = 12
+		var cember := LOWPOLY.prizma_mesh(0.315, 0.315, 0.07, 8)
 		var cember_mesh := MeshInstance3D.new()
 		cember_mesh.mesh = cember
 		cember_mesh.position.y = y
@@ -97,11 +90,7 @@ static func _varil(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 		varil.add_child(cember_mesh)
 
 	# Ust kapak.
-	var kapak := CylinderMesh.new()
-	kapak.top_radius = 0.24
-	kapak.bottom_radius = 0.24
-	kapak.height = 0.05
-	kapak.radial_segments = 12
+	var kapak := LOWPOLY.prizma_mesh(0.24, 0.24, 0.05, 8)
 	var kapak_mesh := MeshInstance3D.new()
 	kapak_mesh.mesh = kapak
 	kapak_mesh.position.y = 0.91
@@ -163,12 +152,7 @@ static func _odun_yigini(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 	for satir in 3:
 		var adet := 3 - satir
 		for i in adet:
-			var kutuk := CylinderMesh.new()
-			kutuk.top_radius = 0.13
-			kutuk.bottom_radius = 0.13
-			kutuk.height = 1.1
-			kutuk.radial_segments = 8
-			kutuk.rings = 2
+			var kutuk := LOWPOLY.prizma_mesh(0.13, 0.13, 1.1, 6)
 			var parca := MeshInstance3D.new()
 			parca.mesh = kutuk
 			parca.rotation_degrees.z = 90.0
@@ -196,16 +180,13 @@ static func _cali(ebeveyn: Node3D, yer: Vector2, tohum: int) -> void:
 
 	var renk := Palet.ton("yosun_koyu", tohum, 0.06)
 	for i in 3:
-		var kume := SphereMesh.new()
-		kume.radius = boy * r.randf_range(0.35, 0.55)
-		kume.height = kume.radius * 1.6
-		kume.radial_segments = 8
-		kume.rings = 5
+		var yaricap := boy * r.randf_range(0.35, 0.55)
+		var kume := LOWPOLY.kure_mesh(yaricap, 8, 4)
 		var parca := MeshInstance3D.new()
 		parca.mesh = kume
 		parca.position = Vector3(
 			r.randf_range(-0.25, 0.25) * boy,
-			kume.radius * 0.8 + float(i) * boy * 0.12,
+			yaricap * 0.8 + float(i) * boy * 0.12,
 			r.randf_range(-0.25, 0.25) * boy)
 		parca.rotation_degrees = Vector3(
 			r.randf_range(-15.0, 15.0), r.randf_range(0.0, 360.0),

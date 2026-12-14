@@ -33,6 +33,8 @@ const KADIN_BOY := 0.93         # kadın / oyuncu boy oranı
 const ERKEK_BOY_MIN := 0.95
 const ERKEK_BOY_MAX := 1.05
 const GLB_KLASOR := "res://assets/models/karakterler/"
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
+const KARAKTER_URETICI := preload("res://scripts/karakter/karakter_uretici.gd")
 
 const GIYIMLER := ["tunik", "gomlek", "etek", "elbise", "gecelik",
 	"koy", "onluk", "zirh"]
@@ -75,6 +77,8 @@ static func olustur(ebeveyn: Node3D, ayar: Dictionary = {}) -> Dictionary:
 	var ten := _basit(ten_rengi, 0.0, 0.78)
 	var sac := _basit(sac_rengi, 0.0, 0.95)
 	var koyu := _basit(Color(0.10, 0.09, 0.08), 0.0, 0.9)
+	# FAZ N: tek skinned gövde mesh'i için ortak malzeme.
+	var karakter_mat := _kopya(Dokular.karakter())
 
 	# --- Cinsiyete göre ölçüler ---
 	var olcu := olculer(cinsiyet)
@@ -182,8 +186,28 @@ static func olustur(ebeveyn: Node3D, ayar: Dictionary = {}) -> Dictionary:
 	var bacak_sag := _bacak(govde, kalca_g * 0.38, zirhli, zirh, kumas, deri)
 	var bacak_sol := _bacak(govde, -kalca_g * 0.38, zirhli, zirh, kumas, deri)
 
-	# GLB yüklendiyse üreteç görünmez olur (iskelet yine durur).
-	if glb != null:
+	# --- FAZ N: ortak iskelet + tek skinned mesh ---
+	var iskelet_verisi: Dictionary = {}
+	if glb == null:
+		var kemikler := [
+			{"ad": "govde", "ebeveyn": -1, "dugum": govde},
+			{"ad": "bas", "ebeveyn": 0, "dugum": bas},
+			{"ad": "omuz_sag", "ebeveyn": 0, "dugum": sag["omuz"]},
+			{"ad": "dirsek_sag", "ebeveyn": 2, "dugum": sag["dirsek"]},
+			{"ad": "el_sag", "ebeveyn": 3, "dugum": sag["el"]},
+			{"ad": "omuz_sol", "ebeveyn": 0, "dugum": sol["omuz"]},
+			{"ad": "dirsek_sol", "ebeveyn": 5, "dugum": sol["dirsek"]},
+			{"ad": "el_sol", "ebeveyn": 6, "dugum": sol["el"]},
+			{"ad": "kalca_sag", "ebeveyn": 0, "dugum": bacak_sag["kalca"]},
+			{"ad": "diz_sag", "ebeveyn": 8, "dugum": bacak_sag["diz"]},
+			{"ad": "kalca_sol", "ebeveyn": 0, "dugum": bacak_sol["kalca"]},
+			{"ad": "diz_sol", "ebeveyn": 10, "dugum": bacak_sol["diz"]},
+		]
+		iskelet_verisi = KARAKTER_URETICI.birlestir(koken, kemikler,
+			["Etek", "Onluk", "Pelerin", "OmuzZirhi", "Kask"],
+			karakter_mat)
+	else:
+		# GLB yüklendiyse üreteç görünmez olur (iskelet yine durur).
 		_gorunumu_gizle(koken)
 
 	return {
@@ -208,8 +232,11 @@ static func olustur(ebeveyn: Node3D, ayar: Dictionary = {}) -> Dictionary:
 		"deri": deri,
 		"ten": ten,
 		"sac": sac,
-		"malzemeler": [kumas, zirh, ten, deri],
+		"malzemeler": [karakter_mat, zirh, ten, deri],
 		"glb": glb,
+		"iskelet": iskelet_verisi.get("iskelet", null),
+		"mesh": iskelet_verisi.get("mesh", null),
+		"ucgen": int(iskelet_verisi.get("ucgen", 0)),
 	}
 
 
@@ -309,11 +336,7 @@ static func _sovalye_kask(bas: Node3D, zirh: Material, sovalye: bool) -> void:
 	bas.add_child(migfer)
 	_kutu(migfer, Vector3(0.235, 0.20, 0.235), Vector3(0.0, 0.115, 0.0), zirh)
 	# Tepe: açısal piramit.
-	var tepe := CylinderMesh.new()
-	tepe.top_radius = 0.0
-	tepe.bottom_radius = 0.135
-	tepe.height = 0.09
-	tepe.radial_segments = 4
+	var tepe := LOWPOLY.piramit_mesh(0.135, 0.09, 4)
 	_parca(migfer, tepe, Vector3(0.0, 0.255, 0.0), zirh)
 	# Görüş yarığı: koyu ince blok.
 	var koyu := _basit(Color(0.05, 0.05, 0.06), 0.0, 0.9)
@@ -496,22 +519,16 @@ static func _kutu(ebeveyn: Node3D, boyut: Vector3, konum: Vector3,
 static func _silindir(ebeveyn: Node3D, ust: float, alt: float, boy: float,
 		konum: Vector3, malzeme: Material,
 		kenar: int = 6) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = ust
-	mesh.bottom_radius = alt
-	mesh.height = boy
-	mesh.radial_segments = maxi(kenar, 6)
-	mesh.rings = 1
+	# FAZ N: hazır CylinderMesh yerine açısal prizma.
+	var mesh := LOWPOLY.prizma_mesh(ust, alt, boy, clampi(kenar, 3, 8))
 	return _parca(ebeveyn, mesh, konum, malzeme)
 
 
 static func _kure(ebeveyn: Node3D, olcek: Vector3, konum: Vector3,
 		malzeme: Material, kenar: int = 8, halka: int = 4) -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = 1.0
-	mesh.height = 2.0
-	mesh.radial_segments = maxi(kenar, 8)
-	mesh.rings = maxi(halka, 4)
+	# FAZ N: hazır SphereMesh yerine açısal, düz yüzlü küre.
+	var mesh := LOWPOLY.kure_mesh(1.0, clampi(kenar, 6, 10),
+		clampi(halka, 3, 5))
 	var parca := _parca(ebeveyn, mesh, konum, malzeme)
 	parca.scale = olcek
 	return parca

@@ -1,4 +1,5 @@
 extends Node3D
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 # ============================================================
 # FAZ 5: Ana menünün arkasındaki CANLI 3D kale sahnesi.
 # - Taş kale duvarı, iki kule, ahşap kapı, mazgallar
@@ -102,11 +103,8 @@ func _kale_olustur() -> void:
 	for yon in [-1.0, 1.0]:
 		var kule_x: float = 10.6 * yon
 		_silindir(Vector3(kule_x, 6.5, -6.0), 2.0, 2.5, 13.0, tas, "Kule")
-		# Koni çatı (koyu ahşap rengi).
-		var koni := CylinderMesh.new()
-		koni.top_radius = 0.0
-		koni.bottom_radius = 2.9
-		koni.height = 3.4
+		# Koni çatı (açısal, 8 kenar).
+		var koni := LOWPOLY.piramit_mesh(2.9, 3.4, 8)
 		var cati := MeshInstance3D.new()
 		cati.mesh = koni
 		cati.position = Vector3(kule_x, 14.7, -6.0)
@@ -147,10 +145,8 @@ func _kutu(konum: Vector3, boyut: Vector3, malzeme: Material, ad: String) -> Mes
 # --- Silindir (kule gövdesi) ---
 func _silindir(konum: Vector3, alt: float, ust: float, yukseklik: float,
 		malzeme: Material, ad: String) -> MeshInstance3D:
-	var sil := CylinderMesh.new()
-	sil.bottom_radius = alt
-	sil.top_radius = ust
-	sil.height = yukseklik
+	# FAZ N: hazır CylinderMesh yerine 8 kenarlı prizma.
+	var sil := LOWPOLY.prizma_mesh(ust, alt, yukseklik, 8)
 	var yuzey := MeshInstance3D.new()
 	yuzey.name = ad
 	yuzey.mesh = sil
@@ -169,10 +165,8 @@ func _mesale(konum: Vector3) -> void:
 	_silindir(konum + Vector3(0.0, 0.6, 0.0), 0.12, 0.24, 0.22,
 		Dokular.metal(), "MesaleKase")
 
-	# Alev: turuncu, parlayan küre.
-	var alev_mesh := SphereMesh.new()
-	alev_mesh.radius = 0.17
-	alev_mesh.height = 0.5
+	# Alev: turuncu, açısal küre (glow yok).
+	var alev_mesh := LOWPOLY.kure_mesh(0.17, 6, 3)
 	var alev_malzeme := StandardMaterial3D.new()
 	alev_malzeme.albedo_color = Color(1.0, 0.55, 0.15)
 	alev_malzeme.emission_enabled = true

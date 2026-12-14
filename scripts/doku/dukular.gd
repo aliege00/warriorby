@@ -14,7 +14,9 @@ class_name Dokular
 # ============================================================
 
 const PS1_SHADER := preload("res://shaders/ps1_dunya.gdshader")
+const KARAKTER_SHADER := preload("res://shaders/karakter.gdshader")
 const PS1_DOKU_BOYU := 128       # dokular bu boyuta indirilir
+const RENK_SEVIYESI := 3         # 3 x 3 x 3 = 27 renk (el boyama)
 const DOKU_BOYU := 64            # yedek prosedurel dokunun boyu
 
 static var _onbellek: Dictionary = {}
@@ -54,6 +56,7 @@ static func _doku_yukle(dosya: String) -> Texture2D:
 					resim.decompress()
 				resim.resize(PS1_DOKU_BOYU, PS1_DOKU_BOYU,
 					Image.INTERPOLATE_BILINEAR)
+				_el_boyama(resim)
 				resim.generate_mipmaps()
 				sonuc = ImageTexture.create_from_image(resim)
 			else:
@@ -63,6 +66,23 @@ static func _doku_yukle(dosya: String) -> Texture2D:
 			Palet.renk("tas").lightened(0.1), 3)
 	_onbellek[anahtar] = sonuc
 	return sonuc
+
+
+# --- FAZ N: dokuyu 16-32 renkli el boyama hissine indir ---
+# Her kanal 3 seviyeye iner (27 renk). 4x4 Bayer esigi ile
+# bantlanma yumusatilir. Nearest filtre keskin pikselleri korur.
+static func _el_boyama(resim: Image) -> void:
+	var bayer := [0.0, 0.5, 0.125, 0.625, 0.75, 0.25, 0.875, 0.375,
+		0.1875, 0.6875, 0.0625, 0.5625, 0.9375, 0.4375, 0.8125, 0.3125]
+	var seviye := float(RENK_SEVIYESI - 1)
+	for y in resim.get_height():
+		for x in resim.get_width():
+			var renk := resim.get_pixel(x, y)
+			var esik := float(bayer[(y % 4) * 4 + (x % 4)]) / seviye
+			renk.r = floor(clampf(renk.r + esik * 0.5, 0.0, 1.0) * seviye + 0.5) / seviye
+			renk.g = floor(clampf(renk.g + esik * 0.5, 0.0, 1.0) * seviye + 0.5) / seviye
+			renk.b = floor(clampf(renk.b + esik * 0.5, 0.0, 1.0) * seviye + 0.5) / seviye
+			resim.set_pixel(x, y, renk)
 
 
 static func _gurultu(ad: String, renk_a: Color, renk_b: Color,
@@ -162,6 +182,22 @@ static func zirh(renk: Color = Color(0.55, 0.57, 0.63)) -> ShaderMaterial:
 
 static func metal() -> ShaderMaterial:
 	return _ps1("metal", "metal", 1.1, Palet.renk("tas_koyu"), 0.55)
+
+
+# --- FAZ N: tek skinned karakter mesh'i icin ortak malzeme ---
+# Ten, kumas, zirh ve sac rengi vertex renginde gelir; doku ortaktir.
+static func karakter() -> ShaderMaterial:
+	var anahtar := "karakter_ortak"
+	if _onbellek.has(anahtar):
+		return _onbellek[anahtar] as ShaderMaterial
+	var malzeme := ShaderMaterial.new()
+	malzeme.shader = KARAKTER_SHADER
+	malzeme.set_shader_parameter("doku", _doku_yukle("kumas"))
+	malzeme.set_shader_parameter("uv_olcek", Vector2(1.6, 1.6))
+	malzeme.set_shader_parameter("puruzluluk", 0.92)
+	_onbellek[anahtar] = malzeme
+	_malzemeler.append(malzeme)
+	return malzeme
 
 
 # --- Ek dokular: hepsi palet tonlarıyla uyumlu ---

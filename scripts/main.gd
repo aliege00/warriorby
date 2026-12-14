@@ -150,6 +150,7 @@ const DUKKAN_PANELI_SCRIPT := preload("res://scripts/ui/dukkan_paneli.gd")
 const ORS_OYUNU_SCRIPT := preload("res://scripts/ui/ors_oyunu.gd")
 const YAGMUR_SHADER := preload("res://shaders/yagmur.gdshader")
 const CIHAZ_BILGISI := preload("res://scripts/grafik/cihaz_bilgisi.gd")
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const DUNYA_BOYU := 3000.0      # FAZ F: 3 x 3 km dünya (metre)
@@ -1134,10 +1135,10 @@ func _oyuncu_olustur() -> CharacterBody3D:
 	carpisma.position = Vector3(0.0, OYUNCU_BOYU * 0.5, 0.0)
 	govde.add_child(carpisma)
 
-	# 2) Görsel kapsül. Yürüyüş yönüne SADECE bu düğüm döner.
-	var kapsul_mesh := CapsuleMesh.new()
-	kapsul_mesh.radius = OYUNCU_YARICAP
-	kapsul_mesh.height = OYUNCU_BOYU
+	# 2) Görsel gövde. Birinci şahısta görünmez; kapsül yerine
+	# açısal, düz yüzlü prizma kullanılır (FAZ N).
+	var kapsul_mesh := LOWPOLY.prizma_mesh(OYUNCU_YARICAP * 0.9,
+		OYUNCU_YARICAP, OYUNCU_BOYU, 8)
 	govde_mesh = MeshInstance3D.new()
 	govde_mesh.name = "GovdeMesh"
 	govde_mesh.mesh = kapsul_mesh
@@ -1805,20 +1806,12 @@ func _kule_susle(kule: Dictionary, indeks: int) -> void:
 			1: konum = Vector3(mx + kayma, sy, mz + kenar + 0.03)
 			2: konum = Vector3(mx - kenar - 0.03, sy, mz + kayma)
 			_: konum = Vector3(mx + kenar + 0.03, sy, mz + kayma)
-		var yaprak := SphereMesh.new()
-		yaprak.radius = rastgele.randf_range(0.22, 0.40)
-		yaprak.height = yaprak.radius * 2.0
-		yaprak.radial_segments = 12
-		yaprak.rings = 6
+		var yaprak := LOWPOLY.kure_mesh(rastgele.randf_range(0.22, 0.40), 8, 4)
 		var parca := _sus_mesh(yaprak, konum, sarmasik)
 		parca.scale = Vector3(1.0, 0.7, 0.45)
 
-	# 7) Yuvarlak altın taç (eski kutu yerine).
-	var tac_mesh := TorusMesh.new()
-	tac_mesh.outer_radius = 0.62
-	tac_mesh.inner_radius = 0.46
-	tac_mesh.rings = 20
-	tac_mesh.ring_segments = 8
+	# 7) Açısal altın taç (12 kenarlı halka).
+	var tac_mesh := LOWPOLY.halka_mesh(0.62, 0.46, 0.10, 12)
 	var altin := _renkli_malzeme(Palet.renk("altin").lightened(0.08))
 	altin.metallic = 0.7
 	altin.roughness = 0.35
@@ -1831,11 +1824,7 @@ func _kule_susle(kule: Dictionary, indeks: int) -> void:
 			mz + sin(aci) * 0.55), altin)
 
 	# 8) Bayrak: direk + rüzgarda dalgalanan kumaş.
-	var direk_mesh := CylinderMesh.new()
-	direk_mesh.top_radius = 0.045
-	direk_mesh.bottom_radius = 0.06
-	direk_mesh.height = 2.6
-	direk_mesh.radial_segments = 12
+	var direk_mesh := LOWPOLY.prizma_mesh(0.045, 0.06, 2.6, 6)
 	var demir := _renkli_malzeme(Color(0.25, 0.25, 0.27))
 	demir.metallic = 0.6
 	demir.roughness = 0.5
@@ -1867,12 +1856,8 @@ func _pencere(konum: Vector3, dis: Vector3) -> void:
 	oyuk.size = Vector3(0.72, 1.25, 0.10)
 	_sus_mesh(oyuk, konum, koyu)
 
-	# Kemer: yarım silindir. Ekseni dışarı bakar.
-	var kemer := CylinderMesh.new()
-	kemer.top_radius = 0.36
-	kemer.bottom_radius = 0.36
-	kemer.height = 0.12
-	kemer.radial_segments = 16
+	# Kemer: 8 kenarlı açısal silindir. Ekseni dışarı bakar.
+	var kemer := LOWPOLY.prizma_mesh(0.36, 0.36, 0.12, 8)
 	var kemer_parca := MeshInstance3D.new()
 	kemer_parca.mesh = kemer
 	kemer_parca.material_override = tas

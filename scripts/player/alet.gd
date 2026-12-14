@@ -1,5 +1,6 @@
 extends RefCounted
 class_name Alet
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 # ============================================================
 # FAZ G: KILIÇ VE ALET MODELLERİ
 #
@@ -82,12 +83,7 @@ static func _kilic(kok: Node3D, metal: Material, metal_koyu: Material,
 				0.045 + BICAK_BOY * 0.46, 0.0), metal)
 		kenar.rotation_degrees.z = isaret * 2.0
 	# Sivri uç: 4 kenarlı piramit.
-	var uc := CylinderMesh.new()
-	uc.top_radius = 0.0
-	uc.bottom_radius = BICAK_GENISLIK * 0.48
-	uc.height = 0.13
-	uc.radial_segments = 4
-	uc.rings = 1
+	var uc := LOWPOLY.piramit_mesh(BICAK_GENISLIK * 0.48, 0.13, 4)
 	var uc_dugum := _parca(kok, uc, Vector3(0.0, 0.045 + BICAK_BOY + 0.055, 0.0), metal)
 	uc_dugum.rotation_degrees.y = 45.0
 	uc_dugum.scale.z = 0.25
@@ -115,12 +111,7 @@ static func _kazma(kok: Node3D, metal: Material, ahsap: Material,
 	_kutu(kok, Vector3(0.075, 0.11, 0.075), Vector3(0.0, 0.70, 0.0), metal)
 	# Sağa ve sola sivrilen iki uç, hafif kavisli.
 	for isaret: float in [-1.0, 1.0]:
-		var uc := CylinderMesh.new()
-		uc.top_radius = 0.0
-		uc.bottom_radius = 0.030
-		uc.height = 0.36
-		uc.radial_segments = 4
-		uc.rings = 1
+		var uc := LOWPOLY.piramit_mesh(0.030, 0.36, 4)
 		var dugum := _parca(kok, uc, Vector3(isaret * 0.20, 0.72, 0.0), metal)
 		dugum.rotation_degrees.z = isaret * 78.0
 
@@ -181,10 +172,6 @@ static func _kutu(ebeveyn: Node3D, boyut: Vector3, konum: Vector3,
 
 static func _silindir(ebeveyn: Node3D, ust: float, alt: float, boy: float,
 		konum: Vector3, malzeme: Material, kenar: int = 6) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = ust
-	mesh.bottom_radius = alt
-	mesh.height = boy
-	mesh.radial_segments = maxi(kenar, 6)
-	mesh.rings = 1
+	# FAZ N: hazır CylinderMesh yerine açısal prizma.
+	var mesh := LOWPOLY.prizma_mesh(ust, alt, boy, clampi(kenar, 3, 8))
 	return _parca(ebeveyn, mesh, konum, malzeme)

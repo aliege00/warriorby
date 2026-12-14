@@ -1,4 +1,5 @@
 extends Node3D
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 # ============================================================
 # FAZ 2: Savaş efektleri.
 #
@@ -75,12 +76,8 @@ func kivilcim(nokta: Vector3, yon: Vector3 = Vector3.UP) -> void:
 	parca.scale_amount_max = 0.045
 	parca.color = Color(1.0, 0.85, 0.4)
 
-	var kure := SphereMesh.new()
-	kure.radius = 1.0
-	kure.height = 2.0
-	kure.radial_segments = 6
-	kure.rings = 3
-	parca.mesh = kure
+	# FAZ N: kıvılcım da açısal parça kullanır.
+	parca.mesh = LOWPOLY.kure_mesh(1.0, 6, 3)
 
 	var malzeme := StandardMaterial3D.new()
 	malzeme.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -113,12 +110,7 @@ func toz(nokta: Vector3) -> void:
 	parca.scale_amount_max = 0.16
 	parca.color = Color(0.7, 0.65, 0.55, 0.8)
 
-	var kure := SphereMesh.new()
-	kure.radius = 1.0
-	kure.height = 2.0
-	kure.radial_segments = 8
-	kure.rings = 5
-	parca.mesh = kure
+	parca.mesh = LOWPOLY.kure_mesh(1.0, 6, 3)
 
 	var malzeme := StandardMaterial3D.new()
 	malzeme.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -149,12 +141,7 @@ func kan(nokta: Vector3) -> void:
 	parca.scale_amount_max = 0.09
 	parca.color = Color(0.42, 0.12, 0.10, 0.9)
 
-	var kure := SphereMesh.new()
-	kure.radius = 1.0
-	kure.height = 2.0
-	kure.radial_segments = 6
-	kure.rings = 3
-	parca.mesh = kure
+	parca.mesh = LOWPOLY.kure_mesh(1.0, 6, 3)
 
 	var malzeme := StandardMaterial3D.new()
 	malzeme.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

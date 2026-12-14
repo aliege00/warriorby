@@ -39,6 +39,7 @@ signal olduruldu(konum: Vector3, tip: String)
 # --- FAZ 1/2: ayni serbest kilic kontrolcusu ---
 const KILIC_SCRIPT := preload("res://scripts/player/kilic.gd")
 const INSAN_MODELI := preload("res://scripts/karakter/insan_modeli.gd")
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 
 # --- Tipler ve ayarları. Buradaki sayıları değiştirebilirsin. ---
 const TIP_ASKER := "asker"
@@ -310,11 +311,8 @@ func _kalkan_olustur() -> void:
 	_kalkan = disk
 
 	# Demir çember (torus).
-	var halka_mesh := TorusMesh.new()
-	halka_mesh.outer_radius = 0.30
-	halka_mesh.inner_radius = 0.265
-	halka_mesh.rings = 16
-	halka_mesh.ring_segments = 6
+	# FAZ N: hazır TorusMesh yerine 12 kenarlı açısal halka.
+	var halka_mesh := LOWPOLY.halka_mesh(0.30, 0.265, 0.035, 12)
 	var halka := MeshInstance3D.new()
 	halka.mesh = halka_mesh
 	halka.position = Vector3(-0.05, -0.38, -0.115)
@@ -1314,11 +1312,8 @@ func _kutu(ebeveyn: Node3D, boyut: Vector3, konum: Vector3,
 
 func _kure(ebeveyn: Node3D, yaricap: float, konum: Vector3,
 		malzeme: Material) -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = yaricap
-	mesh.height = yaricap * 2.0
-	mesh.radial_segments = 12
-	mesh.rings = 6
+	# FAZ N: hazır SphereMesh yerine açısal küre.
+	var mesh := LOWPOLY.kure_mesh(yaricap, 8, 4)
 	var parca := MeshInstance3D.new()
 	parca.mesh = mesh
 	parca.position = konum
@@ -1329,11 +1324,8 @@ func _kure(ebeveyn: Node3D, yaricap: float, konum: Vector3,
 
 func _silindir(ebeveyn: Node3D, ust: float, alt: float, boy: float,
 		konum: Vector3, malzeme: Material) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = ust
-	mesh.bottom_radius = alt
-	mesh.height = boy
-	mesh.radial_segments = 10
+	# FAZ N: hazır CylinderMesh yerine 8 kenarlı prizma.
+	var mesh := LOWPOLY.prizma_mesh(ust, alt, boy, 8)
 	var parca := MeshInstance3D.new()
 	parca.mesh = mesh
 	parca.position = konum

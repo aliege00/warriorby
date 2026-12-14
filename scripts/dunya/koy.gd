@@ -1,6 +1,7 @@
 extends RefCounted
 const MESH_BIRLESTIR := preload("res://scripts/dunya/mesh_birlestir.gd")
 const URETICI := preload("res://scripts/dunya/koy_uretici.gd")
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 # ============================================================
 # FAZ C: KÖY
 #
@@ -254,22 +255,15 @@ static func _kuyu_olustur(ebeveyn: Node) -> void:
 	govde.add_child(carpisma)
 	kuyu.add_child(govde)
 
-	var dis := CylinderMesh.new()
-	dis.top_radius = 1.0
-	dis.bottom_radius = 1.05
-	dis.height = 1.0
-	dis.radial_segments = 10
+	# FAZ N: kuyu 8 kenarlı açısal taş bilezik.
+	var dis := LOWPOLY.prizma_mesh(1.0, 1.05, 1.0, 8)
 	var tas := MeshInstance3D.new()
 	tas.mesh = dis
 	tas.position.y = 0.5
 	tas.material_override = Dokular.tas(false)
 	kuyu.add_child(tas)
 
-	var ic := CylinderMesh.new()
-	ic.top_radius = 0.72
-	ic.bottom_radius = 0.72
-	ic.height = 0.2
-	ic.radial_segments = 10
+	var ic := LOWPOLY.prizma_mesh(0.72, 0.72, 0.2, 8)
 	var su := MeshInstance3D.new()
 	su.mesh = ic
 	su.position.y = 0.95
@@ -280,11 +274,7 @@ static func _kuyu_olustur(ebeveyn: Node) -> void:
 	var ahsap := Dokular.ahsap()
 	for sx in [-0.85, 0.85]:
 		_parca(kuyu, Vector3(sx, 1.55, 0.0), Vector3(0.14, 2.1, 0.14), ahsap)
-	var cati := CylinderMesh.new()
-	cati.top_radius = 0.08
-	cati.bottom_radius = 1.25
-	cati.height = 0.9
-	cati.radial_segments = 8
+	var cati := LOWPOLY.prizma_mesh(0.08, 1.25, 0.9, 8)
 	var cati_parca := MeshInstance3D.new()
 	cati_parca.mesh = cati
 	cati_parca.position.y = 3.05
@@ -293,11 +283,7 @@ static func _kuyu_olustur(ebeveyn: Node) -> void:
 	kuyu.add_child(cati_parca)
 
 	# Kova ve halat.
-	var halat := CylinderMesh.new()
-	halat.top_radius = 0.02
-	halat.bottom_radius = 0.02
-	halat.height = 1.1
-	halat.radial_segments = 8
+	var halat := LOWPOLY.prizma_mesh(0.02, 0.02, 1.1, 6)
 	var ip := MeshInstance3D.new()
 	ip.mesh = halat
 	ip.position.y = 2.0
@@ -336,11 +322,7 @@ static func _stant_olustur(ebeveyn: Node, yer: Vector2, indeks: int) -> void:
 	# Tezgâhtaki kasalar ve sebzeler.
 	_parca(stant, Vector3(-0.6, 1.1, 0.1), Vector3(0.5, 0.3, 0.45), ahsap)
 	_parca(stant, Vector3(0.35, 1.08, -0.1), Vector3(0.6, 0.26, 0.4), ahsap)
-	var urun := SphereMesh.new()
-	urun.radius = 0.11
-	urun.height = 0.22
-	urun.radial_segments = 10
-	urun.rings = 6
+	var urun := LOWPOLY.kure_mesh(0.11, 6, 3)
 	for i in 4:
 		var meyve := MeshInstance3D.new()
 		meyve.mesh = urun
@@ -366,11 +348,7 @@ static func _fener_olustur(ebeveyn: Node, yer: Vector2) -> void:
 	cam.emission = Color(1.0, 0.68, 0.30)
 	cam.emission_energy_multiplier = 1.8
 	cam.roughness = 0.2
-	var lamba := SphereMesh.new()
-	lamba.radius = 0.17
-	lamba.height = 0.34
-	lamba.radial_segments = 10
-	lamba.rings = 6
+	var lamba := LOWPOLY.kure_mesh(0.17, 6, 3)
 	var parca := MeshInstance3D.new()
 	parca.mesh = lamba
 	parca.position = Vector3(0.0, 2.5, 0.0)
@@ -445,22 +423,14 @@ static func _degirmen_olustur(ebeveyn: Node, yer: Vector2) -> void:
 	var tas := Dokular.stone_light()
 	var ahsap := Dokular.wood_dark()
 	# Silindirik gövde.
-	var govde_mesh := CylinderMesh.new()
-	govde_mesh.top_radius = 1.6
-	govde_mesh.bottom_radius = 2.0
-	govde_mesh.height = 4.0
-	govde_mesh.radial_segments = 10
+	var govde_mesh := LOWPOLY.prizma_mesh(1.6, 2.0, 4.0, 8)
 	var govde := MeshInstance3D.new()
 	govde.mesh = govde_mesh
 	govde.position.y = 2.0
 	govde.material_override = tas
 	kok.add_child(govde)
 	# Çatı (konik).
-	var cati_mesh := CylinderMesh.new()
-	cati_mesh.top_radius = 0.1
-	cati_mesh.bottom_radius = 2.1
-	cati_mesh.height = 1.6
-	cati_mesh.radial_segments = 10
+	var cati_mesh := LOWPOLY.prizma_mesh(0.1, 2.1, 1.6, 8)
 	var cati := MeshInstance3D.new()
 	cati.mesh = cati_mesh
 	cati.position.y = 4.8
@@ -577,22 +547,14 @@ static func _firin_olustur(ebeveyn: Node, yer: Vector2) -> void:
 	var tas := Dokular.tas(true)
 	var kiremit := Dokular.kiremit()
 	# Fırın gövdesi (kubbe benzeri).
-	var govde_mesh := CylinderMesh.new()
-	govde_mesh.top_radius = 1.0
-	govde_mesh.bottom_radius = 1.4
-	govde_mesh.height = 1.6
-	govde_mesh.radial_segments = 10
+	var govde_mesh := LOWPOLY.prizma_mesh(1.0, 1.4, 1.6, 8)
 	var govde := MeshInstance3D.new()
 	govde.mesh = govde_mesh
 	govde.position.y = 0.8
 	govde.material_override = tas
 	kok.add_child(govde)
 	# Çatı kubbesi.
-	var cati_mesh := SphereMesh.new()
-	cati_mesh.radius = 1.1
-	cati_mesh.height = 1.2
-	cati_mesh.radial_segments = 8
-	cati_mesh.rings = 4
+	var cati_mesh := LOWPOLY.kure_mesh(1.1, 8, 4)
 	var cati := MeshInstance3D.new()
 	cati.mesh = cati_mesh
 	cati.position.y = 1.9

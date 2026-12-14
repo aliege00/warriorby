@@ -10,6 +10,7 @@ extends CharacterBody3D
 # ============================================================
 
 const INSAN_MODELI := preload("res://scripts/karakter/insan_modeli.gd")
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 
 const YERCEKIMI := 9.8
 const YURUME_HIZI := 1.15          # köylü yavaş yürür (m/s)
@@ -167,11 +168,8 @@ func _ready() -> void:
 	goz.albedo_color = Color(0.08, 0.07, 0.06)
 	goz.roughness = 0.4
 	for x: float in [-0.042, 0.042]:
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.012
-		mesh.height = 0.024
-		mesh.radial_segments = 8
-		mesh.rings = 4
+		# FAZ N: hazır küre yerine açısal, düz yüzlü göz.
+		var mesh := LOWPOLY.kure_mesh(0.012, 6, 3)
 		var parca := MeshInstance3D.new()
 		parca.mesh = mesh
 		parca.position = Vector3(x, 0.075, -0.096)

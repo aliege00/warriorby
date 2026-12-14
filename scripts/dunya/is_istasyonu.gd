@@ -14,6 +14,7 @@ extends Node3D
 # ============================================================
 
 const EKONOMI := preload("res://scripts/ekonomi/ekonomi.gd")
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 const EKRAN_MESAFE := 2.6          # oyuncu bu kadar yaklaşınca çalışır
 
 var tur := "odun"
@@ -62,12 +63,8 @@ func _kutu(boyut: Vector3, konum: Vector3, malzeme: Material) -> MeshInstance3D:
 
 func _silindir(ust: float, alt: float, boy: float, konum: Vector3,
 		malzeme: Material, kenar: int = 8) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = ust
-	mesh.bottom_radius = alt
-	mesh.height = boy
-	mesh.radial_segments = kenar
-	mesh.rings = 1
+	# FAZ N: hazır CylinderMesh yerine açısal prizma.
+	var mesh := LOWPOLY.prizma_mesh(ust, alt, boy, clampi(kenar, 3, 8))
 	var parca := MeshInstance3D.new()
 	parca.mesh = mesh
 	parca.position = konum

@@ -37,6 +37,7 @@ signal temas(konum: Vector3, tur: String)     # "carpisma" / "blok"
 signal isabet(konum: Vector3, agir: bool)     # govdeye vurdu
 
 const ALET := preload("res://scripts/player/alet.gd")
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 const ALET_SIRASI := ["kilic", "balta", "kazma", "cekic"]
 
 # --- Hasar ve hiz ---
@@ -246,11 +247,8 @@ func karakter_ayarla(yeni: int) -> void:
 
 
 func _kol_mesh(malzeme: StandardMaterial3D) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.055
-	mesh.bottom_radius = 0.048
-	mesh.height = 1.0
-	mesh.radial_segments = 8
+	# FAZ N: 8 kenarlı açısal kol.
+	var mesh := LOWPOLY.prizma_mesh(0.055, 0.048, 1.0, 8)
 	var parca := MeshInstance3D.new()
 	parca.mesh = mesh
 	parca.material_override = malzeme
@@ -723,11 +721,7 @@ func _kutu(ebeveyn: Node3D, boyut: Vector3, konum: Vector3,
 
 func _silindir(ebeveyn: Node3D, ust: float, alt: float, boy: float,
 		konum: Vector3, malzeme: StandardMaterial3D) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = ust
-	mesh.bottom_radius = alt
-	mesh.height = boy
-	mesh.radial_segments = 12
+	var mesh := LOWPOLY.prizma_mesh(ust, alt, boy, 8)
 	var parca := MeshInstance3D.new()
 	parca.mesh = mesh
 	parca.position = konum
@@ -738,11 +732,7 @@ func _silindir(ebeveyn: Node3D, ust: float, alt: float, boy: float,
 
 func _kure(ebeveyn: Node3D, yaricap: float, konum: Vector3,
 		malzeme: StandardMaterial3D) -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = yaricap
-	mesh.height = yaricap * 2.0
-	mesh.radial_segments = 12
-	mesh.rings = 6
+	var mesh := LOWPOLY.kure_mesh(yaricap, 8, 4)
 	var parca := MeshInstance3D.new()
 	parca.mesh = mesh
 	parca.position = konum

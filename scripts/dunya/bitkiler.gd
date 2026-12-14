@@ -11,6 +11,7 @@ class_name Bitkiler
 # ============================================================
 
 const RUZGAR_SHADER := preload("res://shaders/ruzgar.gdshader")
+const LOWPOLY := preload("res://scripts/modeller/lowpoly_insa.gd")
 const TOHUM := 4242
 
 static var _bekleyen: Array = []
@@ -41,18 +42,9 @@ static func agaclari_olustur(ebeveyn: Node) -> void:
 	kok.add_to_group("agaclar")
 	ebeveyn.add_child(kok)
 
-	var govde_mesh := CylinderMesh.new()
-	govde_mesh.top_radius = 0.19
-	govde_mesh.bottom_radius = 0.30
-	govde_mesh.height = 1.0
-	govde_mesh.radial_segments = 12
-	govde_mesh.rings = 2
-
-	var yaprak_mesh := SphereMesh.new()
-	yaprak_mesh.radius = 1.0
-	yaprak_mesh.height = 2.0
-	yaprak_mesh.radial_segments = 12
-	yaprak_mesh.rings = 6
+	# FAZ N: ağaç gövdesi 6 kenarlı, yaprak kümesi açısal.
+	var govde_mesh := LOWPOLY.prizma_mesh(0.19, 0.30, 1.0, 6)
+	var yaprak_mesh := LOWPOLY.kure_mesh(1.0, 8, 4)
 
 	var govde_mm := MultiMesh.new()
 	govde_mm.transform_format = MultiMesh.TRANSFORM_3D
