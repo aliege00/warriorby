@@ -7,7 +7,9 @@
 //   - El boyamasi hissi: her yuzey blogu hafif farkli ton
 //   - Istege bagli kokse titremesi (vertex snapping, varsayilan kapali)
 //   - Istege bagli afin doku (perspektif duzeltmesi kapali, varsayilan kapali)
-// Compatibility renderer'da calisir. Parilti (glow) yoktur; her sey mat.
+// Mobile (Vulkan) ve Compatibility renderer'da calisir. Parilti
+// (glow) yoktur; her sey mat. Yalnizca Mobile'da da desteklenen
+// ozellikler kullanilir: lambert isik, normal doku, vertex konumu.
 // ============================================================
 
 shader_type spatial;

@@ -1,6 +1,7 @@
 shader_type spatial;
 // FAZ B: rüzgarda dalgalanan bayrak.
-// Compatibility renderer ile uyumludur (sadece vertex kaydırma).
+// Mobile (Vulkan) ve Compatibility renderer ile uyumludur
+// (sadece vertex kaydırma).
 render_mode cull_disabled, diffuse_burley;
 
 uniform vec4 renk : source_color = vec4(0.48, 0.11, 0.10, 1.0);

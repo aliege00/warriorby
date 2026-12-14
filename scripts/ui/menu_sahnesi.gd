@@ -46,6 +46,13 @@ func _ortam_olustur() -> void:
 	cevre.fog_light_color = Color(0.09, 0.12, 0.19)
 	cevre.fog_density = 0.035
 	cevre.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# FAZ M: Mobile'da glow kapali; parlak alev mat kalir.
+	cevre.glow_enabled = false
+	cevre.ssao_enabled = false
+	cevre.ssil_enabled = false
+	cevre.ssr_enabled = false
+	cevre.sdfgi_enabled = false
+	cevre.volumetric_fog_enabled = false
 
 	var dunya := WorldEnvironment.new()
 	dunya.name = "MenuOrtam"

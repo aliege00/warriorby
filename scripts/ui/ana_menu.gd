@@ -45,6 +45,7 @@ const AHSAP_DOKU := "res://assets/dokular/ahsap_renk.jpg"
 
 # --- FAZ 4: grafik seçenekleri ---
 const ON_AYAR_ADLARI := ["Düşük", "Orta", "Yüksek"]
+# FAZ M: Mobile ön ayarları ile aynı (gölge, MSAA, çözünürlük).
 const ON_AYAR_DEGERLERI := [[1, 0, 0.6], [2, 1, 0.8], [3, 2, 1.0]]
 const GOLGE_ADLARI := ["Kapalı", "Düşük", "Orta", "Yüksek"]
 const MSAA_ADLARI := ["Kapalı", "2×", "4×"]
@@ -134,6 +135,9 @@ var _cim_kaydirici: HSlider
 var _cim_deger: Label
 var _fps_secim: OptionButton
 var _fps_gosterge_dugmesi: CheckButton
+# FAZ M: cihaz bilgisi ve pil tasarrufu
+var _cihaz_deger: Label
+var _pil_dugmesi: CheckButton
 var _sessiz := false                   # true iken kaydırıcı sinyal yollamaz
 
 
@@ -330,6 +334,13 @@ func _ayarlar_panel_olustur(ebeveyn: VBoxContainer) -> void:
 	baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ayar_kutusu.add_child(baslik)
 
+	# FAZ M: cihaz bilgisi (GPU, RAM, Vulkan).
+	_ayar_kutusu.add_child(_yazi("Cihaz bilgisi", YAZI_BOYUT, RENK_YAZI))
+	_cihaz_deger = _yazi("Cihaz bilgisi okunuyor...", 18, RENK_SOLUK)
+	_cihaz_deger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_cihaz_deger.custom_minimum_size = Vector2(DUGME_GENISLIK, 0.0)
+	_ayar_kutusu.add_child(_cihaz_deger)
+
 	_ayar_kutusu.add_child(_yazi("Grafik ön ayarı", YAZI_BOYUT, RENK_YAZI))
 	_onayar_secim = _secim(ON_AYAR_ADLARI, 1)
 	_onayar_secim.item_selected.connect(_onayar_degisti)
@@ -407,6 +418,11 @@ func _ayarlar_panel_olustur(ebeveyn: VBoxContainer) -> void:
 	_fps_gosterge_dugmesi = _onay_kutusu("FPS / çizim çağrısı göstergesi", false)
 	_fps_gosterge_dugmesi.toggled.connect(_fps_gosterge_degisti)
 	_ayar_kutusu.add_child(_fps_gosterge_dugmesi)
+
+	# FAZ M: pil tasarrufu en düşük ön ayarın da altına iner.
+	_pil_dugmesi = _onay_kutusu("Pil tasarrufu (otomatik düşük ayar)", false)
+	_pil_dugmesi.toggled.connect(_pil_degisti)
+	_ayar_kutusu.add_child(_pil_dugmesi)
 
 	# --- FAZ 6: KILIÇ KONTROLÜ ---
 	_ayar_kutusu.add_child(_cizgi())
@@ -671,6 +687,8 @@ func ayarlari_yukle(ayarlar: Dictionary) -> void:
 	var fps_sira := FPS_DEGERLERI.find(int(ayarlar.get("fps_siniri", 60)))
 	_fps_secim.selected = fps_sira if fps_sira >= 0 else 1
 	_fps_gosterge_dugmesi.button_pressed = bool(ayarlar.get("fps_gosterge", false))
+	_pil_dugmesi.button_pressed = bool(ayarlar.get("pil_tasarrufu", false))
+	_cihaz_deger.text = str(ayarlar.get("cihaz_metni", "Cihaz bilgisi okunuyor..."))
 	_kilic_secim.selected = clampi(int(ayarlar.get("kilic_kontrol", 0)), 0, 4)
 	_kilic_aciklama.text = str(KILIC_KONTROL_ACIKLAMA[_kilic_secim.selected])
 	_menzil_kaydirici.value = float(ayarlar.get("kilic_menzil", 1.0))
@@ -780,6 +798,19 @@ func _fps_gosterge_degisti(acik: bool) -> void:
 		ayar_degisti.emit("fps_gosterge", 1.0 if acik else 0.0)
 
 
+# --- FAZ M: pil tasarrufu ---
+func _pil_degisti(acik: bool) -> void:
+	if not _sessiz:
+		ayar_degisti.emit("pil_tasarrufu", 1.0 if acik else 0.0)
+
+
+# --- Dışarıdan (oyun kodundan) pil tasarrufu kutusunu güncelle ---
+func pil_tasarrufu_ayarla(acik: bool) -> void:
+	_sessiz = true
+	_pil_dugmesi.button_pressed = acik
+	_sessiz = false
+
+
 # --- FAZ 6: kılıç kontrolü ---
 func _kilic_kontrol_degisti(sira: int) -> void:
 	_kilic_aciklama.text = str(KILIC_KONTROL_ACIKLAMA[sira])
@@ -835,6 +866,7 @@ func _sifirla_bas() -> void:
 		"ps1_acik": 1.0, "piksel_olcegi": 0.75, "dither": 0.5,
 		"kopse": 0.0, "afin": 0.0, "parlaklik": 1.0,
 		"cim_yogunlugu": 1.0, "fps_siniri": 60.0, "fps_gosterge": 0.0,
+		"pil_tasarrufu": 0.0,
 	}
 	ayarlari_yukle(varsayilan)
 	_sessiz = true

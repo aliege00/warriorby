@@ -6,7 +6,7 @@ config_version=5
 
 config/name="Sovalye"
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.3", "GL Compatibility")
+config/features=PackedStringArray("4.3", "Mobile", "GL Compatibility")
 
 [display]
 
@@ -14,9 +14,21 @@ window/handheld/orientation=0
 
 [rendering]
 
+; FAZ M: Android telefonda Mobile (Vulkan) renderer.
+; Masaustu ve editor gl_compatibility kalir; telefondaki Godot
+; editoru GL ile acilir. Web de GL kalir.
 renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.web="gl_compatibility"
 occlusion_culling/use_occlusion_culling=true
+; Android disa aktarim icin ETC2/ASTC doku sikistirma.
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=0
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+; Not: Godot 4.3'te "rendering/rendering_device/fallback_to_opengl3"
+; ayari YOKTUR. Vulkan olmayan cihazda oyun acilmazsa, cihaz
+; "opengl3" surucusuyle baslatilabilir (Ayarlar > Geliştirici).
 
 [physics]
 

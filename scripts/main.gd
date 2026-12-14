@@ -149,6 +149,7 @@ const CEVHER_SCRIPT := preload("res://scripts/dunya/cevher.gd")
 const DUKKAN_PANELI_SCRIPT := preload("res://scripts/ui/dukkan_paneli.gd")
 const ORS_OYUNU_SCRIPT := preload("res://scripts/ui/ors_oyunu.gd")
 const YAGMUR_SHADER := preload("res://shaders/yagmur.gdshader")
+const CIHAZ_BILGISI := preload("res://scripts/grafik/cihaz_bilgisi.gd")
 
 # --- Dünya ayarları: bu sayıları istediğin zaman değiştirebilirsin ---
 const DUNYA_BOYU := 3000.0      # FAZ F: 3 x 3 km dünya (metre)
@@ -483,6 +484,13 @@ var parlaklik := 1.0                          # 0.7 - 1.3
 var cim_yogunlugu := 1.0                      # 0.0 - 1.5
 var fps_siniri := 60                          # 30 / 60 / 90 / 120
 var fps_gosterge := false                     # geliştirici göstergesi
+# FAZ M: Mobile on ayarinin calisma anindaki degerleri.
+var gorus_mesafesi := GORUS_MESAFESI           # agac/kaya gorunurlugu
+var cim_mesafesi := CIM_MESAFESI               # cim cizim mesafesi
+var pil_tasarrufu := false                     # en dusuk ayara in
+var _pil_oncesi_onayar := 1                    # pil kapaninca geri donulecek on ayar
+var cihaz_bilgi: Dictionary = {}               # GPU, RAM, onerilen on ayar
+var cihaz_metni := "Cihaz bilgisi okunuyor..." # Ayarlar panelindeki satir
 var fps_yazisi: Label
 var _fps_sayac := 0.0
 var _cim_kok: Node3D
@@ -593,6 +601,7 @@ var _siper_acik := false          # SİPER düğmesi basılı mı?
 func _ready() -> void:
 	# FAZ H: dünyadaki toplanabilir eşyalar bu düğüme bağlanır.
 	add_to_group("oyun_kontrol")
+	_cihaz_bilgisi_hazirla()      # FAZ M: GPU / RAM oku, ön ayar öner
 	_ayarlari_yukle()             # Kayıtlı ayarları oku (menüden önce)
 	Engine.physics_ticks_per_second = 45
 	_ekonomi_kur()                # FAZ H: para ve beceri
@@ -825,6 +834,9 @@ func _ps1_gorunum_olustur() -> void:
 		get_viewport().get_visible_rect().size, ps1_acik, piksel_olcegi)
 	dunya.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # her kare yenile
 	dunya.msaa_3d = GrafikAyarlari.msaa_modu(msaa)
+	# FAZ M: 3B cozunurluk olcegi on ayardan gelir (mobil GPU icin).
+	dunya.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	dunya.scaling_3d_scale = cozunurluk_olcegi
 	dunya.handle_input_locally = false                              # dokunmayı kendine almasın
 	dunya.use_occlusion_culling = true                              # occlusion culling
 	add_child(dunya)
@@ -926,18 +938,90 @@ func _grafik_uygula() -> void:
 		GrafikAyarlari.isik_ayarla(gunes, grafik_onayar, golge_kalitesi)
 	if dunya != null:
 		dunya.msaa_3d = GrafikAyarlari.msaa_modu(msaa)
+		# FAZ M: Mobile cozunurluk olcegi.
+		dunya.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		dunya.scaling_3d_scale = clampf(cozunurluk_olcegi, 0.4, 1.0)
+	# FAZ M: Mobile golge haritasi ve yumusaklik.
+	GrafikAyarlari.golge_atlasi_uygula(grafik_onayar)
 	# FAZ OPT: gün-gece döngüsü ön ayarın ışık tabanını kullansın.
 	# Yoksa döngü her karede ön ayarın ışığını eziyordu.
 	if gun_dongusu != null and is_instance_valid(gun_dongusu):
 		gun_dongusu.call("onayar_ayarla", grafik_onayar)
 	# FAZ E: bütün dünya malzemelerinde köşe titremesi / afin doku.
 	Dokular.ps1_ayarla(kopse_titremesi, afin_doku)
-	CimAlani.mesafe_ayarla(CIM_MESAFESI)
-	DUNYA_DILIMI.gorus_ayarla(GORUS_MESAFESI)
+	CimAlani.mesafe_ayarla(cim_mesafesi)
+	DUNYA_DILIMI.gorus_ayarla(gorus_mesafesi)
 	Engine.max_fps = fps_siniri
 	if fps_yazisi != null:
 		fps_yazisi.visible = fps_gosterge
 	_gorunum_guncelle()
+
+
+# ============================================================
+# FAZ M: CIHAZ, ON AYAR VE PIL TASARRUFU
+# ============================================================
+# --- Açılışta GPU, Vulkan ve RAM bilgisini oku ---
+func _cihaz_bilgisi_hazirla() -> void:
+	cihaz_bilgi = CIHAZ_BILGISI.bilgi()
+	cihaz_metni = CIHAZ_BILGISI.metin(cihaz_bilgi)
+
+
+# --- Kayıt yoksa veya cihaz önerisi yazılmadıysa öner ---
+func _cihaz_onerisi_uygula() -> void:
+	var onerilen := clampi(int(cihaz_bilgi.get("onerilen", 1)), 0, 2)
+	grafik_onayar = onerilen
+	var p := GrafikAyarlari.on_ayar(onerilen)
+	golge_kalitesi = int(p["golge"])
+	msaa = int(p["msaa"])
+	cozunurluk_olcegi = float(p["cozunurluk"])
+	cim_yogunlugu = float(p["cim"])
+	cim_mesafesi = float(p["cim_mesafe"])
+	gorus_mesafesi = float(p["gorus"])
+	fps_siniri = int(p["fps"])
+
+
+# --- Bir grafik ön ayarını bütün sayılarıyla uygula ---
+# Menüden veya cihaz önerisinden çağrılır. Çim yeniden kurulur.
+func _onayar_uygula(yeni_onayar: int) -> void:
+	grafik_onayar = clampi(yeni_onayar, 0, 2)
+	var p := GrafikAyarlari.on_ayar(grafik_onayar)
+	golge_kalitesi = int(p["golge"])
+	msaa = int(p["msaa"])
+	cozunurluk_olcegi = float(p["cozunurluk"])
+	cim_yogunlugu = float(p["cim"])
+	cim_mesafesi = float(p["cim_mesafe"])
+	gorus_mesafesi = float(p["gorus"])
+	fps_siniri = int(p["fps"])
+	if pil_tasarrufu:
+		_pil_degerleri()
+	_grafik_uygula()
+	_cimleri_olustur()
+
+
+# --- Pil tasarrufu: en düşük ön ayarın da altına in ---
+func _pil_degerleri() -> void:
+	cozunurluk_olcegi = minf(cozunurluk_olcegi, GrafikAyarlari.PIL_COZUNURLUK)
+	cim_yogunlugu = minf(cim_yogunlugu, GrafikAyarlari.PIL_CIM)
+	cim_mesafesi = minf(cim_mesafesi, GrafikAyarlari.PIL_CIM_MESAFE)
+	gorus_mesafesi = minf(gorus_mesafesi, GrafikAyarlari.PIL_GORUS)
+	fps_siniri = GrafikAyarlari.PIL_FPS
+	msaa = 0
+	golge_kalitesi = 1
+
+
+# --- Pil tasarrufu aç/kapa ---
+func _pil_tasarrufu_degisti(acik: bool) -> void:
+	if acik == pil_tasarrufu:
+		return
+	if acik:
+		_pil_oncesi_onayar = grafik_onayar
+		pil_tasarrufu = true
+		_onayar_uygula(0)
+	else:
+		pil_tasarrufu = false
+		_onayar_uygula(_pil_oncesi_onayar)
+	if ana_menu != null:
+		ana_menu.call("pil_tasarrufu_ayarla", acik)
 
 
 # --- FAZ 4: görüntü boyutu, filtre ve CRT ---
@@ -1156,8 +1240,10 @@ func _kamera_olustur(hedef: Node3D) -> void:
 	kamera.name = "Kamera"
 	kamera.position = KAMERA_KONUM                  # tam gözde (birinci şahıs)
 	kamera.fov = KAMERA_FOV
-	# FAZ E: z-fighting'i azaltan yakın düzlem, 400 m görüş.
-	kamera.near = 0.15
+	# FAZ M: Mobile ters derinlik (reverse-Z) kullanır. Küçük yakın
+	# düzlem artık güvenli; uzak düzlem 700 m kalır ve z-fighting
+	# azalır. (Telefonda ayrıca gözle kontrol edilmeli.)
+	kamera.near = GrafikAyarlari.KAMERA_YAKIN
 	kamera.far = DUNYA_GORUS_MESAFESI
 	kamera.current = true                           # Etkin kamera bu
 	kamera_egik.add_child(kamera)
@@ -2411,6 +2497,8 @@ func _menu_olustur() -> void:
 		"cim_yogunlugu": cim_yogunlugu,
 		"fps_siniri": fps_siniri,
 		"fps_gosterge": fps_gosterge,
+		"pil_tasarrufu": pil_tasarrufu,
+		"cihaz_metni": cihaz_metni,
 		"kilic_kontrol": kilic_kontrol,
 		"kilic_menzil": kilic_menzil,
 		"kilic_agirlik": kilic_agirlik,
@@ -2867,13 +2955,22 @@ func _ayar_degisti(anahtar: String, deger: float) -> void:
 		"tarama_gucu":
 			tarama_gucu = deger
 		"grafik_onayar":
-			grafik_onayar = clampi(int(deger), 0, 2)
+			# FAZ M: ön ayar bütün sayıları birlikte uygula.
+			if pil_tasarrufu:
+				pil_tasarrufu = false
+				if ana_menu != null:
+					ana_menu.call("pil_tasarrufu_ayarla", false)
+			_onayar_uygula(int(deger))
+		"pil_tasarrufu":
+			_pil_tasarrufu_degisti(deger > 0.5)
 		"golge_kalitesi":
 			golge_kalitesi = clampi(int(deger), 0, 3)
 		"msaa":
 			msaa = clampi(int(deger), 0, 2)
 		"cozunurluk_olcegi":
 			cozunurluk_olcegi = clampf(deger, 0.4, 1.0)
+			if dunya != null:
+				dunya.scaling_3d_scale = cozunurluk_olcegi
 		"retro":
 			retro_acik = deger > 0.5
 		# FAZ E: PS1 görünümü ve performans
@@ -3050,6 +3147,10 @@ func _ayarlari_kaydet() -> void:
 	dosya.set_value("oyun", "cim_yogunlugu", cim_yogunlugu)
 	dosya.set_value("oyun", "fps_siniri", fps_siniri)
 	dosya.set_value("oyun", "fps_gosterge", fps_gosterge)
+	# FAZ M: pil tasarrufu ve cihaz onerisi bir kez uygulanir.
+	dosya.set_value("oyun", "pil_tasarrufu", pil_tasarrufu)
+	dosya.set_value("oyun", "pil_oncesi_onayar", _pil_oncesi_onayar)
+	dosya.set_value("oyun", "cihaz_onerisi", true)
 	# FAZ 6
 	dosya.set_value("oyun", "kilic_kontrol", kilic_kontrol)
 	dosya.set_value("oyun", "kilic_menzil", kilic_menzil)
@@ -3066,6 +3167,8 @@ func _ayarlari_kaydet() -> void:
 func _ayarlari_yukle() -> void:
 	var dosya := ConfigFile.new()
 	if dosya.load(AYAR_DOSYASI) != OK:
+		# FAZ M: ilk açılışta cihazın RAM'ine göre ön ayar seç.
+		_cihaz_onerisi_uygula()
 		return
 	kamera_hassasiyeti = float(dosya.get_value("oyun", "kamera_hassasiyeti", KAMERA_HASSASIYET))
 	tarama_gucu = float(dosya.get_value("oyun", "tarama_gucu", 0.22))
@@ -3084,6 +3187,16 @@ func _ayarlari_yukle() -> void:
 	cim_yogunlugu = clampf(float(dosya.get_value("oyun", "cim_yogunlugu", 1.0)), 0.0, 1.5)
 	fps_siniri = maxi(int(dosya.get_value("oyun", "fps_siniri", 60)), 0)
 	fps_gosterge = bool(dosya.get_value("oyun", "fps_gosterge", false))
+	# FAZ M: pil tasarrufu ve cihaz önerisi.
+	pil_tasarrufu = bool(dosya.get_value("oyun", "pil_tasarrufu", false))
+	_pil_oncesi_onayar = clampi(int(dosya.get_value("oyun", "pil_oncesi_onayar", 1)), 0, 2)
+	if not dosya.has_section_key("oyun", "cihaz_onerisi"):
+		_cihaz_onerisi_uygula()
+	var onayar_p := GrafikAyarlari.on_ayar(grafik_onayar)
+	cim_mesafesi = float(onayar_p["cim_mesafe"])
+	gorus_mesafesi = float(onayar_p["gorus"])
+	if pil_tasarrufu:
+		_pil_degerleri()
 	# FAZ 6
 	kilic_kontrol = clampi(int(dosya.get_value("oyun", "kilic_kontrol", 0)), 0, 4)
 	kilic_menzil = clampf(float(dosya.get_value("oyun", "kilic_menzil", 1.0)), 0.6, 1.4)

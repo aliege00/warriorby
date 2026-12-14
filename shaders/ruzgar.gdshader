@@ -2,7 +2,8 @@
 // FAZ E: RUZGAR SHADER'I (agac yapraklari)
 //
 // MultiMesh ile kullanilir. Ornek rengi COLOR ile gelir; her
-// agacin yapragi farkli yesil tondadir. Compatibility'de calisir.
+// agacin yapragi farkli yesil tondadir. Mobile (Vulkan) ve
+// Compatibility renderer'da calisir; yalnizca vertex kaydirma.
 // ============================================================
 
 shader_type spatial;

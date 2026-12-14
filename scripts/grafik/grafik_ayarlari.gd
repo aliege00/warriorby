@@ -1,20 +1,76 @@
 extends RefCounted
 class_name GrafikAyarlari
 # ============================================================
-# FAZ E: GRAFIK AYARLARI (PS1 gorunumu)
+# FAZ M: GRAFIK AYARLARI (MOBILE / Vulkan)
 #
-# Renderer: Compatibility (gl_compatibility). Yalnizca desteklenen
-# ozellikler kullanilir. Glow, SSAO, SSR, hacimsel sis YOK.
+# Android'de renderer "mobile" (Vulkan) calisir; masaustu ve
+# editor "gl_compatibility" kalir (project.godot).
+# Mobile'da desteklenenler kullanilir:
+#   - 3D MSAA, yumusak golge, tonemap, normal sis, ambient isik
+#   - yansima kaynagi gokyuzu (hafif; reflection probe yok)
+# Mobile'da DESTEKLENMEYENLER kapali:
+#   SSAO, SSIL, SSR, SDFGI, hacimsel sis, glow.
 #
-# FAZ E degisiklikleri:
-#   - Gunes ve ortam isigi dusuruldu (asiri parlaklik giderildi).
-#   - Golge mesafesi 40-60 m araligina cekildi.
-#   - Doygunluk dusuk; palet soluk ve mat.
-#   - Goruntu olcegi PS1 piksel olcegi olarak kullanilir.
+# On ayar tablosu (0 dusuk / 1 orta / 2 yuksek) tek yerde durur:
+# MSAA, golge kalitesi ve mesafesi, cozunurluk olcegi, cim
+# yogunlugu ve mesafesi, gorus mesafesi, FPS siniri.
 # ============================================================
 
 const ON_AYAR_SAYISI := 3
 const GOLGE_MESAFESI := 55.0        # en fazla bu kadar uzakta golge
+
+# --- FAZ M: on ayar tablosu ---
+# Dusuk on ayar 2-3 GB RAM'li telefonlar icindir.
+const ON_AYAR_MSAA := [0, 1, 2]                 # 0 kapali, 1 = 2x, 2 = 4x
+const ON_AYAR_GOLGE := [1, 2, 3]                # 1 dusuk, 2 orta, 3 yuksek
+const ON_AYAR_GOLGE_ATLASI := [1024, 2048, 4096] # golge haritasi boyutu
+const ON_AYAR_GOLGE_YUMUSAK := [1, 3, 4]        # RenderingServer yumusaklik
+const ON_AYAR_GOLGE_MESAFE := [32.0, 45.0, GOLGE_MESAFESI]
+const ON_AYAR_COZUNURLUK := [0.60, 0.80, 1.0]   # 3B cozunurluk olcegi
+const ON_AYAR_CIM := [0.50, 0.80, 1.0]          # cim yogunlugu
+const ON_AYAR_CIM_MESAFE := [22.0, 34.0, 45.0]  # cim cizim mesafesi (m)
+const ON_AYAR_GORUS := [80.0, 110.0, 140.0]     # agac/kaya gorunurlugu (m)
+const ON_AYAR_FPS := [45, 60, 90]               # FPS siniri
+# Pil tasarrufu: en dusuk on ayarin da altina iner.
+const PIL_COZUNURLUK := 0.50
+const PIL_CIM := 0.40
+const PIL_CIM_MESAFE := 20.0
+const PIL_GORUS := 70.0
+const PIL_FPS := 30
+
+# Kamera derinlik ayarlari. Mobile ters derinlik (reverse-Z)
+# kullanir; kucuk yakin duzlem artik daha az z-fighting yapar.
+const KAMERA_YAKIN := 0.1
+const KAMERA_UZAK := 700.0
+
+
+# --- Bir on ayarin butun sayilari ---
+static func on_ayar(onayar: int) -> Dictionary:
+	var o: int = clampi(onayar, 0, 2)
+	return {
+		"msaa": int(ON_AYAR_MSAA[o]),
+		"golge": int(ON_AYAR_GOLGE[o]),
+		"golge_atlasi": int(ON_AYAR_GOLGE_ATLASI[o]),
+		"golge_yumusak": int(ON_AYAR_GOLGE_YUMUSAK[o]),
+		"golge_mesafe": float(ON_AYAR_GOLGE_MESAFE[o]),
+		"cozunurluk": float(ON_AYAR_COZUNURLUK[o]),
+		"cim": float(ON_AYAR_CIM[o]),
+		"cim_mesafe": float(ON_AYAR_CIM_MESAFE[o]),
+		"gorus": float(ON_AYAR_GORUS[o]),
+		"fps": int(ON_AYAR_FPS[o]),
+	}
+
+
+# --- Golge haritasi ve yumusaklik: Mobile'da da desteklenir ---
+# Golge haritasi boyutu proje acilisinda sabittir; burada calisma
+# aninda degistirilir. Dusuk on ayarda 16 bit golge bellek tasarrufu
+# saglar.
+static func golge_atlasi_uygula(onayar: int) -> void:
+	var o: int = clampi(onayar, 0, 2)
+	RenderingServer.directional_shadow_atlas_set_size(
+		int(ON_AYAR_GOLGE_ATLASI[o]), o == 0)
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		int(ON_AYAR_GOLGE_YUMUSAK[o]))
 
 
 # --- Ortam (gokyuzu, ton, sis) ---
@@ -24,6 +80,7 @@ static func ortam_ayarla(ortam: Environment, onayar: int) -> void:
 	var o: int = clampi(onayar, 0, 2)
 
 	# 1) Tonemap: filmic gorunum, dusuk pozlama. Goruntu soluk kalsin.
+	# Mobile'da ACES ve FILMIC tonemap desteklenir.
 	ortam.tonemap_mode = (Environment.TONE_MAPPER_ACES if o == 2
 		else Environment.TONE_MAPPER_FILMIC)
 	ortam.tonemap_exposure = [0.92, 0.92, 0.96][o]
@@ -39,6 +96,7 @@ static func ortam_ayarla(ortam: Environment, onayar: int) -> void:
 	ortam.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	ortam.ambient_light_sky_contribution = 1.0
 	ortam.ambient_light_energy = [0.28, 0.31, 0.34][o]
+	# Yansima: gokyuzu (ucuz). Reflection probe kullanilmaz.
 	ortam.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	# 3) Gokyuzu renkleri: soluk, dogal tonlar.
@@ -54,7 +112,8 @@ static func ortam_ayarla(ortam: Environment, onayar: int) -> void:
 			mat.sun_curve = 0.10
 			mat.sky_energy_multiplier = [0.45, 0.52, 0.60][o]
 
-	# 4) Derinlik sisi. Uzak kule sisin icinde siluet olur.
+	# 4) Derinlik sisi (normal sis; hacimsel sis degil). Uzak kule
+	# sisin icinde siluet olur.
 	ortam.fog_enabled = true
 	ortam.fog_light_color = Color(0.62, 0.65, 0.65)
 	ortam.fog_light_energy = 0.7
@@ -62,7 +121,7 @@ static func ortam_ayarla(ortam: Environment, onayar: int) -> void:
 	ortam.fog_aerial_perspective = 0.35
 	ortam.fog_sky_affect = 0.45
 
-	# 5) Compatibility'de desteklenmeyen efektler KAPALI.
+	# 5) Mobile'da desteklenmeyen / palete uymayan efektler KAPALI.
 	ortam.glow_enabled = false
 	ortam.ssao_enabled = false
 	ortam.ssil_enabled = false
@@ -106,6 +165,7 @@ static func isik_ayarla(gunes: DirectionalLight3D, onayar: int,
 		return
 	var o: int = clampi(onayar, 0, 2)
 	var g: int = clampi(golge, 0, 3)
+	var ayar := on_ayar(o)
 
 	gunes.light_color = Color(1.0, 0.94, 0.84)
 	# FAZ E: enerji dusuruldu; sahne artik patlamis parlamiyor.
@@ -117,20 +177,23 @@ static func isik_ayarla(gunes: DirectionalLight3D, onayar: int,
 	if g <= 0:
 		return
 	gunes.shadow_blur = [0.0, 1.0, 1.6, 2.2][g]
-	gunes.shadow_bias = 0.05
-	gunes.shadow_normal_bias = 1.8
+	# Mobile ters derinlik (reverse-Z) kullanir: kucuk bias yeterli,
+	# buyuk bias golgeyi nesneden koparir.
+	gunes.shadow_bias = 0.03
+	gunes.shadow_normal_bias = 1.0
 	gunes.shadow_opacity = 0.85
+	var mesafe := float(ayar["golge_mesafe"])
 	match g:
 		1:
 			gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			gunes.directional_shadow_max_distance = 40.0
+			gunes.directional_shadow_max_distance = mesafe
 		2:
 			gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			gunes.directional_shadow_max_distance = 48.0
+			gunes.directional_shadow_max_distance = mesafe
 			gunes.directional_shadow_split_1 = 0.35
 		_:
 			gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-			gunes.directional_shadow_max_distance = GOLGE_MESAFESI
+			gunes.directional_shadow_max_distance = mesafe
 			gunes.directional_shadow_split_1 = 0.14
 			gunes.directional_shadow_split_2 = 0.34
 			gunes.directional_shadow_split_3 = 0.64
